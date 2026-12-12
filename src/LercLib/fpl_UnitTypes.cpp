@@ -554,27 +554,25 @@ void restoreBlockSequenceFloat(const int nDelta, uint32_t* pData,
                                const size_t nCols, const size_t nRows) {
   uint32_t* row_data = pData;
 
-  if (true) {
-    if (nDelta == 2) {
-      for (size_t iRow = 0; iRow < nRows; iRow++) {
-        for (size_t i = 2; i < nCols; i++) {
-          row_data[i] = ADD32_BIT_FLT(row_data[i], row_data[i - 1]);
-        }
-
-        row_data += nCols;
+  if (nDelta == 2) {
+    for (size_t iRow = 0; iRow < nRows; iRow++) {
+      for (size_t i = 2; i < nCols; i++) {
+        row_data[i] = ADD32_BIT_FLT(row_data[i], row_data[i - 1]);
       }
+
+      row_data += nCols;
     }
+  }
 
-    if (nDelta > 0) {
-      row_data = pData;
+  if (nDelta > 0) {
+    row_data = pData;
 
-      for (size_t iRow = 0; iRow < nRows; iRow++) {
-        for (size_t i = 1; i < nCols; i++) {
-          row_data[i] = ADD32_BIT_FLT(row_data[i], row_data[i - 1]);
-        }
-
-        row_data += nCols;
+    for (size_t iRow = 0; iRow < nRows; iRow++) {
+      for (size_t i = 1; i < nCols; i++) {
+        row_data[i] = ADD32_BIT_FLT(row_data[i], row_data[i - 1]);
       }
+
+      row_data += nCols;
     }
   }
 }
@@ -583,27 +581,25 @@ void restoreBlockSequenceDouble(const int nDelta, uint64_t* pData,
                                 const size_t nCols, const size_t nRows) {
   uint64_t* row_data = pData;
 
-  if (true) {
-    if (nDelta == 2) {
-      for (size_t iRow = 0; iRow < nRows; iRow++) {
-        for (size_t i = 2; i < nCols; i++) {
-          row_data[i] = ADD64_BIT_DBL(row_data[i], row_data[i - 1]);
-        }
-
-        row_data += nCols;
+  if (nDelta == 2) {
+    for (size_t iRow = 0; iRow < nRows; iRow++) {
+      for (size_t i = 2; i < nCols; i++) {
+        row_data[i] = ADD64_BIT_DBL(row_data[i], row_data[i - 1]);
       }
+
+      row_data += nCols;
     }
+  }
 
-    if (nDelta > 0) {
-      row_data = pData;
+  if (nDelta > 0) {
+    row_data = pData;
 
-      for (size_t iRow = 0; iRow < nRows; iRow++) {
-        for (size_t i = 1; i < nCols; i++) {
-          row_data[i] = ADD64_BIT_DBL(row_data[i], row_data[i - 1]);
-        }
-
-        row_data += nCols;
+    for (size_t iRow = 0; iRow < nRows; iRow++) {
+      for (size_t i = 1; i < nCols; i++) {
+        row_data[i] = ADD64_BIT_DBL(row_data[i], row_data[i - 1]);
       }
+
+      row_data += nCols;
     }
   }
 }
@@ -613,27 +609,25 @@ void restoreBlockSequenceGeneric(const int nDelta, void* pData,
                                  const size_t nCols, const size_t nRows) {
   T* row_data = static_cast<T*>(pData);
 
-  if (true) {
-    if (nDelta == 2) {
-      for (size_t iRow = 0; iRow < nRows; iRow++) {
-        for (size_t i = 2; i < nCols; i++) {
-          row_data[i] = row_data[i] + row_data[i - 1];
-        }
-
-        row_data += nCols;
+  if (nDelta == 2) {
+    for (size_t iRow = 0; iRow < nRows; iRow++) {
+      for (size_t i = 2; i < nCols; i++) {
+        row_data[i] = row_data[i] + row_data[i - 1];
       }
+
+      row_data += nCols;
     }
+  }
 
-    if (nDelta > 0) {
-      row_data = static_cast<T*>(pData);
+  if (nDelta > 0) {
+    row_data = static_cast<T*>(pData);
 
-      for (size_t iRow = 0; iRow < nRows; iRow++) {
-        for (size_t i = 1; i < nCols; i++) {
-          row_data[i] = row_data[i] + row_data[i - 1];
-        }
-
-        row_data += nCols;
+    for (size_t iRow = 0; iRow < nRows; iRow++) {
+      for (size_t i = 1; i < nCols; i++) {
+        row_data[i] = row_data[i] + row_data[i - 1];
       }
+
+      row_data += nCols;
     }
   }
 }
@@ -672,31 +666,29 @@ void restoreCrossBytesFloat(const int delta, uint32_t* pData,
                             const size_t nCols, const size_t nRows) {
   uint32_t* row_data = pData;
 
-  if (true) {
-    if (delta == 2) {
-      for (size_t iCol = 0; iCol < nCols; iCol++) {
-        size_t iShift = nCols;
+  if (delta == 2) {
+    for (size_t iCol = 0; iCol < nCols; iCol++) {
+      size_t iShift = nCols;
 
-        for (size_t i = 1; i < nRows; i++) {
-          row_data[iShift] =
-              ADD32_BIT_FLT(row_data[iShift], row_data[iShift - nCols]);
+      for (size_t i = 1; i < nRows; i++) {
+        row_data[iShift] =
+            ADD32_BIT_FLT(row_data[iShift], row_data[iShift - nCols]);
 
-          iShift += nCols;
-        }
-
-        row_data += 1;
-      }
-    }
-
-    row_data = pData;
-
-    for (size_t iRow = 0; iRow < nRows; iRow++) {
-      for (size_t i = 1; i < nCols; i++) {
-        row_data[i] = ADD32_BIT_FLT(row_data[i], row_data[i - 1]);
+        iShift += nCols;
       }
 
-      row_data += nCols;
+      row_data += 1;
     }
+  }
+
+  row_data = pData;
+
+  for (size_t iRow = 0; iRow < nRows; iRow++) {
+    for (size_t i = 1; i < nCols; i++) {
+      row_data[i] = ADD32_BIT_FLT(row_data[i], row_data[i - 1]);
+    }
+
+    row_data += nCols;
   }
 }
 
@@ -704,31 +696,29 @@ void restoreCrossBytesDouble(const int delta, uint64_t* pData,
                              const size_t nCols, const size_t nRows) {
   uint64_t* row_data = pData;
 
-  if (true) {
-    if (delta == 2) {
-      for (size_t col = 0; col < nCols; col++) {
-        size_t iShift = nCols;
+  if (delta == 2) {
+    for (size_t col = 0; col < nCols; col++) {
+      size_t iShift = nCols;
 
-        for (size_t i = 1; i < nRows; i++) {
-          row_data[iShift] =
-              ADD64_BIT_DBL(row_data[iShift], row_data[iShift - nCols]);
+      for (size_t i = 1; i < nRows; i++) {
+        row_data[iShift] =
+            ADD64_BIT_DBL(row_data[iShift], row_data[iShift - nCols]);
 
-          iShift += nCols;
-        }
-
-        row_data += 1;
-      }
-    }
-
-    row_data = pData;
-
-    for (size_t iRow = 0; iRow < nRows; iRow++) {
-      for (size_t i = 1; i < nCols; i++) {
-        row_data[i] = ADD64_BIT_DBL(row_data[i], row_data[i - 1]);
+        iShift += nCols;
       }
 
-      row_data += nCols;
+      row_data += 1;
     }
+  }
+
+  row_data = pData;
+
+  for (size_t iRow = 0; iRow < nRows; iRow++) {
+    for (size_t i = 1; i < nCols; i++) {
+      row_data[i] = ADD64_BIT_DBL(row_data[i], row_data[i - 1]);
+    }
+
+    row_data += nCols;
   }
 }
 
@@ -737,30 +727,28 @@ void restoreCrossBytesGeneric(const int nDelta, void* pData, const size_t nCols,
                               const size_t nRows) {
   T* row_data = static_cast<T*>(pData);
 
-  if (true) {
-    if (nDelta == 2) {
-      for (size_t iCol = 0; iCol < nCols; iCol++) {
-        size_t iShift = nCols;
+  if (nDelta == 2) {
+    for (size_t iCol = 0; iCol < nCols; iCol++) {
+      size_t iShift = nCols;
 
-        for (size_t i = 1; i < nRows; i++) {
-          row_data[iShift] = row_data[iShift] + row_data[iShift - nCols];
+      for (size_t i = 1; i < nRows; i++) {
+        row_data[iShift] = row_data[iShift] + row_data[iShift - nCols];
 
-          iShift += nCols;
-        }
-
-        row_data += 1;
-      }
-    }
-
-    row_data = static_cast<T*>(pData);
-
-    for (size_t iRow = 0; iRow < nRows; iRow++) {
-      for (size_t i = 1; i < nCols; i++) {
-        row_data[i] = row_data[i] + row_data[i - 1];
+        iShift += nCols;
       }
 
-      row_data += nCols;
+      row_data += 1;
     }
+  }
+
+  row_data = static_cast<T*>(pData);
+
+  for (size_t iRow = 0; iRow < nRows; iRow++) {
+    for (size_t i = 1; i < nCols; i++) {
+      row_data[i] = row_data[i] + row_data[i - 1];
+    }
+
+    row_data += nCols;
   }
 }
 

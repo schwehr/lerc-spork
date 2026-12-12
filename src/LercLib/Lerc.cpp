@@ -412,7 +412,7 @@ ErrCode Lerc::ComputeCompressedSizeTempl(
       maxZErr < 0)
     return ErrCode::WrongParam;
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return ErrCode::WrongParam;
 
@@ -458,7 +458,7 @@ ErrCode Lerc::EncodeTempl(const T* pData, int version, int nDepth, int nCols,
       maxZErr < 0 || !pBuffer || !numBytesBuffer)
     return ErrCode::WrongParam;
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return ErrCode::WrongParam;
 
@@ -501,7 +501,7 @@ ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob,
       !pLercBlob || !numBytesBlob)
     return ErrCode::WrongParam;
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return ErrCode::WrongParam;
 
@@ -1712,11 +1712,8 @@ bool Lerc::CheckDimensions(int nDepth, int nCols, int nRows,
   const uint64_t maxint32 = static_cast<uint64_t>(INT_MAX);
   const uint64_t nbpp = sizeOfDataElement;
 
-  if (numPixel > maxint32 || nbpp > maxint32 || nbpp * nDepth > maxint32 ||
-      nbpp * nDepth * numPixel > maxint32)
-    return false;
-
-  return true;
+  return numPixel <= maxint32 && nbpp <= maxint32 &&
+         nbpp * nDepth <= maxint32 && nbpp * nDepth * numPixel <= maxint32;
 }
 
 // -------------------------------------------------------------------------- ;

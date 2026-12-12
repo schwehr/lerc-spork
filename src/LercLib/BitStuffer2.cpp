@@ -170,8 +170,8 @@ bool BitStuffer2::Decode(const Byte** ppByte, size_t& nBytesRemaining,
   int bits67 = numBitsByte >> 6;
   int nb = (bits67 == 0) ? 4 : 3 - bits67;
 
-  bool doLut = (numBitsByte & (1 << 5)) ? true : false;  // bit 5
-  numBitsByte &= 31;                                     // bits 0-4;
+  bool doLut = (numBitsByte & (1 << 5)) != 0;  // bit 5
+  numBitsByte &= 31;                           // bits 0-4;
   int numBits = numBitsByte;
 
   unsigned int numElements = 0;

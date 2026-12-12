@@ -128,7 +128,7 @@ bool CntZImage::read(const Byte** ppByte, const Byte* bArr_end,
   m_bDecoderCanIgnoreMask = false;
 
   for (int iPart = 0; iPart < 2; iPart++) {
-    bool zPart = iPart ? true : false;  // first cnt part, then z part
+    bool zPart = iPart != 0;  // first cnt part, then z part
 
     if (!zPart && onlyZPart) continue;
 

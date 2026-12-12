@@ -409,8 +409,8 @@ inline bool Lerc2::NeedToQuantize(int numValidPixel, T zMin, T zMax) const {
   if (numValidPixel == 0 || m_headerInfo.maxZError == 0) return false;
 
   double maxVal = ComputeMaxVal(zMin, zMax, m_headerInfo.maxZError);
-  return !(maxVal > m_maxValToQuantize ||
-           static_cast<unsigned int>(maxVal + 0.5) == 0);
+  return maxVal <= m_maxValToQuantize &&
+         static_cast<unsigned int>(maxVal + 0.5) != 0;
 }
 
 // -------------------------------------------------------------------------- ;

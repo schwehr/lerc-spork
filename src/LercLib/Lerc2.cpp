@@ -411,9 +411,9 @@ bool Lerc2::Encode(const T* arr, Byte** ppByte) {
 
       if (m_imageEncodeMode != IEM_Tiling) {
         if (m_headerInfo.TryHuffmanFlt()) {
-          if (!(m_imageEncodeMode == IEM_DeltaHuffman ||
-                m_imageEncodeMode == IEM_Huffman ||
-                m_imageEncodeMode == IEM_DeltaDeltaHuffman))
+          if (m_imageEncodeMode != IEM_DeltaHuffman &&
+              m_imageEncodeMode != IEM_Huffman &&
+              m_imageEncodeMode != IEM_DeltaDeltaHuffman)
             return false;
 
           if (!m_lfpc.EncodeHuffmanFlt(ppByte)) return false;
@@ -424,8 +424,8 @@ bool Lerc2::Encode(const T* arr, Byte** ppByte) {
         if (!m_huffmanCodes.empty())  // Huffman, no tiling
         {
           if (m_headerInfo.TryHuffmanInt()) {
-            if (!(m_imageEncodeMode == IEM_DeltaHuffman ||
-                  m_imageEncodeMode == IEM_Huffman))
+            if (m_imageEncodeMode != IEM_DeltaHuffman &&
+                m_imageEncodeMode != IEM_Huffman)
               return false;
 
             if (!EncodeHuffman(arr, ppByte))  // data bit stuffed
@@ -595,9 +595,7 @@ bool Lerc2::Decode(const Byte** ppByte, size_t& nBytesRemaining, T* arr,
 
   if (m_headerInfo.zMin == m_headerInfo.zMax)  // image is const
   {
-    if (!FillConstImage(arr)) return false;
-
-    return true;
+    return FillConstImage(arr);
   }
 
   if (m_headerInfo.version >= 4) {
@@ -608,9 +606,7 @@ bool Lerc2::Decode(const Byte** ppByte, size_t& nBytesRemaining, T* arr,
 
     if (minMaxEqual)  // if all bands are const, fill outgoing and done
     {
-      if (!FillConstImage(arr)) return false;
-
-      return true;  // done
+      return FillConstImage(arr);  // done
     }
   }
 

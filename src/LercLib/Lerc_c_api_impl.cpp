@@ -54,7 +54,7 @@ lerc_status lerc_computeCompressedSizeForVersion(
       nRows <= 0 || nBands <= 0 || maxZErr < 0)
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
@@ -93,7 +93,7 @@ lerc_status lerc_encodeForVersion(const void* pData, int version,
       nRows <= 0 || nBands <= 0 || maxZErr < 0 || !pOutBuffer || !outBufferSize)
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
@@ -210,7 +210,7 @@ lerc_status lerc_computeCompressedSize_4D(
       nRows <= 0 || nBands <= 0 || maxZErr < 0)
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
@@ -238,7 +238,7 @@ lerc_status lerc_encode_4D(const void* pData, unsigned int dataType, int nDepth,
       nRows <= 0 || nBands <= 0 || maxZErr < 0 || !pOutBuffer || !outBufferSize)
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
@@ -260,7 +260,7 @@ lerc_status lerc_decode_4D(const unsigned char* pLercBlob,
       nDepth <= 0 || nCols <= 0 || nRows <= 0 || nBands <= 0)
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
@@ -283,7 +283,7 @@ lerc_status lerc_decodeToDouble_4D(const unsigned char* pLercBlob,
       nRows <= 0 || nBands <= 0)
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+  if ((nMasks != 0 && nMasks != 1 && nMasks != nBands) ||
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 

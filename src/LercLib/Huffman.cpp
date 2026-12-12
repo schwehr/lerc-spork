@@ -489,11 +489,9 @@ bool Huffman::BitUnStuffCodes(const Byte** ppByte, size_t& nBytesRemainingInOut,
   *ppByte += len;
   nBytesRemainingInOut -= len;
 
-  if (nBytesRemaining != nBytesRemainingInOut &&
-      nBytesRemaining != nBytesRemainingInOut + s4)  // the real check
-    return false;
-
-  return true;
+  // the real check
+  return nBytesRemaining == nBytesRemainingInOut ||
+         nBytesRemaining == nBytesRemainingInOut + s4;
 }
 
 // -------------------------------------------------------------------------- ;

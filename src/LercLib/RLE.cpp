@@ -62,7 +62,7 @@ size_t RLE::computeNumBytesRLE(const Byte* arr, size_t numBytes) const {
         if (cntTotal + m_minNumEven < numBytes) {
           int i = 1;
           while (i < m_minNumEven && ptr[i] == ptr[0]) i++;
-          foundEnough = i < m_minNumEven ? false : true;
+          foundEnough = i >= m_minNumEven;
         }
 
         if (!foundEnough)  // stay in odd mode
@@ -149,7 +149,7 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
         if (cntTotal + m_minNumEven < numBytes) {
           int i = 1;
           while (i < m_minNumEven && srcPtr[i] == srcPtr[0]) i++;
-          foundEnough = i < m_minNumEven ? false : true;
+          foundEnough = i >= m_minNumEven;
         }
 
         if (!foundEnough)  // stay in odd mode
