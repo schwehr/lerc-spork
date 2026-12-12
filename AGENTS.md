@@ -8,7 +8,7 @@ Instructions for AI coding agents working in `lerc-spork`.
 
 ## Prompt & Decision Ledger (`doc/LEDGER.md`)
 
-Agents **must** record **all user prompts** and **all non-trivial engineering, design, or workflow decisions** in `doc/LEDGER.md`.
+Agents **must** record **all user prompts** (except prompts that only ask to commit a change) and **all non-trivial engineering, design, or workflow decisions** in `doc/LEDGER.md`.
 
 ### Format
 
@@ -38,7 +38,7 @@ Examples:
 
 ### Workflow Rules
 
-- Append a `"prompt"` line when starting work on each user prompt.
+- Append a `"prompt"` line when starting work on each user prompt, except prompts that only ask to commit a change (e.g., `"Commit the changes"`).
 - Append a `"decision"` line whenever making a non-trivial technical, API, compatibility, testing, or workflow decision.
 - Append-only: never delete, reorder, or rewrite prior lines (except fixing invalid JSON introduced in the current uncommitted change).
 - Never log secrets, credentials, tokens, or private keys.
