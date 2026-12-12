@@ -1341,6 +1341,7 @@ TEST(LercCApiImplTest, RejectsInvalidParametersSmallBuffersAndCorruptBlobs) {
   // MSan safety on dbl_blob decode depends on upstream EncodeHuffman's
   // heuristic for this data.
   auto bad_dbl = dbl_blob;
+  ASSERT_FALSE(bad_dbl.empty());
   bad_dbl.back() ^= 0xFF;
   EXPECT_EQ(kFailed,
             lerc_decodeToDouble_4D(
@@ -1348,6 +1349,7 @@ TEST(LercCApiImplTest, RejectsInvalidParametersSmallBuffersAndCorruptBlobs) {
                 nullptr, 1, 4, 4, 1, dst_d.data(), nullptr, nullptr));
 
   auto bad_int = int_blob;
+  ASSERT_FALSE(bad_int.empty());
   bad_int.back() ^= 0xFF;
   EXPECT_EQ(kFailed,
             lerc_decodeToDouble_4D(

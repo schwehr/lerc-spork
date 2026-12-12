@@ -571,7 +571,7 @@ int main(int argc, char* arcv[]) {
     int nMasks = infoArr[static_cast<int>(
         LercNS::InfoArrOrder::nMasks)];  // get the number of valid / invalid
                                          // byte masks from infoArr
-    int nUsesNoData = infoArr[static_cast<int>(
+    [[maybe_unused]] int nUsesNoData = infoArr[static_cast<int>(
         LercNS::InfoArrOrder::nUsesNoDataValue)];  // 0 - noData value is not
                                                    // used, nBands - noData
                                                    // value used in one or

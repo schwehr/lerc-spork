@@ -92,13 +92,9 @@ TEST(RleTest, MixedOddEvenAndShortRepeatRunsRoundTripWithVerify) {
   // - Run of 9 identical bytes (>= 5) -> 2B count + 1B value = 3B
   // - 2 trailing odd bytes -> 2B count + 2B literals = 4B
   // - 2B EOF marker -> total 20B
-  std::vector<Byte> input = {1, 2, 3};
-  input.insert(input.end(), 4, 0x10);
-  input.push_back(4);
-  input.push_back(5);
-  input.insert(input.end(), 9, 0x77);
-  input.push_back(6);
-  input.push_back(7);
+  const std::vector<Byte> input = {1,    2,    3,    0x10, 0x10, 0x10, 0x10,
+                                   4,    5,    0x77, 0x77, 0x77, 0x77, 0x77,
+                                   0x77, 0x77, 0x77, 0x77, 6,    7};
 
   const RLE rle;
   EXPECT_EQ(20U, rle.computeNumBytesRLE(input.data(), input.size()));

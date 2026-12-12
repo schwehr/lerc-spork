@@ -47,6 +47,10 @@ else()
     target_compile_definitions(Lerc PUBLIC LERC_STATIC)
 endif()
 
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(Lerc PRIVATE -Wall)
+endif()
+
 install(
     TARGETS Lerc
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -110,6 +114,9 @@ if(LERC_BUILD_TESTS)
                 ${CMAKE_CURRENT_SOURCE_DIR}/src/LercLib/include
         )
         target_compile_definitions(Lerc_internal PUBLIC LERC_STATIC)
+        if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(Lerc_internal PRIVATE -Wall)
+        endif()
         if(LERC_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
             target_compile_options(Lerc_internal PRIVATE --coverage)
             target_link_options(Lerc_internal PUBLIC $<BUILD_INTERFACE:--coverage>)
@@ -140,6 +147,9 @@ if(LERC_BUILD_TESTS)
             CXX_STANDARD_REQUIRED ON
             CXX_EXTENSIONS OFF
         )
+        if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(${target_name} PRIVATE -Wall)
+        endif()
         if(LERC_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
             target_compile_options(${target_name} PRIVATE --coverage)
         endif()

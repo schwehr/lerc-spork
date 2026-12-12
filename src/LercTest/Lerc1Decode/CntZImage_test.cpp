@@ -412,12 +412,14 @@ TEST(CntZImageTest, RejectsInvalidHeadersParametersTilesAndTruncations) {
   }
   {
     auto bad = valid;
+    ASSERT_FALSE(bad.empty());
     bad.back() = 4;  // z comprFlag = 4 (> 3)
     const Byte* ptr = bad.data();
     EXPECT_FALSE(img.read(&ptr, bad.data() + bad.size(), 1.0));
   }
   {
     auto bad = valid;
+    ASSERT_FALSE(bad.empty());
     bad.back() =
         static_cast<Byte>(1U | kBitStufferInvalidCount);  // z bits67=3 -> 0B
     const Byte* ptr = bad.data();

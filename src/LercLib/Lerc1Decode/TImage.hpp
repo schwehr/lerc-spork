@@ -56,7 +56,7 @@ class TImage : public Image {
   virtual ~TImage() { clear(); }
 
   /// assignment
-  virtual TImage& operator=(const TImage& tImg);
+  TImage& operator=(const TImage& tImg);
 
   bool resize(int width, int height);
   virtual void clear();

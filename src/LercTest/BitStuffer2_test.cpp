@@ -236,6 +236,7 @@ TEST(BitStuffer2Test, EncodeDecodeLutVersion2AndMediumCountRoundTrip) {
   // Corrupt the last index byte in the v2 LUT stream so an index exceeds
   // m_tmpLutVec.size() (checking the v2 out-of-range LUT guard).
   std::vector<Byte> bad_v2(base, base + written);
+  ASSERT_FALSE(bad_v2.empty());
   bad_v2.back() = 0xFF;
   src = bad_v2.data();
   rem = bad_v2.size();
