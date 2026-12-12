@@ -198,7 +198,6 @@ class Lerc2 {
 
   LosslessFPCompression m_lfpc;
 
- private:
   static std::string FileKey() { return "Lerc2 "; }
   static bool IsLittleEndianSystem() {
     int n = 1;

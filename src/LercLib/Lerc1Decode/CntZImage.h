@@ -76,7 +76,6 @@ class CntZImage : public TImage<CntZ> {
   static int numBytesFlt(float z);  // returns 1, 2, or 4
   static bool readFlt(const Byte** ppByte, float& z, int numBytes);
 
- protected:
   InfoFromComputeNumBytes m_infoFromComputeNumBytes;
   std::vector<unsigned int> m_tmpDataVec;  // used in read fcts
   bool m_bDecoderCanIgnoreMask;            // "

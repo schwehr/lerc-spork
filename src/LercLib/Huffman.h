@@ -128,7 +128,6 @@ class Huffman {
     }
   };
 
- private:
   size_t m_maxHistoSize;
   std::vector<std::pair<unsigned short, unsigned int> > m_codeTable;
   std::vector<std::pair<short, short> > m_decodeLUT;
