@@ -190,8 +190,7 @@ bool CntZImage::read(const Byte** ppByte, const Byte* bArr_end,
             static_cast<size_t>(numBytes);  // checked against blob size above
 
         RLE rle;
-        if (!rle.decompress(bArr, nBytesRemaining,
-                            const_cast<Byte*>(bitMask.Bits()), bitMaskSize))
+        if (!rle.decompress(bArr, nBytesRemaining, bitMask.Bits(), bitMaskSize))
           return false;
 
         CntZ* dstPtr = getData();

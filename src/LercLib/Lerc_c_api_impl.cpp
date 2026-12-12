@@ -130,7 +130,7 @@ lerc_status lerc_getBlobInfo(const unsigned char* pLercBlob,
     if (i < ias) infoArray[i++] = static_cast<unsigned int>(lercInfo.nBands);
     if (i < ias)
       infoArray[i++] = static_cast<unsigned int>(lercInfo.numValidPixel);
-    if (i < ias) infoArray[i++] = static_cast<unsigned int>(lercInfo.blobSize);
+    if (i < ias) infoArray[i++] = lercInfo.blobSize;
     if (i < ias) infoArray[i++] = static_cast<unsigned int>(lercInfo.nMasks);
     if (i < ias) infoArray[i++] = static_cast<unsigned int>(lercInfo.nDepth);
     if (i < ias)
