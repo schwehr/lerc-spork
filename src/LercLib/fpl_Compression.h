@@ -39,7 +39,7 @@ class fpl_Compression {
                                 signed char** output, bool fast = false);
   static size_t extract_buffer(const signed char* data, const size_t size,
                                size_t uncompressed_size,
-                               signed char** output = 0);
+                               signed char** output = nullptr);
 
  private:
   static long getEntropySize(const unsigned char* ptr, const size_t size);

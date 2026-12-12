@@ -48,8 +48,8 @@ class CntZ {
 template <class Element>
 class TImage : public Image {
  public:
-  TImage() : data_(0) {}
-  TImage(const TImage& tImg) : data_(0) {
+  TImage() : data_(nullptr) {}
+  TImage(const TImage& tImg) : data_(nullptr) {
     type_ = tImg.type_;
     *this = tImg;
   }
@@ -109,7 +109,7 @@ bool TImage<Element>::resize(int width, int height) {
 template <class Element>
 void TImage<Element>::clear() {
   free(data_);
-  data_ = 0;
+  data_ = nullptr;
   width_ = 0;
   height_ = 0;
 }

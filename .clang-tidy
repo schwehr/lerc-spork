@@ -17,7 +17,7 @@ Checks:
   - 'portability-*'
   - 'readability-*'
 
-  # --- Existing failure suppressions for src/LercLib/ (88 checks) ---
+  # --- Existing failure suppressions for src/LercLib/ (87 checks) ---
   # Bugprone & Static Analyzer (11)
   - '-bugprone-assignment-in-if-condition'                   # lib: 5, test: 7
   - '-bugprone-branch-clone'                               # lib: 8, test: 0
@@ -67,7 +67,7 @@ Checks:
   - '-misc-use-anonymous-namespace'                        # lib: 4, test: 1
   - '-misc-use-internal-linkage'                           # lib: 35, test: 3
 
-  # Modernize (18)
+  # Modernize (17)
   - '-modernize-avoid-c-arrays'                            # lib: 4, test: 29
   - '-modernize-avoid-c-style-cast'                        # lib: 1, test: 0
   - '-modernize-deprecated-headers'                        # lib: 7, test: 0
@@ -80,7 +80,6 @@ Checks:
   - '-modernize-use-equals-default'                        # lib: 10, test: 0
   - '-modernize-use-integer-sign-comparison'               # lib: 29, test: 1
   - '-modernize-use-nodiscard'                             # lib: 21, test: 2
-  - '-modernize-use-nullptr'                               # lib: 4, test: 0
   - '-modernize-use-override'                              # lib: 3, test: 0
   - '-modernize-use-ranges'                                # lib: 7, test: 9
   - '-modernize-use-trailing-return-type'                  # lib: 364, test: 68
