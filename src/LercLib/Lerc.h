@@ -336,7 +336,7 @@ class Lerc {
   static bool GetTypeRange(const T, std::pair<double, double>& range);
 
   template <class T>
-  inline static bool IsInt(T z) {
+  static bool IsInt(T z) {
     return (z == static_cast<T>(floor(static_cast<double>(z) + 0.5)));
   };
 
