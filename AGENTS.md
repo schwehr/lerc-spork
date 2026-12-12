@@ -1,0 +1,100 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in `lerc-spork`.
+
+## Overview
+
+`lerc-spork` is a fork of Esri's LERC (Limited Error Raster Compression) — a standalone C++17 raster compression library with a C API, plus Python (`pylerc`), JavaScript/TypeScript, and C# bindings/decoders.
+
+## Prompt & Decision Ledger (`doc/LEDGER.md`)
+
+Agents **must** record **all user prompts** and **all non-trivial engineering, design, or workflow decisions** in `doc/LEDGER.md`.
+
+### Format
+
+`doc/LEDGER.md` is an append-only **JSON Lines (JSONL)** file:
+- One compact, single-line valid JSON object per line.
+- UTF-8 encoded, LF (`\n`) line endings, with a trailing newline.
+- **No** Markdown headings, prose, code fences, or multi-line pretty-printed JSON inside `doc/LEDGER.md`, so standard JSONL tools (`jq`, Python `json.loads`) can parse it directly and line-by-line appends remain safe.
+
+### Schema
+
+Required fields on every line:
+- `date` (string): ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`, e.g. `date -u +%Y-%m-%dT%H:%M:%SZ`).
+- `type` (string): `"prompt"` or `"decision"`.
+- `content` (string): verbatim user prompt text when `type` is `"prompt"` (redacting any secrets or credentials if pasted); concise statement of the decision when `type` is `"decision"`.
+
+Optional fields (recommended for `"decision"`):
+- `rationale` (string): brief explanation of why this option was chosen and alternatives considered.
+- `files` (array of strings): repository-relative paths affected.
+- `agent` (string): agent or tool identifier, if helpful.
+
+Examples:
+
+```json
+{"date":"2026-12-12T17:16:07Z","type":"prompt","content":"Add bounds checking to Foo()."}
+{"date":"2026-12-12T17:18:34Z","type":"decision","content":"Return ErrCode::WrongParam when Foo() receives a negative stride.","rationale":"Matches existing C API validation in Lerc_c_api_impl.cpp rather than throwing across the ABI boundary.","files":["src/LercLib/Lerc_c_api_impl.cpp"]}
+```
+
+### Workflow Rules
+
+- Append a `"prompt"` line when starting work on each user prompt.
+- Append a `"decision"` line whenever making a non-trivial technical, API, compatibility, testing, or workflow decision.
+- Append-only: never delete, reorder, or rewrite prior lines (except fixing invalid JSON introduced in the current uncommitted change).
+- Never log secrets, credentials, tokens, or private keys.
+- Validate `doc/LEDGER.md` after editing:
+
+```bash
+python3 -c 'import json; [json.loads(line) for line in open("doc/LEDGER.md", encoding="utf-8") if line.strip()]'
+```
+
+## Repository Layout
+
+- `src/LercLib/`: C++17 core codec (`Lerc.cpp`, `Lerc2.cpp`, `BitStuffer2.cpp`, `Huffman.cpp`, `RLE.cpp`, `fpl_*.cpp`, `Lerc_c_api_impl.cpp`).
+- `src/LercLib/include/`: Public C API headers (`Lerc_c_api.h`, `Lerc_types.h`).
+- `src/LercLib/Lerc1Decode/`: Legacy LERC1 decoder.
+- `src/LercTest/main.cpp`: Standalone C++ test/sample program (not built by `CMakeLists.txt`).
+- `OtherLanguages/Python/`: `pylerc` Python wrapper (loads compiled shared library staged under `bin/<platform>/`).
+- `OtherLanguages/js/`: TypeScript/JavaScript LERC decoder (`package.json`, `src/`, `tests/`).
+- `OtherLanguages/CSharp/`: C# decoder wrapper.
+- `build/`: **Tracked** directory for IDE/packaging project files (`windows/`, `linux/`, `macOS/`, `conda/`). Do **not** use `build/` as a CMake build output directory.
+- `doc/`: Documentation, byte-stream spec PDF, benchmarks, and `doc/LEDGER.md`.
+- `testData/`: Sample `.lerc1` and `.lerc2` test files.
+
+## Build & Test
+
+### C++ Library and `LercTest`
+
+Do **not** run `cmake -B build` because `build/` is tracked in Git (only `cmake` is in `.gitignore`). Build out-of-tree in a temporary directory and set `LERCTEST_NONINTERACTIVE=1` so `src/LercTest/main.cpp` does not block waiting on `getchar()`:
+
+```bash
+tmpdir=$(mktemp -d)
+cmake -S . -B "$tmpdir" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$tmpdir" -j
+g++ -std=c++17 src/LercTest/main.cpp -L"$tmpdir" -Wl,-rpath,"$tmpdir" -lLerc -o "$tmpdir/LercTest"
+LERCTEST_NONINTERACTIVE=1 "$tmpdir/LercTest"
+rm -rf "$tmpdir"
+```
+
+### JavaScript / TypeScript (`OtherLanguages/js`)
+
+```bash
+cd OtherLanguages/js
+npm ci
+npm run build
+npm run tests
+npm run lint
+```
+
+### Python (`OtherLanguages/Python`)
+
+See `.github/workflows/build_wheels.yml` for staging compiled `libLerc` binaries into `bin/<platform>/` and building wheels/conda packages.
+
+## Engineering & Style Conventions
+
+- Keep `src/LercLib/` standard C++17 with zero external runtime dependencies.
+- Preserve C API/ABI compatibility in `src/LercLib/include/Lerc_c_api.h` and `Lerc_types.h`, and backward decoding compatibility across LERC1 and LERC2 v1–v6. Preserve the LERC 4.2 size and overflow safety limits (2 GB/band input and compressed, 4 GB total blob).
+- Keep version numbers synchronized between `src/LercLib/include/Lerc_c_api.h` and `CMakeLists.txt` (see `HOWTO-RELEASE.md`).
+- Follow modern C++ hygiene when modifying code (`nullptr` instead of `NULL`, `reinterpret_cast`/`static_cast` instead of C-style pointer casts, checking allocation failures) while keeping diffs focused and consistent with surrounding code.
+- Do not commit build artifacts into `build/` or `bin/`; do not run `git commit` unless requested.
+- Always use [Conventional Commits](https://www.conventionalcommits.org/) style for commit messages (`<type>[optional scope][!]: <description>`, e.g., `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `build:`, `ci:`, `perf:`). Keep the description concise and imperative; note breaking changes with `!` and/or a `BREAKING CHANGE:` footer.
