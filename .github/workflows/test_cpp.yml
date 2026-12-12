@@ -21,8 +21,11 @@ permissions:
 
 jobs:
   test_cpp:
-    name: Build and Test LERC C++
+    name: Build and Test LERC C++ (BUILD_SHARED_LIBS=${{ matrix.build_shared_libs }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        build_shared_libs: [ON, OFF]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v5
@@ -33,10 +36,14 @@ jobs:
           sudo apt-get install -y libgtest-dev
 
       - name: Configure CMake
-        run: cmake -S . -B "${{ runner.temp }}/lerc-build" -DCMAKE_BUILD_TYPE=Release -DLERC_BUILD_TESTS=ON
+        run: >
+          cmake -S . -B "${{ runner.temp }}/lerc-build"
+          -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_SHARED_LIBS=${{ matrix.build_shared_libs }}
+          -DLERC_BUILD_TESTS=ON
 
       - name: Build
         run: cmake --build "${{ runner.temp }}/lerc-build" --parallel
 
       - name: Run CTest
-        run: ctest --test-dir "${{ runner.temp }}/lerc-build" --output-on-failure
+        run: ctest --test-dir "${{ runner.temp }}/lerc-build" --output-on-failure --parallel

@@ -37,6 +37,7 @@ struct FreeDeleter {
 
 using OwnedMallocBytes = std::unique_ptr<unsigned char, FreeDeleter>;
 using OwnedMallocChars = std::unique_ptr<char, FreeDeleter>;
+using OwnedMallocSignedChars = std::unique_ptr<signed char, FreeDeleter>;
 
 template <typename T>
 inline void AppendPod(std::vector<unsigned char>& out, const T& val) {

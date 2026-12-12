@@ -53,8 +53,8 @@ python3 -c 'import json; [json.loads(line) for line in open("doc/LEDGER.md", enc
 - `src/LercLib/`: C++20 core codec (`Lerc.cpp`, `Lerc2.cpp`, `BitStuffer2.cpp`, `Huffman.cpp`, `RLE.cpp`, `fpl_*.cpp`, `Lerc_c_api_impl.cpp`).
 - `src/LercLib/include/`: Public C17-compatible C API header (`Lerc_c_api.h`) and C++ enum header (`Lerc_types.h`).
 - `src/LercLib/Lerc1Decode/`: Legacy LERC1 decoder.
-- `src/LercTest/Lerc_c_api_impl.cpp`: C++20 GoogleTest unit test suite for the public C API (built and run via CMake/CTest with `-DLERC_BUILD_TESTS=ON`).
-- `src/LercTest/lerc_test_util.h`: Shared C++20 test helpers for GoogleTest suites under `src/LercTest/`.
+- `src/LercTest/Lerc_c_api_impl.cpp`, `src/LercTest/*_test.cpp`, `src/LercTest/Lerc1Decode/*_test.cpp`: C++20 GoogleTest unit test suites covering the public C API and internal codec modules (built and run via CMake/CTest with `-DLERC_BUILD_TESTS=ON`).
+- `src/LercTest/lerc_test_util.h`, `src/LercTest/lerc_private_test_util.h`: Shared C++20 test helpers for GoogleTest suites under `src/LercTest/`.
 - `src/LercTest/main.cpp`: Standalone C++ test/sample program (not built by `CMakeLists.txt`).
 - `OtherLanguages/Python/`: `pylerc` Python wrapper (loads compiled shared library staged under `bin/<platform>/`).
 - `OtherLanguages/js/`: TypeScript/JavaScript LERC decoder (`package.json`, `src/`, `tests/`).

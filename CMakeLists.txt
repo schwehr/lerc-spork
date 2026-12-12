@@ -19,6 +19,7 @@ file(GLOB SOURCES
 # Make an option, defaulting to shared libs, but allow -DBUILD_SHARED_LIBS=OFF
 option (BUILD_SHARED_LIBS "Build shared libraries (set to OFF to build static libs)" ON)
 
+set(LERC_LIB_SOURCES ${SOURCES})
 if(WIN32 AND BUILD_SHARED_LIBS)
     enable_language(RC)
     list(APPEND SOURCES "build/windows/MS_VS2026/Lerc/Lerc.rc")
@@ -92,23 +93,60 @@ if(LERC_BUILD_TESTS)
 
     include(GoogleTest)
 
-    add_executable(Lerc_c_api_impl_test
-        src/LercTest/Lerc_c_api_impl.cpp
-    )
-    target_include_directories(Lerc_c_api_impl_test
-        PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/src/LercTest
-    )
-    target_compile_features(Lerc_c_api_impl_test PRIVATE cxx_std_20)
-    set_target_properties(Lerc_c_api_impl_test PROPERTIES
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-    )
-    target_link_libraries(Lerc_c_api_impl_test
-        PRIVATE
-            Lerc
-            GTest::gtest_main
-            Threads::Threads
-    )
-    gtest_discover_tests(Lerc_c_api_impl_test)
+    if(WIN32 AND BUILD_SHARED_LIBS)
+        add_library(Lerc_internal STATIC ${LERC_LIB_SOURCES})
+        target_include_directories(Lerc_internal
+            PUBLIC
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/LercLib/include
+        )
+        target_compile_definitions(Lerc_internal PUBLIC LERC_STATIC)
+        set(LERC_INTERNAL_TEST_LIB Lerc_internal)
+    else()
+        set(LERC_INTERNAL_TEST_LIB Lerc)
+    endif()
+
+    function(lerc_add_gtest target_name source_file)
+        cmake_parse_arguments(ARG "PRIVATE_HEADERS" "" "" ${ARGN})
+        add_executable(${target_name} ${source_file})
+        target_include_directories(${target_name}
+            PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/LercTest
+        )
+        if(ARG_PRIVATE_HEADERS)
+            target_include_directories(${target_name}
+                PRIVATE
+                    ${CMAKE_CURRENT_SOURCE_DIR}/src/LercLib
+            )
+            target_link_libraries(${target_name} PRIVATE ${LERC_INTERNAL_TEST_LIB})
+        else()
+            target_link_libraries(${target_name} PRIVATE Lerc)
+        endif()
+        target_compile_features(${target_name} PRIVATE cxx_std_20)
+        set_target_properties(${target_name} PROPERTIES
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS OFF
+        )
+        target_link_libraries(${target_name}
+            PRIVATE
+                GTest::gtest_main
+                Threads::Threads
+        )
+        gtest_discover_tests(${target_name})
+    endfunction()
+
+    lerc_add_gtest(Lerc_c_api_impl_test src/LercTest/Lerc_c_api_impl.cpp)
+    lerc_add_gtest(BitMask_test src/LercTest/BitMask_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(BitStuffer2_test src/LercTest/BitStuffer2_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(Huffman_test src/LercTest/Huffman_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(Lerc2_test src/LercTest/Lerc2_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(Lerc_test src/LercTest/Lerc_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(RLE_test src/LercTest/RLE_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(fpl_Compression_test src/LercTest/fpl_Compression_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(fpl_EsriHuffman_test src/LercTest/fpl_EsriHuffman_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(fpl_Lerc2Ext_test src/LercTest/fpl_Lerc2Ext_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(fpl_Predictor_test src/LercTest/fpl_Predictor_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(fpl_UnitTypes_test src/LercTest/fpl_UnitTypes_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(BitStuffer_test src/LercTest/Lerc1Decode/BitStuffer_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(CntZImage_test src/LercTest/Lerc1Decode/CntZImage_test.cpp PRIVATE_HEADERS)
+    lerc_add_gtest(TImage_test src/LercTest/Lerc1Decode/TImage_test.cpp PRIVATE_HEADERS)
 endif()
