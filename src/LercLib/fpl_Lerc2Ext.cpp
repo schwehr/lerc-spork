@@ -63,7 +63,7 @@ static void generateListOfTestBlocks(const int width, const int height,
 
   const int block_target_size = 8 * 1024;
 
-  double t = (round)(static_cast<double>(size) / block_target_size);
+  double t = round(static_cast<double>(size) / block_target_size);
 
   int count = static_cast<int>(
       round(sqrt(t + 1)));  // Always at least 1. We want count to grow but not
