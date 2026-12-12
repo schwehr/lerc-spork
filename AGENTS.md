@@ -4,7 +4,7 @@ Instructions for AI coding agents working in `lerc-spork`.
 
 ## Overview
 
-`lerc-spork` is a fork of Esri's LERC (Limited Error Raster Compression) — a standalone C++17 raster compression library with a C API, plus Python (`pylerc`), JavaScript/TypeScript, and C# bindings/decoders.
+`lerc-spork` is a fork of Esri's LERC (Limited Error Raster Compression) — a standalone C++20 raster compression library with a C17-compatible C API, plus Python (`pylerc`), JavaScript/TypeScript, and C# bindings/decoders.
 
 ## Prompt & Decision Ledger (`doc/LEDGER.md`)
 
@@ -50,9 +50,11 @@ python3 -c 'import json; [json.loads(line) for line in open("doc/LEDGER.md", enc
 
 ## Repository Layout
 
-- `src/LercLib/`: C++17 core codec (`Lerc.cpp`, `Lerc2.cpp`, `BitStuffer2.cpp`, `Huffman.cpp`, `RLE.cpp`, `fpl_*.cpp`, `Lerc_c_api_impl.cpp`).
-- `src/LercLib/include/`: Public C API headers (`Lerc_c_api.h`, `Lerc_types.h`).
+- `src/LercLib/`: C++20 core codec (`Lerc.cpp`, `Lerc2.cpp`, `BitStuffer2.cpp`, `Huffman.cpp`, `RLE.cpp`, `fpl_*.cpp`, `Lerc_c_api_impl.cpp`).
+- `src/LercLib/include/`: Public C17-compatible C API header (`Lerc_c_api.h`) and C++ enum header (`Lerc_types.h`).
 - `src/LercLib/Lerc1Decode/`: Legacy LERC1 decoder.
+- `src/LercTest/Lerc_c_api_impl.cpp`: C++20 GoogleTest unit test suite for the public C API (built and run via CMake/CTest with `-DLERC_BUILD_TESTS=ON`).
+- `src/LercTest/lerc_test_util.h`: Shared C++20 test helpers for GoogleTest suites under `src/LercTest/`.
 - `src/LercTest/main.cpp`: Standalone C++ test/sample program (not built by `CMakeLists.txt`).
 - `OtherLanguages/Python/`: `pylerc` Python wrapper (loads compiled shared library staged under `bin/<platform>/`).
 - `OtherLanguages/js/`: TypeScript/JavaScript LERC decoder (`package.json`, `src/`, `tests/`).
@@ -63,15 +65,27 @@ python3 -c 'import json; [json.loads(line) for line in open("doc/LEDGER.md", enc
 
 ## Build & Test
 
-### C++ Library and `LercTest`
+### C++ Library, Unit Tests, and `LercTest`
 
-Do **not** run `cmake -B build` because `build/` is tracked in Git (only `cmake` is in `.gitignore`). Build out-of-tree in a temporary directory and set `LERCTEST_NONINTERACTIVE=1` so `src/LercTest/main.cpp` does not block waiting on `getchar()`:
+Do **not** run `cmake -B build` because `build/` is tracked in Git (only `cmake` is in `.gitignore`). Build out-of-tree in a temporary directory.
+
+Configure with `-DLERC_BUILD_TESTS=ON` (uses installed `GTest` such as `libgtest-dev` on Debian/Ubuntu, or falls back to CMake `FetchContent`) and run the C++20 GoogleTest suite via CTest:
+
+```bash
+tmpdir=$(mktemp -d)
+cmake -S . -B "$tmpdir" -DCMAKE_BUILD_TYPE=Release -DLERC_BUILD_TESTS=ON
+cmake --build "$tmpdir" -j
+ctest --test-dir "$tmpdir" --output-on-failure
+rm -rf "$tmpdir"
+```
+
+To also build and run the standalone sample/test program `src/LercTest/main.cpp`, set `LERCTEST_NONINTERACTIVE=1` so it does not block waiting on `getchar()`:
 
 ```bash
 tmpdir=$(mktemp -d)
 cmake -S . -B "$tmpdir" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$tmpdir" -j
-g++ -std=c++17 src/LercTest/main.cpp -L"$tmpdir" -Wl,-rpath,"$tmpdir" -lLerc -o "$tmpdir/LercTest"
+g++ -std=c++20 src/LercTest/main.cpp -L"$tmpdir" -Wl,-rpath,"$tmpdir" -lLerc -o "$tmpdir/LercTest"
 LERCTEST_NONINTERACTIVE=1 "$tmpdir/LercTest"
 rm -rf "$tmpdir"
 ```
@@ -92,7 +106,7 @@ See `.github/workflows/build_wheels.yml` for staging compiled `libLerc` binaries
 
 ## Engineering & Style Conventions
 
-- Keep `src/LercLib/` standard C++17 with zero external runtime dependencies.
+- Target standard C++20 for C++ code (`src/LercLib/` and tests) and C17 for the public C API (`src/LercLib/include/Lerc_c_api.h`), with zero external runtime dependencies for `src/LercLib/`.
 - Preserve C API/ABI compatibility in `src/LercLib/include/Lerc_c_api.h` and `Lerc_types.h`, and backward decoding compatibility across LERC1 and LERC2 v1–v6. Preserve the LERC 4.2 size and overflow safety limits (2 GB/band input and compressed, 4 GB total blob).
 - Keep version numbers synchronized between `src/LercLib/include/Lerc_c_api.h` and `CMakeLists.txt` (see `HOWTO-RELEASE.md`).
 - Follow modern C++ hygiene when modifying code (`nullptr` instead of `NULL`, `reinterpret_cast`/`static_cast` instead of C-style pointer casts, checking allocation failures) while keeping diffs focused and consistent with surrounding code.

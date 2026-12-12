@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.12)
+cmake_minimum_required(VERSION 3.21)
 
 project(Lerc
         DESCRIPTION "Limited Error Raster Compression"
@@ -7,7 +7,8 @@ project(Lerc
 
 include(GNUInstallDirs)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_C_STANDARD 17)
 
 file(GLOB SOURCES
     "src/LercLib/*"
@@ -26,6 +27,12 @@ endif()
 # If no SHARED or STATIC is specified explicitly, add_library will honor BUILD_SHARED_LIBS
 add_library(Lerc ${SOURCES})
 
+target_include_directories(Lerc
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/LercLib/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+
 set_target_properties(Lerc
     PROPERTIES
     PUBLIC_HEADER "src/LercLib/include/Lerc_types.h;src/LercLib/include/Lerc_c_api.h")
@@ -36,9 +43,7 @@ if(BUILD_SHARED_LIBS)
         SOVERSION ${CMAKE_PROJECT_VERSION_MAJOR}
         DEFINE_SYMBOL LERC_EXPORTS)
 else()
-    set_target_properties(Lerc
-        PROPERTIES
-        COMPILE_DEFINITIONS LERC_STATIC)
+    target_compile_definitions(Lerc PUBLIC LERC_STATIC)
 endif()
 
 install(
@@ -65,3 +70,45 @@ endif()
 configure_file(Lerc.pc.in ${CMAKE_CURRENT_BINARY_DIR}/Lerc.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/Lerc.pc
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+
+option(LERC_BUILD_TESTS "Build LERC unit tests" OFF)
+
+if(LERC_BUILD_TESTS)
+    enable_testing()
+    find_package(Threads REQUIRED)
+    find_package(GTest QUIET)
+    if(NOT GTest_FOUND)
+        include(FetchContent)
+        FetchContent_Declare(
+            googletest
+            GIT_REPOSITORY https://github.com/google/googletest.git
+            GIT_TAG v1.17.0
+            GIT_SHALLOW TRUE
+        )
+        set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+        set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+        FetchContent_MakeAvailable(googletest)
+    endif()
+
+    include(GoogleTest)
+
+    add_executable(Lerc_c_api_impl_test
+        src/LercTest/Lerc_c_api_impl.cpp
+    )
+    target_include_directories(Lerc_c_api_impl_test
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/LercTest
+    )
+    target_compile_features(Lerc_c_api_impl_test PRIVATE cxx_std_20)
+    set_target_properties(Lerc_c_api_impl_test PROPERTIES
+        CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
+    )
+    target_link_libraries(Lerc_c_api_impl_test
+        PRIVATE
+            Lerc
+            GTest::gtest_main
+            Threads::Threads
+    )
+    gtest_discover_tests(Lerc_c_api_impl_test)
+endif()
