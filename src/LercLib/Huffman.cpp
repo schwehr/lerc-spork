@@ -42,9 +42,9 @@ bool Huffman::ComputeCodes(const vector<int>& histo) {
 
   int numNodes = 0;
 
-  int size = (int)histo.size();
+  int size = static_cast<int>(histo.size());
   for (int i = 0; i < size; i++)  // add all leaf nodes
-    if (histo[i] > 0) pq.push(Node((short)i, histo[i]));
+    if (histo[i] > 0) pq.push(Node(static_cast<short>(i), histo[i]));
 
   if (pq.size() < 2)  // histo has only 0 or 1 bin that is not empty; quit
                       // Huffman and give it to Lerc
@@ -63,7 +63,7 @@ bool Huffman::ComputeCodes(const vector<int>& histo) {
 
   m_codeTable.resize(size);
   std::fill(m_codeTable.begin(), m_codeTable.end(),
-            std::pair<unsigned short, unsigned int>((short)0, 0));
+            std::pair<unsigned short, unsigned int>(static_cast<short>(0), 0));
 
   if (!pq.top().TreeToLUT(0, 0, m_codeTable))  // fill the LUT
     return false;
@@ -94,8 +94,8 @@ bool Huffman::ComputeCompressedSize(const std::vector<int>& histo,
   size_t size = histo.size();
   for (size_t i = 0; i < size; i++)
     if (histo[i] > 0) {
-      numBits += (int64_t)histo[i] * m_codeTable[i].first;
-      numElem += (int64_t)histo[i];
+      numBits += static_cast<int64_t>(histo[i]) * m_codeTable[i].first;
+      numElem += static_cast<int64_t>(histo[i]);
     }
 
   if (numElem == 0) return false;
@@ -104,10 +104,10 @@ bool Huffman::ComputeCompressedSize(const std::vector<int>& histo,
                      1;  // add one more as the decode LUT can read ahead
   int64_t nBytes = 4 * numUInts + numBytes;  // data huffman coded
 
-  if (nBytes > (int64_t)INT_MAX) return false;
+  if (nBytes > static_cast<int64_t>(INT_MAX)) return false;
 
-  numBytes = (int)nBytes;
-  avgBpp = 8 * nBytes / (double)numElem;
+  numBytes = static_cast<int>(nBytes);
+  avgBpp = 8 * nBytes / static_cast<double>(numElem);
 
   return true;
 }
@@ -130,7 +130,7 @@ bool Huffman::WriteCodeTable(Byte** ppByte, int lerc2Version) const {
   int i0, i1, maxLen;
   if (!GetRange(i0, i1, maxLen)) return false;
 
-  int size = (int)m_codeTable.size();
+  int size = static_cast<int>(m_codeTable.size());
   vector<unsigned int> dataVec(i1 - i0, 0);
 
   for (int i = i0; i < i1; i++) {
@@ -191,7 +191,7 @@ bool Huffman::ReadCodeTable(const Byte** ppByte, size_t& nBytesRemainingInOut,
   const int i0 = intVec[2];
   const int i1 = intVec[3];
 
-  if (i0 >= i1 || i0 < 0 || size < 0 || size > (int)m_maxHistoSize)
+  if (i0 >= i1 || i0 < 0 || size < 0 || size > static_cast<int>(m_maxHistoSize))
     return false;
 
   if (GetIndexWrapAround(i0, size) >= size ||
@@ -208,12 +208,13 @@ bool Huffman::ReadCodeTable(const Byte** ppByte, size_t& nBytesRemainingInOut,
     if (dataVec.size() != static_cast<size_t>(i1 - i0)) return false;
 
     m_codeTable.resize(size);
-    std::fill(m_codeTable.begin(), m_codeTable.end(),
-              std::pair<unsigned short, unsigned int>((short)0, 0));
+    std::fill(
+        m_codeTable.begin(), m_codeTable.end(),
+        std::pair<unsigned short, unsigned int>(static_cast<short>(0), 0));
 
     for (int i = i0; i < i1; i++) {
       int k = GetIndexWrapAround(i, size);
-      m_codeTable[k].first = (unsigned short)dataVec[i - i0];
+      m_codeTable[k].first = static_cast<unsigned short>(dataVec[i - i0]);
     }
 
     if (!BitUnStuffCodes(&ptr, nBytesRemaining, i0, i1))  // unstuff the codes
@@ -234,7 +235,7 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
   if (!GetRange(i0, i1, maxLen)) return false;
 
   // build decode LUT using max of 12 bits
-  int size = (int)m_codeTable.size();
+  int size = static_cast<int>(m_codeTable.size());
   int minNumZeroBits = 32;
 
   bool bNeedTree = maxLen > m_maxNumBitsLUT;
@@ -243,7 +244,9 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
   int sizeLUT = 1 << numBitsLUT;
 
   m_decodeLUT.clear();
-  m_decodeLUT.assign((size_t)sizeLUT, pair<short, short>((short)-1, (short)-1));
+  m_decodeLUT.assign(
+      static_cast<size_t>(sizeLUT),
+      pair<short, short>(static_cast<short>(-1), static_cast<short>(-1)));
 
   for (int i = i0; i < i1; i++) {
     int k = GetIndexWrapAround(i, size);
@@ -256,7 +259,7 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
     if (len <= numBitsLUT) {
       code <<= (numBitsLUT - len);
       unsigned int numEntries = 1 << (numBitsLUT - len);
-      pair<short, short> entry((short)len, (short)k);
+      pair<short, short> entry(static_cast<short>(len), static_cast<short>(k));
 
       for (unsigned int j = 0; j < numEntries; j++)
         m_decodeLUT[code | j] = entry;  // add the duplicates
@@ -278,7 +281,7 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
 
   ClearTree();  // if there
 
-  Node emptyNode((short)-1, 0);
+  Node emptyNode(static_cast<short>(-1), 0);
   m_root = new Node(emptyNode);
 
   for (int i = i0; i < i1; i++) {
@@ -304,8 +307,8 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
           node = node->child0;
         }
 
-        if (j == 0)                // last bit, leaf node
-          node->value = (short)k;  // set the value
+        if (j == 0)                             // last bit, leaf node
+          node->value = static_cast<short>(k);  // set the value
       }
     }
   }
@@ -339,7 +342,7 @@ bool Huffman::ComputeNumBytesCodeTable(int& numBytes) const {
   int i0, i1, maxLen;
   if (!GetRange(i0, i1, maxLen)) return false;
 
-  int size = (int)m_codeTable.size();
+  int size = static_cast<int>(m_codeTable.size());
   int sum = 0;
   for (int i = i0; i < i1; i++) {
     int k = GetIndexWrapAround(i, size);
@@ -350,7 +353,8 @@ bool Huffman::ComputeNumBytesCodeTable(int& numBytes) const {
 
   BitStuffer2 bitStuffer2;
   numBytes += bitStuffer2.ComputeNumBytesNeededSimple(
-      (unsigned int)(i1 - i0), (unsigned int)maxLen);  // code lengths
+      static_cast<unsigned int>(i1 - i0),
+      static_cast<unsigned int>(maxLen));  // code lengths
   int numUInts = (((sum + 7) >> 3) + 3) >> 2;
   numBytes += 4 * numUInts;  // byte array with the codes bit stuffed
 
@@ -364,7 +368,7 @@ bool Huffman::GetRange(int& i0, int& i1, int& maxCodeLength) const {
 
   // first, check for peak somewhere in the middle with 0 stretches left and
   // right
-  int size = (int)m_codeTable.size();
+  int size = static_cast<int>(m_codeTable.size());
   {
     int i = 0;
     while (i < size && m_codeTable[i].first == 0) i++;
@@ -414,7 +418,7 @@ bool Huffman::GetRange(int& i0, int& i1, int& maxCodeLength) const {
 bool Huffman::BitStuffCodes(Byte** ppByte, int i0, int i1) const {
   if (!ppByte) return false;
 
-  int size = (int)m_codeTable.size();
+  int size = static_cast<int>(m_codeTable.size());
   int bitPos = 0;
 
   for (int i = i0; i < i1; i++) {
@@ -445,7 +449,7 @@ bool Huffman::BitUnStuffCodes(const Byte** ppByte, size_t& nBytesRemainingInOut,
 
   const size_t s4 = sizeof(unsigned int);
 
-  int size = (int)m_codeTable.size();
+  int size = static_cast<int>(m_codeTable.size());
   int bitPos = 0;
 
   for (int i = i0; i < i1; i++) {
@@ -499,7 +503,7 @@ bool Huffman::ConvertCodesToCanonical() {
   // descending order:
   //   codeLength * tableSize - index
 
-  unsigned int tableSize = (unsigned int)m_codeTable.size();
+  unsigned int tableSize = static_cast<unsigned int>(m_codeTable.size());
   vector<pair<int, unsigned int>> sortVec(tableSize,
                                           pair<int, unsigned int>(0, 0));
 

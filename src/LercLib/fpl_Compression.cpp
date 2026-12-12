@@ -71,7 +71,7 @@ size_t fpl_Compression::compress_buffer(const signed char* data, size_t size,
 
     int ret = fpl_EsriHuffman::EncodeHuffman(
         data, size, reinterpret_cast<unsigned char**>(output), use_rle);
-    if (ret < 0) return (size_t)UINT_MAX + 1;
+    if (ret < 0) return static_cast<size_t>(UINT_MAX) + 1;
 
     return ret;
   }
@@ -97,12 +97,12 @@ long fpl_Compression::getEntropySize(const unsigned char* ptr,
   for (size_t i = 0; i < 256; i++) {
     if (table[i] == 0) continue;
 
-    double p = (double)total_count / table[i];
+    double p = static_cast<double>(total_count) / table[i];
 
     double bits = log2(p);
 
     total_bits += (bits * table[i]);
   }
 
-  return (long)((total_bits + 7) / 8);
+  return static_cast<long>((total_bits + 7) / 8);
 }

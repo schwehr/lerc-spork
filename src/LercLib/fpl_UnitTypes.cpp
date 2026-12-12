@@ -196,7 +196,7 @@ UnitType UnitTypes::type(int iBytes, bool bFloatType) {
 
 unsigned char UnitTypes::unitCode(const UnitType type) {
   if (type >= UNIT_TYPE_BYTE && type <= UNIT_TYPE_DOUBLE)
-    return (unsigned char)type;
+    return static_cast<unsigned char>(type);
 
   assert(0);
 
@@ -207,7 +207,7 @@ unsigned char UnitTypes::unitCode(const UnitType type) {
 void setDerivativeFloat(uint32_t* pData, const size_t count, const int level,
                         const int start_level) {
   for (int l = start_level; l <= level; l++) {
-    for (int i = (int)count - 1; i >= l; i--) {
+    for (int i = static_cast<int>(count) - 1; i >= l; i--) {
       pData[i] = SUB32_BIT_FLT(pData[i], pData[i - 1]);
     }
   }
@@ -216,7 +216,7 @@ void setDerivativeFloat(uint32_t* pData, const size_t count, const int level,
 void setDerivativeDouble(uint64_t* pData, const size_t count, const int nLevel,
                          const int start_level) {
   for (int l = start_level; l <= nLevel; l++) {
-    for (int i = (int)count - 1; i >= l; i--) {
+    for (int i = static_cast<int>(count) - 1; i >= l; i--) {
       pData[i] = SUB64_BIT_DBL(pData[i], pData[i - 1]);
     }
   }
@@ -226,7 +226,7 @@ template <typename T>
 void setDerivativeGeneric(T* pData, const size_t count, const int nLevel,
                           const int start_level) {
   for (int l = start_level; l <= nLevel; l++) {
-    for (int i = (int)count - 1; i >= l; i--) {
+    for (int i = static_cast<int>(count) - 1; i >= l; i--) {
       pData[i] = pData[i] - pData[i - 1];
     }
   }
@@ -240,22 +240,28 @@ void UnitTypes::setDerivative(const UnitType type, void* pData,
   if (nLevel == 0) return;
 
   if (type == UNIT_TYPE_FLOAT) {
-    setDerivativeFloat((uint32_t*)pData, nCount, nLevel, start_level);
+    setDerivativeFloat(static_cast<uint32_t*>(pData), nCount, nLevel,
+                       start_level);
   }
 #ifndef FLT_TYPES_ONLY
   else if (type == UNIT_TYPE_BYTE) {
-    setDerivativeGeneric<uint8_t>((uint8_t*)pData, count, level, start_level);
+    setDerivativeGeneric<uint8_t>(static_cast<uint8_t*>(pData), count, level,
+                                  start_level);
   } else if (type == UNIT_TYPE_SHORT) {
-    setDerivativeGeneric<uint16_t>((uint16_t*)pData, count, level, start_level);
+    setDerivativeGeneric<uint16_t>(static_cast<uint16_t*>(pData), count, level,
+                                   start_level);
   } else if (type == UNIT_TYPE_LONG) {
-    setDerivativeGeneric<uint32_t>((uint32_t*)pData, count, level, start_level);
+    setDerivativeGeneric<uint32_t>(static_cast<uint32_t*>(pData), count, level,
+                                   start_level);
   } else if (type == UNIT_TYPE_64_BIT) {
-    setDerivativeGeneric<uint64_t>((uint64_t*)pData, count, level, start_level);
+    setDerivativeGeneric<uint64_t>(static_cast<uint64_t*>(pData), count, level,
+                                   start_level);
   }
 #endif
   else if (type == UNIT_TYPE_DOUBLE) {
     // assert(0);  // TODO
-    setDerivativeDouble((uint64_t*)pData, nCount, nLevel, start_level);
+    setDerivativeDouble(static_cast<uint64_t*>(pData), nCount, nLevel,
+                        start_level);
   } else {
     // printf ("Unknown unit type: %d\n", type);
     assert(0);
@@ -279,7 +285,7 @@ void setRowsDerivativeFloat(uint32_t* pData, const size_t nCols,
 
   for (size_t iRow = 0; iRow < nRows; iRow++) {
     for (int l = start_level; l <= end_level; l++) {
-      for (int i = (int)nCols - 1; i >= l; i--) {
+      for (int i = static_cast<int>(nCols) - 1; i >= l; i--) {
         row_data[i] = SUB32_BIT_FLT(row_data[i], row_data[i - 1]);
       }
     }
@@ -303,7 +309,7 @@ void setRowsDerivativeDouble(uint64_t* pData, const size_t nCols,
 
   for (size_t iRow = 0; iRow < nRows; iRow++) {
     for (int l = start_level; l <= end_level; l++) {
-      for (int i = (int)nCols - 1; i >= l; i--) {
+      for (int i = static_cast<int>(nCols) - 1; i >= l; i--) {
         row_data[i] = SUB64_BIT_DBL(row_data[i], row_data[i - 1]);
       }
     }
@@ -328,7 +334,7 @@ void setRowsDerivativeGeneric(T* pData, const size_t nCols, const size_t nRows,
 
   for (size_t iRow = 0; iRow < nRows; iRow++) {
     for (int l = start_level; l <= end_level; l++) {
-      for (int i = (int)nCols - 1; i >= l; i--) {
+      for (int i = static_cast<int>(nCols) - 1; i >= l; i--) {
         row_data[i] = row_data[i] - row_data[i - 1];
       }
     }
@@ -350,25 +356,27 @@ void UnitTypes::setRowsDerivative(const UnitType type, void* pData,
   assert(nLevel >= 2);
 
   if (type == UNIT_TYPE_FLOAT) {
-    setRowsDerivativeFloat((uint32_t*)pData, nCols, nRows, nLevel, phase);
+    setRowsDerivativeFloat(static_cast<uint32_t*>(pData), nCols, nRows, nLevel,
+                           phase);
   }
 #ifndef FLT_TYPES_ONLY
   else if (type == UNIT_TYPE_BYTE) {
-    setRowsDerivativeGeneric<uint8_t>((uint8_t*)pData, nCols, nRows, nLevel,
-                                      phase);
+    setRowsDerivativeGeneric<uint8_t>(static_cast<uint8_t*>(pData), nCols,
+                                      nRows, nLevel, phase);
   } else if (type == UNIT_TYPE_SHORT) {
-    setRowsDerivativeGeneric<uint16_t>((uint16_t*)pData, nCols, nRows, nLevel,
-                                       phase);
+    setRowsDerivativeGeneric<uint16_t>(static_cast<uint16_t*>(pData), nCols,
+                                       nRows, nLevel, phase);
   } else if (type == UNIT_TYPE_LONG) {
-    setRowsDerivativeGeneric<uint32_t>((uint32_t*)pData, nCols, nRows, nLevel,
-                                       phase);
+    setRowsDerivativeGeneric<uint32_t>(static_cast<uint32_t*>(pData), nCols,
+                                       nRows, nLevel, phase);
   } else if (type == UNIT_TYPE_64_BIT) {
-    setRowsDerivativeGeneric<uint64_t>((uint64_t*)pData, nCols, nRows, nLevel,
-                                       phase);
+    setRowsDerivativeGeneric<uint64_t>(static_cast<uint64_t*>(pData), nCols,
+                                       nRows, nLevel, phase);
   }
 #endif
   else if (type == UNIT_TYPE_DOUBLE) {
-    setRowsDerivativeDouble((uint64_t*)pData, nCols, nRows, nLevel, phase);
+    setRowsDerivativeDouble(static_cast<uint64_t*>(pData), nCols, nRows, nLevel,
+                            phase);
   } else {
     assert(0);
   }
@@ -385,7 +393,7 @@ void setCrossDerivativeFloat(uint32_t* pData, const size_t nCols,
 
   if (phase == 0 || phase == 1) {
     for (size_t iRow = 0; iRow < nRows; iRow++) {
-      for (int i = (int)nCols - 1; i >= 1; i--) {
+      for (int i = static_cast<int>(nCols) - 1; i >= 1; i--) {
         row_data[i] = SUB32_BIT_FLT(row_data[i], row_data[i - 1]);
       }
 
@@ -399,7 +407,7 @@ void setCrossDerivativeFloat(uint32_t* pData, const size_t nCols,
     for (size_t iCol = 0; iCol < nCols; iCol++) {
       size_t iShift = (nRows - 1) * nCols;
 
-      for (int i = (int)nRows - 1; i >= 1; i--) {
+      for (int i = static_cast<int>(nRows) - 1; i >= 1; i--) {
         row_data[iShift] =
             SUB32_BIT_FLT(row_data[iShift], row_data[iShift - nCols]);
 
@@ -420,7 +428,7 @@ void setCrossDerivativeDouble(uint64_t* pData, const size_t nCols,
 
   if (phase == 0 || phase == 1) {
     for (size_t iRow = 0; iRow < nRows; iRow++) {
-      for (int i = (int)nCols - 1; i >= 1; i--) {
+      for (int i = static_cast<int>(nCols) - 1; i >= 1; i--) {
         row_data[i] = SUB64_BIT_DBL(row_data[i], row_data[i - 1]);
       }
 
@@ -434,7 +442,7 @@ void setCrossDerivativeDouble(uint64_t* pData, const size_t nCols,
     for (size_t iCol = 0; iCol < nCols; iCol++) {
       size_t iShift = (nRows - 1) * nCols;
 
-      for (int i = (int)nRows - 1; i >= 1; i--) {
+      for (int i = static_cast<int>(nRows) - 1; i >= 1; i--) {
         row_data[iShift] =
             SUB64_BIT_DBL(row_data[iShift], row_data[iShift - nCols]);
 
@@ -456,7 +464,7 @@ void setCrossDerivativeGeneric(T* pData, const size_t nCols, const size_t nRows,
 
   if (phase == 0 || phase == 1) {
     for (size_t iRow = 0; iRow < nRows; iRow++) {
-      for (int i = (int)nCols - 1; i >= 1; i--) {
+      for (int i = static_cast<int>(nCols) - 1; i >= 1; i--) {
         row_data[i] = row_data[i] - row_data[i - 1];
       }
 
@@ -470,7 +478,7 @@ void setCrossDerivativeGeneric(T* pData, const size_t nCols, const size_t nRows,
     for (size_t iCol = 0; iCol < nCols; iCol++) {
       size_t iShift = (nRows - 1) * nCols;
 
-      for (int i = (int)nRows - 1; i >= 1; i--) {
+      for (int i = static_cast<int>(nRows) - 1; i >= 1; i--) {
         row_data[iShift] = row_data[iShift] - row_data[iShift - nCols];
 
         iShift -= nCols;
@@ -490,26 +498,28 @@ void UnitTypes::setCrossDerivative(const UnitType type, void* pData,
   assert(nLevel >= 2);
 
   if (type == UNIT_TYPE_FLOAT) {
-    setCrossDerivativeFloat((uint32_t*)pData, nCols, nRows, nLevel, phase);
+    setCrossDerivativeFloat(static_cast<uint32_t*>(pData), nCols, nRows, nLevel,
+                            phase);
   }
 #ifndef FLT_TYPES_ONLY
   else if (type == UNIT_TYPE_BYTE) {
-    setCrossDerivativeGeneric<uint8_t>((uint8_t*)pData, nCols, nRows, nLevel,
-                                       phase);
+    setCrossDerivativeGeneric<uint8_t>(static_cast<uint8_t*>(pData), nCols,
+                                       nRows, nLevel, phase);
   } else if (type == UNIT_TYPE_SHORT) {
-    setCrossDerivativeGeneric<uint16_t>((uint16_t*)pData, nCols, nRows, nLevel,
-                                        phase);
+    setCrossDerivativeGeneric<uint16_t>(static_cast<uint16_t*>(pData), nCols,
+                                        nRows, nLevel, phase);
   } else if (type == UNIT_TYPE_LONG) {
-    setCrossDerivativeGeneric<uint32_t>((uint32_t*)pData, nCols, nRows, nLevel,
-                                        phase);
+    setCrossDerivativeGeneric<uint32_t>(static_cast<uint32_t*>(pData), nCols,
+                                        nRows, nLevel, phase);
   } else if (type == UNIT_TYPE_64_BIT) {
-    setCrossDerivativeGeneric<uint64_t>((uint64_t*)pData, nCols, nRows, nLevel,
-                                        phase);
+    setCrossDerivativeGeneric<uint64_t>(static_cast<uint64_t*>(pData), nCols,
+                                        nRows, nLevel, phase);
   }
 #endif
 
   else if (type == UNIT_TYPE_DOUBLE) {
-    setCrossDerivativeDouble((uint64_t*)pData, nCols, nRows, nLevel, phase);
+    setCrossDerivativeDouble(static_cast<uint64_t*>(pData), nCols, nRows,
+                             nLevel, phase);
   } else {
     assert(0);
   }
@@ -599,7 +609,7 @@ void restoreBlockSequenceDouble(const int nDelta, uint64_t* pData,
 template <typename T>
 void restoreBlockSequenceGeneric(const int nDelta, void* pData,
                                  const size_t nCols, const size_t nRows) {
-  T* row_data = (T*)pData;
+  T* row_data = static_cast<T*>(pData);
 
   if (true) {
     if (nDelta == 2) {
@@ -613,7 +623,7 @@ void restoreBlockSequenceGeneric(const int nDelta, void* pData,
     }
 
     if (nDelta > 0) {
-      row_data = (T*)pData;
+      row_data = static_cast<T*>(pData);
 
       for (size_t iRow = 0; iRow < nRows; iRow++) {
         for (size_t i = 1; i < nCols; i++) {
@@ -632,7 +642,8 @@ void UnitTypes::restoreBlockSequence(const int delta, void* pData,
   if (delta == 0) return;
 
   if (type == UNIT_TYPE_FLOAT) {
-    restoreBlockSequenceFloat(delta, (uint32_t*)pData, nCols, nRows);
+    restoreBlockSequenceFloat(delta, static_cast<uint32_t*>(pData), nCols,
+                              nRows);
   }
 #ifndef FLT_TYPES_ONLY
   else if (type == UNIT_TYPE_BYTE) {
@@ -646,7 +657,8 @@ void UnitTypes::restoreBlockSequence(const int delta, void* pData,
   }
 #endif
   else if (type == UNIT_TYPE_DOUBLE) {
-    restoreBlockSequenceDouble(delta, (uint64_t*)pData, nCols, nRows);
+    restoreBlockSequenceDouble(delta, static_cast<uint64_t*>(pData), nCols,
+                               nRows);
   } else {
     assert(0);
   }
@@ -721,7 +733,7 @@ void restoreCrossBytesDouble(const int delta, uint64_t* pData,
 template <typename T>
 void restoreCrossBytesGeneric(const int nDelta, void* pData, const size_t nCols,
                               const size_t nRows) {
-  T* row_data = (T*)pData;
+  T* row_data = static_cast<T*>(pData);
 
   if (true) {
     if (nDelta == 2) {
@@ -738,7 +750,7 @@ void restoreCrossBytesGeneric(const int nDelta, void* pData, const size_t nCols,
       }
     }
 
-    row_data = (T*)pData;
+    row_data = static_cast<T*>(pData);
 
     for (size_t iRow = 0; iRow < nRows; iRow++) {
       for (size_t i = 1; i < nCols; i++) {
@@ -756,7 +768,7 @@ void UnitTypes::restoreCrossBytes(const int delta, void* pData,
   if (delta == 0) return;
 
   if (type == UNIT_TYPE_FLOAT) {
-    restoreCrossBytesFloat(delta, (uint32_t*)pData, nCols, nRows);
+    restoreCrossBytesFloat(delta, static_cast<uint32_t*>(pData), nCols, nRows);
   }
 #ifndef FLT_TYPES_ONLY
   else if (type == UNIT_TYPE_BYTE) {
@@ -770,7 +782,7 @@ void UnitTypes::restoreCrossBytes(const int delta, void* pData,
   }
 #endif
   else if (type == UNIT_TYPE_DOUBLE) {
-    restoreCrossBytesDouble(delta, (uint64_t*)pData, nCols, nRows);
+    restoreCrossBytesDouble(delta, static_cast<uint64_t*>(pData), nCols, nRows);
   } else {
     assert(0);
   }

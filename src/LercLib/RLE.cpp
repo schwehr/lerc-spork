@@ -133,7 +133,8 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
       } else  // switch to odd mode
       {
         cntEven++;
-        writeCount(-(short)cntEven, &cntPtr, &dstPtr);  // - sign for even cnts
+        writeCount(-static_cast<short>(cntEven), &cntPtr,
+                   &dstPtr);  // - sign for even cnts
         // sum += 2 + 1;
         bOdd = true;
         cntOdd = 0;
@@ -158,7 +159,8 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
         } else  // switch to even mode
         {
           if (cntOdd > 0) {
-            writeCount((short)cntOdd, &cntPtr, &dstPtr);  // + sign for odd cnts
+            writeCount(static_cast<short>(cntOdd), &cntPtr,
+                       &dstPtr);  // + sign for odd cnts
             // sum += 2 + cntOdd;
           }
           bOdd = false;
@@ -171,13 +173,13 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
 
     if (cntOdd == 32767)  // prevent short counters from overflow
     {
-      writeCount((short)cntOdd, &cntPtr, &dstPtr);
+      writeCount(static_cast<short>(cntOdd), &cntPtr, &dstPtr);
       // sum += 2 + 32767;
       cntOdd = 0;
     }
     if (cntEven == 32767) {
       *dstPtr++ = *srcPtr;
-      writeCount(-(short)cntEven, &cntPtr, &dstPtr);
+      writeCount(-static_cast<short>(cntEven), &cntPtr, &dstPtr);
       // sum += 2 + 1;
       cntEven = 0;
     }
@@ -190,11 +192,11 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
   *dstPtr++ = *srcPtr;
   if (bOdd) {
     cntOdd++;
-    writeCount((short)cntOdd, &cntPtr, &dstPtr);
+    writeCount(static_cast<short>(cntOdd), &cntPtr, &dstPtr);
     // sum += 2 + cntOdd;
   } else {
     cntEven++;
-    writeCount(-(short)cntEven, &cntPtr, &dstPtr);
+    writeCount(-static_cast<short>(cntEven), &cntPtr, &dstPtr);
     // sum += 2 + 1;
   }
 
@@ -269,7 +271,7 @@ bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte* arr,
   short cnt = readCount(&srcPtr);
   while (cnt != -32768) {
     int i = (cnt <= 0) ? -cnt : cnt;
-    size_t m = (cnt <= 0) ? 1 : (size_t)i;
+    size_t m = (cnt <= 0) ? 1 : static_cast<size_t>(i);
 
     if (nBytesRemaining < m + 2 || arrIdx + i > arrSize) return false;
 

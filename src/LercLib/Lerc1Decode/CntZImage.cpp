@@ -56,10 +56,10 @@ bool CntZImage::resizeFill0(int width, int height) {
 
 unsigned int CntZImage::computeNumBytesNeededToReadHeader(bool onlyZPart) {
   CntZImage zImg;
-  unsigned int cnt =
-      (unsigned int)zImg.getTypeString().length();  // "CntZImage ", 10 bytes
-  cnt += 4 * sizeof(int);     // version, type, width, height
-  cnt += 1 * sizeof(double);  // maxZError
+  unsigned int cnt = static_cast<unsigned int>(
+      zImg.getTypeString().length());  // "CntZImage ", 10 bytes
+  cnt += 4 * sizeof(int);              // version, type, width, height
+  cnt += 1 * sizeof(double);           // maxZError
   if (!onlyZPart) cnt += 3 * sizeof(int) + sizeof(float);  // cnt part
   cnt += 3 * sizeof(int) + sizeof(float);                  // z part
   cnt += 1;
@@ -115,7 +115,8 @@ bool CntZImage::read(const Byte** ppByte, const Byte* bArr_end,
           40000)  // guard against bogus numbers; size limitation for old Lerc1
     return false;
 
-  if (sizeof(CntZ) * height * width > (size_t)INT_MAX) return false;
+  if (sizeof(CntZ) * height * width > static_cast<size_t>(INT_MAX))
+    return false;
 
   if (maxZErrorInFile > maxZError) return false;
 
@@ -186,11 +187,11 @@ bool CntZImage::read(const Byte** ppByte, const Byte* bArr_end,
         if (bitMaskSize == 0) return false;
 
         size_t nBytesRemaining =
-            (size_t)numBytes;  // checked against blob size above
+            static_cast<size_t>(numBytes);  // checked against blob size above
 
         RLE rle;
-        if (!rle.decompress(bArr, nBytesRemaining, (Byte*)bitMask.Bits(),
-                            bitMaskSize))
+        if (!rle.decompress(bArr, nBytesRemaining,
+                            const_cast<Byte*>(bitMask.Bits()), bitMaskSize))
           return false;
 
         CntZ* dstPtr = getData();
@@ -199,7 +200,7 @@ bool CntZImage::read(const Byte** ppByte, const Byte* bArr_end,
             dstPtr->cnt = bitMask.IsValid(k) ? 1.0f : 0.0f;
       }
     } else {
-      size_t nBytesRemaining = (size_t)numBytes;
+      size_t nBytesRemaining = static_cast<size_t>(numBytes);
       if (!readTiles(zPart, maxZErrorInFile, numTilesVert, numTilesHori,
                      maxValInImg, bArr, nBytesRemaining) ||
           nBytesRemaining != 0)
@@ -256,7 +257,7 @@ bool CntZImage::readCntTile(const Byte** ppByte, size_t& nBytesRemaining,
                             int i0, int i1, int j0, int j1) {
   if (i0 >= i1 || j0 >= j1) return false;
 
-  const size_t numPixel = (size_t)(i1 - i0) * (j1 - j0);
+  const size_t numPixel = static_cast<size_t>(i1 - i0) * (j1 - j0);
 
   if (nBytesRemaining < 1) return false;
 
@@ -308,7 +309,7 @@ bool CntZImage::readCntTile(const Byte** ppByte, size_t& nBytesRemaining,
     int bits67 = comprFlag >> 6;
     int n = (bits67 == 0) ? 4 : 3 - bits67;
 
-    if (nBytesRemaining < (size_t)n) return false;
+    if (nBytesRemaining < static_cast<size_t>(n)) return false;
 
     float offset = 0;
     if (!readFlt(&ptr, offset, n)) return false;
@@ -325,7 +326,7 @@ bool CntZImage::readCntTile(const Byte** ppByte, size_t& nBytesRemaining,
     for (int i = i0; i < i1; i++) {
       CntZ* dstPtr = getData() + i * width_ + j0;
       for (int j = j0; j < j1; j++) {
-        dstPtr->cnt = offset + (float)(*srcPtr++);
+        dstPtr->cnt = offset + static_cast<float>(*srcPtr++);
         dstPtr++;
       }
     }
@@ -340,7 +341,7 @@ bool CntZImage::readCntTile(const Byte** ppByte, size_t& nBytesRemaining,
 bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
                           int i1, int j0, int j1, double maxZErrorInFile,
                           float maxZInImg) {
-  const size_t maxNumPixel = (size_t)(i1 - i0) * (j1 - j0);
+  const size_t maxNumPixel = static_cast<size_t>(i1 - i0) * (j1 - j0);
 
   if (nBytesRemaining < 1) return false;
 
@@ -389,7 +390,7 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
     // read z's as int arr bit stuffed
     int n = (bits67 == 0) ? 4 : 3 - bits67;
 
-    if (nBytesRemaining < (size_t)n) return false;
+    if (nBytesRemaining < static_cast<size_t>(n)) return false;
 
     float offset = 0;
     if (!readFlt(&ptr, offset, n)) return false;
@@ -419,7 +420,7 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
         for (int i = i0; i < i1; i++) {
           CntZ* dstPtr = getData() + i * width_ + j0;
           for (int j = j0; j < j1; j++) {
-            float z = (float)(offset + *srcPtr++ * invScale);
+            float z = static_cast<float>(offset + *srcPtr++ * invScale);
             dstPtr->z =
                 std::min(z, maxZInImg);  // make sure we stay in the orig range
             dstPtr++;
@@ -432,7 +433,7 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
             if (dstPtr->cnt > 0) {
               if (!nElemLeft--) return false;
 
-              float z = (float)(offset + *srcPtr++ * invScale);
+              float z = static_cast<float>(offset + *srcPtr++ * invScale);
               dstPtr->z = std::min(
                   z, maxZInImg);  // make sure we stay in the orig range
             }
@@ -450,9 +451,11 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
 // -------------------------------------------------------------------------- ;
 
 int CntZImage::numBytesFlt(float z) {
-  short s = (short)z;
-  signed char c = (signed char)s;
-  return ((float)c == z) ? 1 : ((float)s == z) ? 2 : 4;
+  short s = static_cast<short>(z);
+  signed char c = static_cast<signed char>(s);
+  return (static_cast<float>(c) == z)   ? 1
+         : (static_cast<float>(s) == z) ? 2
+                                        : 4;
 }
 
 // -------------------------------------------------------------------------- ;

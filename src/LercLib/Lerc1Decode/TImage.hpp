@@ -95,7 +95,7 @@ bool TImage<Element>::resize(int width, int height) {
   width_ = 0;
   height_ = 0;
 
-  data_ = (Element*)malloc(sizeof(Element) * width * height);
+  data_ = static_cast<Element*>(malloc(sizeof(Element) * width * height));
   if (!data_) return false;
 
   width_ = width;
@@ -142,7 +142,7 @@ bool TImage<Element>::operator==(const Image& img) const {
   if (!Image::operator==(img)) return false;
 
   const Element* ptr0 = getData();
-  const Element* ptr1 = ((const TImage&)img).getData();
+  const Element* ptr1 = static_cast<const TImage&>(img).getData();
   int cnt = getSize();
   while (cnt--)
     if (*ptr0++ != *ptr1++) return false;

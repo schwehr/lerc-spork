@@ -337,7 +337,7 @@ class Lerc {
 
   template <class T>
   inline static bool IsInt(T z) {
-    return (z == (T)floor((double)z + 0.5));
+    return (z == static_cast<T>(floor(static_cast<double>(z) + 0.5)));
   };
 
   template <class T>
