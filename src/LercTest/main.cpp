@@ -195,7 +195,7 @@ int main() {
         if (maskByteImg2[k]) {
           double delta =
               abs(static_cast<double>(zImg2[k]) - static_cast<double>(zImg[k]));
-          if (delta > maxDelta) maxDelta = delta;
+          maxDelta = std::max(maxDelta, delta);
         }
       }
 
@@ -301,7 +301,7 @@ int main() {
         for (int m = 0; m < 3; m++) {
           int delta = abs(static_cast<int>(byteImg2[k * 3 + m]) -
                           static_cast<int>(byteImg[k * 3 + m]));
-          if (delta > maxDelta) maxDelta = delta;
+          maxDelta = std::max(maxDelta, delta);
         }
 
     std::cout << "max z error per pixel = " << maxDelta
@@ -634,7 +634,7 @@ int main() {
               if (bUsesNoDataVec[iBand] && (arr[m] == noDataVal) && delta > 0)
                 bNoDataValueHasChanged = true;
 
-              if (delta > maxDelta) maxDelta = delta;
+              maxDelta = std::max(maxDelta, delta);
             }
           }
     }
@@ -980,7 +980,7 @@ bool CompareTwoTiles(int nMasks, const Byte* pValidBytes, int nDepth, int w,
               delta = fabs(x2 - x);
             }
 
-            if (delta > maxDelta) maxDelta = delta;
+            maxDelta = std::max(maxDelta, delta);
           }
         }
       }

@@ -23,6 +23,7 @@ Contributors:  Thomas Maurer
 
 #include "Lerc.h"
 
+#include <algorithm>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -1225,7 +1226,7 @@ bool Lerc::DecodeAndCompareToInput(const Byte* pLercBlob, size_t blobSize,
           for (int n = k * hd.nDepth, m = 0; m < hd.nDepth; m++, n++) {
             double d = fabs(static_cast<double>(arrDec[n]) -
                             static_cast<double>(pData[n]));
-            if (d > maxDelta) maxDelta = d;
+            maxDelta = std::max(maxDelta, d);
           }
         } else if (!pByteMask || pByteMask[k])
           bHasMaskBug = true;
@@ -1293,7 +1294,7 @@ bool Lerc::DecodeAndCompareToInput(const Byte* pLercBlob, size_t blobSize,
               {
                 double d =
                     fabs(static_cast<double>(z) - static_cast<double>(zOrig));
-                if (d > maxDelta) maxDelta = d;
+                maxDelta = std::max(maxDelta, d);
               }
             }
           }

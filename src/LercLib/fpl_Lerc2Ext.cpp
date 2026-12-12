@@ -75,7 +75,7 @@ static void generateListOfTestBlocks(const int width, const int height,
 
   int block_height = block_target_size / width;
 
-  if (block_height < 4) block_height = 4;
+  block_height = std::max(block_height, 4);
 
   while ((count * block_height > height) && (count > 1)) count--;
 
@@ -89,7 +89,7 @@ static void generateListOfTestBlocks(const int width, const int height,
 
     tb.top = static_cast<long>(top_margin + delta * i);
     tb.height = block_height;
-    if (tb.top < 0) tb.top = 0;
+    tb.top = std::max(tb.top, 0L);
     if (tb.top + tb.height > height) tb.height = height - tb.top;
 
     if (tb.height > 0) blocks.push_back(tb);
@@ -235,7 +235,7 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
     long start = static_cast<long>(top_margin + delta * i);
     int len = targetSampleSize;
 
-    if (start < 0) start = 0;
+    start = std::max(start, 0L);
     if (start + len > static_cast<int>(size))
       len = static_cast<int>(size) - start;
 
