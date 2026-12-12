@@ -385,7 +385,8 @@ void UnitTypes::setRowsDerivative(const UnitType type, void* pData,
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
 void setCrossDerivativeFloat(uint32_t* pData, const size_t nCols,
-                             const size_t nRows, const int nLevel, int phase) {
+                             const size_t nRows,
+                             [[maybe_unused]] const int nLevel, int phase) {
   assert(nCols > 0 && nRows > 0);
   assert(nLevel >= 2);
 
@@ -420,7 +421,8 @@ void setCrossDerivativeFloat(uint32_t* pData, const size_t nCols,
 }
 
 void setCrossDerivativeDouble(uint64_t* pData, const size_t nCols,
-                              const size_t nRows, const int nLevel, int phase) {
+                              const size_t nRows,
+                              [[maybe_unused]] const int nLevel, int phase) {
   assert(nCols > 0 && nRows > 0);
   assert(nLevel >= 2);
 
@@ -456,7 +458,7 @@ void setCrossDerivativeDouble(uint64_t* pData, const size_t nCols,
 
 template <typename T>
 void setCrossDerivativeGeneric(T* pData, const size_t nCols, const size_t nRows,
-                               const int nLevel, int phase) {
+                               [[maybe_unused]] const int nLevel, int phase) {
   assert(nCols > 0 && nRows > 0);
   assert(nLevel >= 2);
 

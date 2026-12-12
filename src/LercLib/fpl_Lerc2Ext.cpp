@@ -573,8 +573,8 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
 
 bool restoreCrossBytes(
     std::vector<std::pair<int, signed char*> >& output_buffers,
-    const size_t input_in_bytes, const size_t cols, const size_t rows,
-    const PredictorType predictor,
+    [[maybe_unused]] const size_t input_in_bytes, const size_t cols,
+    const size_t rows, const PredictorType predictor,
     // FILE* output,
     const UnitType unit_type, uint8_t** output_block) {
   assert(predictor == PREDICTOR_NONE || predictor == PREDICTOR_ROWS_COLS);

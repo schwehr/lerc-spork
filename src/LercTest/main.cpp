@@ -65,7 +65,7 @@ static void Failed(const char* fctName, int& cntFailures) {
 //    main
 //-----------------------------------------------------------------------------
 
-int main(int argc, char* arcv[]) {
+int main() {
   const int infoArrSize = static_cast<int>(LercNS::InfoArrOrder::_last);
   const int dataRangeArrSize =
       static_cast<int>(LercNS::DataRangeArrOrder::_last);
