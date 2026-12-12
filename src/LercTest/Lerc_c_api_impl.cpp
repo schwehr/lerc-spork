@@ -256,29 +256,29 @@ std::vector<unsigned char> BuildTwoBandMaskedLerc1Blob() {
     return {};
   }
   AppendLerc1PartHeader(blob, /*tiles_v=*/0, /*tiles_h=*/0,
-                        static_cast<int>(rle_bytes.size()), /*max_val=*/1.0f);
+                        static_cast<int>(rle_bytes.size()), /*max_val=*/1.0F);
   blob.insert(blob.end(), rle_bytes.begin(), rle_bytes.end());
 
   // Band 0 Z part: 2x2 tiles -> 4 2x2 tiles, max_val = 50.0f.
   const std::size_t z0_nb_off = AppendLerc1PartHeader(
-      blob, /*tiles_v=*/2, /*tiles_h=*/2, /*num_bytes=*/0, /*max_val=*/50.0f);
+      blob, /*tiles_v=*/2, /*tiles_h=*/2, /*num_bytes=*/0, /*max_val=*/50.0F);
   const std::size_t z0_payload = blob.size();
   // Tile (0,0): comprFlag 0 (4 raw floats, including negative fractional
   // values -4.3f and -4.7f to test (T)floor(z + 0.5) negative rounding).
   blob.push_back(0);
-  for (const float z : {10.2f, -4.3f, -4.7f, 20.7f}) {
+  for (const float z : {10.2F, -4.3F, -4.7F, 20.7F}) {
     AppendPod(blob, z);
   }
   // Tile (0,1): comprFlag 2 (const 0).
   blob.push_back(2);
   // Tile (1,0): comprFlag 3 with bits67=2 -> 1B offset (25.0f).
   blob.push_back(static_cast<unsigned char>(3U | kBitStufferOneByteCount));
-  AppendLerc1FltOffset(blob, 25.0f, 1);
+  AppendLerc1FltOffset(blob, 25.0F, 1);
   // Tile (1,1): pixel (3,3) is invalid -> 3 valid pixels. comprFlag 1 with
   // bits67=1 -> 2B offset (-5.0f) + bit-stuffed {2, 12, 300}; invScale = 0.5
   // -> {-4.0, 1.0, 145->clamped 50.0}. Requires 9 bits/elem -> 27 tail bits.
   blob.push_back(static_cast<unsigned char>(1U | kBitStufferTwoByteCount));
-  AppendLerc1FltOffset(blob, -5.0f, 2);
+  AppendLerc1FltOffset(blob, -5.0F, 2);
   const std::array<unsigned int, 3> stuffed_vals = {2U, 12U, 300U};
   if (!AppendLerc1BitStuffer(blob, stuffed_vals, /*num_bits=*/9)) {
     return {};
@@ -289,12 +289,12 @@ std::vector<unsigned char> BuildTwoBandMaskedLerc1Blob() {
   AppendLerc1Header(blob, /*version=*/11, kCntZType, /*height=*/4, /*width=*/4,
                     /*max_z_error=*/0.25);
   const std::size_t z1_nb_off = AppendLerc1PartHeader(
-      blob, /*tiles_v=*/2, /*tiles_h=*/2, /*num_bytes=*/0, /*max_val=*/10.25f);
+      blob, /*tiles_v=*/2, /*tiles_h=*/2, /*num_bytes=*/0, /*max_val=*/10.25F);
   const std::size_t z1_payload = blob.size();
   blob.push_back(2);  // Tile (0,0): const 0.
   for (int t = 1; t < 4; ++t) {
     blob.push_back(3);  // bits67 = 0 -> 4B float offset.
-    AppendLerc1FltOffset(blob, 7.25f + static_cast<float>(t), 4);
+    AppendLerc1FltOffset(blob, 7.25F + static_cast<float>(t), 4);
   }
   PatchLerc1PartNumBytes(blob, z1_nb_off, z1_payload);
   return blob;
@@ -306,13 +306,13 @@ std::vector<unsigned char> BuildUntiledAllValidLerc1Blob(int count_bytes = 1) {
   std::vector<unsigned char> blob;
   AppendLerc1Header(blob, /*version=*/11, /*type=*/8, /*height=*/4, /*width=*/4,
                     /*max_z_error=*/0.5);
-  AppendLerc1PartHeader(blob, 0, 0, 0, /*max_val=*/1.0f);  // untiled valid cnt
-  const std::size_t z_off = AppendLerc1PartHeader(blob, 1, 1, 0, 12.0f);
+  AppendLerc1PartHeader(blob, 0, 0, 0, /*max_val=*/1.0F);  // untiled valid cnt
+  const std::size_t z_off = AppendLerc1PartHeader(blob, 1, 1, 0, 12.0F);
   const std::size_t z_start = blob.size();
   if (count_bytes == 4) {
     // 1x1 bit-stuffed Z tile using explicit 4B BitStuffer element count.
     blob.push_back(static_cast<unsigned char>(1U | kBitStufferOneByteCount));
-    AppendLerc1FltOffset(blob, 10.0f, 1);
+    AppendLerc1FltOffset(blob, 10.0F, 1);
     const std::array<unsigned int, 16> deltas = {
         2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 2U};
     if (!AppendLerc1BitStuffer(blob, deltas, /*num_bits=*/2,
@@ -321,7 +321,7 @@ std::vector<unsigned char> BuildUntiledAllValidLerc1Blob(int count_bytes = 1) {
     }
   } else {
     blob.push_back(3);  // 4B const offset
-    AppendLerc1FltOffset(blob, 12.0f, 4);
+    AppendLerc1FltOffset(blob, 12.0F, 4);
   }
   PatchLerc1PartNumBytes(blob, z_off, z_start);
   return blob;
@@ -333,11 +333,11 @@ std::vector<unsigned char> BuildUntiledAllValidStraddleLerc1Blob() {
   std::vector<unsigned char> blob;
   AppendLerc1Header(blob, /*version=*/11, /*type=*/8, /*height=*/4, /*width=*/4,
                     /*max_z_error=*/0.5);
-  AppendLerc1PartHeader(blob, 0, 0, 0, /*max_val=*/1.0f);
-  const std::size_t z_off = AppendLerc1PartHeader(blob, 1, 1, 0, 310.0f);
+  AppendLerc1PartHeader(blob, 0, 0, 0, /*max_val=*/1.0F);
+  const std::size_t z_off = AppendLerc1PartHeader(blob, 1, 1, 0, 310.0F);
   const std::size_t z_start = blob.size();
   blob.push_back(static_cast<unsigned char>(1U | kBitStufferOneByteCount));
-  AppendLerc1FltOffset(blob, 10.0f, 1);
+  AppendLerc1FltOffset(blob, 10.0F, 1);
   std::array<unsigned int, 16> vals{};
   for (int i = 0; i < 16; ++i) {
     vals[i] = static_cast<unsigned int>(i * 20);  // max 300 -> 9 bits
@@ -358,11 +358,11 @@ std::vector<unsigned char> BuildTwoByteCountLerc1Blob() {
   std::vector<unsigned char> blob;
   AppendLerc1Header(blob, /*version=*/11, /*type=*/8, kRows, kCols,
                     /*max_z_error=*/0.5);
-  AppendLerc1PartHeader(blob, 0, 0, 0, /*max_val=*/1.0f);
-  const std::size_t z_off = AppendLerc1PartHeader(blob, 1, 1, 0, 260.0f);
+  AppendLerc1PartHeader(blob, 0, 0, 0, /*max_val=*/1.0F);
+  const std::size_t z_off = AppendLerc1PartHeader(blob, 1, 1, 0, 260.0F);
   const std::size_t z_start = blob.size();
   blob.push_back(static_cast<unsigned char>(1U | kBitStufferOneByteCount));
-  AppendLerc1FltOffset(blob, 5.0f, 1);
+  AppendLerc1FltOffset(blob, 5.0F, 1);
   std::vector<unsigned int> vals(kPix);
   for (int i = 0; i < kPix; ++i) {
     vals[i] = static_cast<unsigned int>(i % 256);
@@ -379,11 +379,11 @@ std::vector<unsigned char> BuildTiledBitStuffedCntLerc1Blob() {
   AppendLerc1Header(blob, /*version=*/11, /*type=*/8, /*height=*/2, /*width=*/2,
                     /*max_z_error=*/0.5);
   const std::size_t cnt_off =
-      AppendLerc1PartHeader(blob, 1, 1, 0, /*max_val=*/2.0f);
+      AppendLerc1PartHeader(blob, 1, 1, 0, /*max_val=*/2.0F);
   const std::size_t cnt_start = blob.size();
   // comprFlag = 1 | kBitStufferOneByteCount -> 1B offset (0.0f) + 2-bit counts.
   blob.push_back(static_cast<unsigned char>(1U | kBitStufferOneByteCount));
-  AppendLerc1FltOffset(blob, 0.0f, 1);
+  AppendLerc1FltOffset(blob, 0.0F, 1);
   // Pixel (0,0)=1, (0,1)=0 (invalid), (1,0)=2, (1,1)=1.
   const std::array<unsigned int, 4> cnt_vals = {1U, 0U, 2U, 1U};
   if (!AppendLerc1BitStuffer(blob, cnt_vals, /*num_bits=*/2)) {
@@ -392,10 +392,10 @@ std::vector<unsigned char> BuildTiledBitStuffedCntLerc1Blob() {
   PatchLerc1PartNumBytes(blob, cnt_off, cnt_start);
 
   const std::size_t z_off =
-      AppendLerc1PartHeader(blob, 1, 1, 0, /*max_val=*/9.0f);
+      AppendLerc1PartHeader(blob, 1, 1, 0, /*max_val=*/9.0F);
   const std::size_t z_start = blob.size();
   blob.push_back(0);  // raw floats for the 3 valid pixels (cnt > 0)
-  for (const float z : {4.5f, 7.0f, 9.0f}) {
+  for (const float z : {4.5F, 7.0F, 9.0F}) {
     AppendPod(blob, z);
   }
   PatchLerc1PartNumBytes(blob, z_off, z_start);
@@ -409,11 +409,11 @@ std::vector<unsigned char> BuildTiledAllCntModesLerc1Blob() {
   AppendLerc1Header(blob, /*version=*/11, /*type=*/8, /*height=*/4, /*width=*/4,
                     /*max_z_error=*/0.5);
   const std::size_t cnt_off =
-      AppendLerc1PartHeader(blob, 2, 2, 0, /*max_val=*/2.0f);
+      AppendLerc1PartHeader(blob, 2, 2, 0, /*max_val=*/2.0F);
   const std::size_t cnt_start = blob.size();
   // Tile (0,0): comprFlag 0 (4 raw cnt floats: {1.0, 0.0, -1.0, 2.0}).
   blob.push_back(0);
-  for (const float c : {1.0f, 0.0f, -1.0f, 2.0f}) {
+  for (const float c : {1.0F, 0.0F, -1.0F, 2.0F}) {
     AppendPod(blob, c);
   }
   blob.push_back(2);  // Tile (0,1): const 0 (all invalid).
@@ -422,16 +422,16 @@ std::vector<unsigned char> BuildTiledAllCntModesLerc1Blob() {
   PatchLerc1PartNumBytes(blob, cnt_off, cnt_start);
 
   const std::size_t z_off =
-      AppendLerc1PartHeader(blob, 2, 2, 0, /*max_val=*/30.0f);
+      AppendLerc1PartHeader(blob, 2, 2, 0, /*max_val=*/30.0F);
   const std::size_t z_start = blob.size();
   blob.push_back(0);  // Tile (0,0): raw floats for 2 valid pixels.
-  AppendPod(blob, 10.5f);
-  AppendPod(blob, 20.5f);
+  AppendPod(blob, 10.5F);
+  AppendPod(blob, 20.5F);
   blob.push_back(
       2);  // Tile (0,1): empty valid set -> const 0 (avoids empty Z).
   blob.push_back(2);  // Tile (1,0): empty valid set -> const 0.
   blob.push_back(3);  // Tile (1,1): 4B const offset 30.0f.
-  AppendLerc1FltOffset(blob, 30.0f, 4);
+  AppendLerc1FltOffset(blob, 30.0F, 4);
   PatchLerc1PartNumBytes(blob, z_off, z_start);
   return blob;
 }
@@ -1380,9 +1380,9 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
   EXPECT_EQ(blob_size, info[Idx(InfoArrOrder::blobSize)]);
   EXPECT_EQ(1U, info[Idx(InfoArrOrder::nMasks)]);
   EXPECT_EQ(0U, info[Idx(InfoArrOrder::nUsesNoDataValue)]);
-  EXPECT_FLOAT_EQ(-4.7f,
+  EXPECT_FLOAT_EQ(-4.7F,
                   static_cast<float>(ranges[Idx(DataRangeArrOrder::zMin)]));
-  EXPECT_FLOAT_EQ(50.0f,
+  EXPECT_FLOAT_EQ(50.0F,
                   static_cast<float>(ranges[Idx(DataRangeArrOrder::zMax)]));
   EXPECT_DOUBLE_EQ(0.25, ranges[Idx(DataRangeArrOrder::maxZErrUsed)]);
 
@@ -1390,10 +1390,10 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
   std::array<double, 2> maxs{};
   ASSERT_EQ(kOk, lerc_getDataRanges(blob.data(), blob_size, /*nDepth=*/1,
                                     /*nBands=*/2, mins.data(), maxs.data()));
-  EXPECT_FLOAT_EQ(-4.7f, static_cast<float>(mins[0]));
-  EXPECT_FLOAT_EQ(50.0f, static_cast<float>(maxs[0]));
-  EXPECT_FLOAT_EQ(0.0f, static_cast<float>(mins[1]));
-  EXPECT_FLOAT_EQ(10.25f, static_cast<float>(maxs[1]));
+  EXPECT_FLOAT_EQ(-4.7F, static_cast<float>(mins[0]));
+  EXPECT_FLOAT_EQ(50.0F, static_cast<float>(maxs[0]));
+  EXPECT_FLOAT_EQ(0.0F, static_cast<float>(mins[1]));
+  EXPECT_FLOAT_EQ(10.25F, static_cast<float>(maxs[1]));
 
   std::array<double, 1> small_l1_mins{};
   std::array<double, 1> small_l1_maxs{};
@@ -1404,7 +1404,7 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
 
   // Decode into DT_Float with sentinel untouched at invalid pixel (3,3) =
   // idx 15.
-  std::vector<float> dst_f(32, -99.0f);
+  std::vector<float> dst_f(32, -99.0F);
   std::vector<unsigned char> out_mask(16, 0xAA);
   ASSERT_EQ(
       kOk, lerc_decode(blob.data(), blob_size, /*nMasks=*/1, out_mask.data(), 1,
@@ -1414,29 +1414,29 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
   }
   EXPECT_EQ(0, out_mask[15]);
   // Band 0 Tile (0,0): {10.2, -4.3, -4.7, 20.7}
-  EXPECT_FLOAT_EQ(10.2f, dst_f[0 * 4 + 0]);
-  EXPECT_FLOAT_EQ(-4.3f, dst_f[0 * 4 + 1]);
-  EXPECT_FLOAT_EQ(-4.7f, dst_f[1 * 4 + 0]);
-  EXPECT_FLOAT_EQ(20.7f, dst_f[1 * 4 + 1]);
+  EXPECT_FLOAT_EQ(10.2F, dst_f[0 * 4 + 0]);
+  EXPECT_FLOAT_EQ(-4.3F, dst_f[0 * 4 + 1]);
+  EXPECT_FLOAT_EQ(-4.7F, dst_f[1 * 4 + 0]);
+  EXPECT_FLOAT_EQ(20.7F, dst_f[1 * 4 + 1]);
   // Band 0 Tile (0,1): const 0
-  EXPECT_FLOAT_EQ(0.0f, dst_f[0 * 4 + 2]);
-  EXPECT_FLOAT_EQ(0.0f, dst_f[1 * 4 + 3]);
+  EXPECT_FLOAT_EQ(0.0F, dst_f[0 * 4 + 2]);
+  EXPECT_FLOAT_EQ(0.0F, dst_f[1 * 4 + 3]);
   // Band 0 Tile (1,0): 1B offset 25.0f
-  EXPECT_FLOAT_EQ(25.0f, dst_f[2 * 4 + 0]);
-  EXPECT_FLOAT_EQ(25.0f, dst_f[3 * 4 + 1]);
+  EXPECT_FLOAT_EQ(25.0F, dst_f[2 * 4 + 0]);
+  EXPECT_FLOAT_EQ(25.0F, dst_f[3 * 4 + 1]);
   // Band 0 Tile (1,1): {-4.0, 1.0, clamped 50.0}, invalid pixel (3,3)
   // untouched.
-  EXPECT_FLOAT_EQ(-4.0f, dst_f[2 * 4 + 2]);
-  EXPECT_FLOAT_EQ(1.0f, dst_f[2 * 4 + 3]);
-  EXPECT_FLOAT_EQ(50.0f, dst_f[3 * 4 + 2]);
-  EXPECT_FLOAT_EQ(-99.0f, dst_f[15]);
+  EXPECT_FLOAT_EQ(-4.0F, dst_f[2 * 4 + 2]);
+  EXPECT_FLOAT_EQ(1.0F, dst_f[2 * 4 + 3]);
+  EXPECT_FLOAT_EQ(50.0F, dst_f[3 * 4 + 2]);
+  EXPECT_FLOAT_EQ(-99.0F, dst_f[15]);
   // Band 1: onlyZPart reuses mask -> Tile (0,0) = 0, remaining
   // tiles 8.25..10.25.
-  EXPECT_FLOAT_EQ(0.0f, dst_f[16 + 0]);
-  EXPECT_FLOAT_EQ(8.25f, dst_f[16 + 0 * 4 + 2]);
-  EXPECT_FLOAT_EQ(9.25f, dst_f[16 + 2 * 4 + 0]);
-  EXPECT_FLOAT_EQ(10.25f, dst_f[16 + 2 * 4 + 2]);
-  EXPECT_FLOAT_EQ(-99.0f, dst_f[16 + 15]);
+  EXPECT_FLOAT_EQ(0.0F, dst_f[16 + 0]);
+  EXPECT_FLOAT_EQ(8.25F, dst_f[16 + 0 * 4 + 2]);
+  EXPECT_FLOAT_EQ(9.25F, dst_f[16 + 2 * 4 + 0]);
+  EXPECT_FLOAT_EQ(10.25F, dst_f[16 + 2 * 4 + 2]);
+  EXPECT_FLOAT_EQ(-99.0F, dst_f[16 + 15]);
 
   // Decode into DT_Int rounds float Z via (T)floor(z + 0.5), including negative
   // fractional inputs (-4.3 -> -4, -4.7 -> -5).
@@ -1488,45 +1488,45 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
     const std::vector<unsigned char> all_valid =
         BuildUntiledAllValidLerc1Blob(cnt_bytes);
     ASSERT_FALSE(all_valid.empty());
-    std::vector<float> valid_dst(16, 0.0f);
+    std::vector<float> valid_dst(16, 0.0F);
     EXPECT_EQ(kOk, lerc_decode(all_valid.data(),
                                static_cast<unsigned int>(all_valid.size()), 0,
                                nullptr, 1, 4, 4, 1, CApiDataType<float>(),
                                valid_dst.data()));
-    EXPECT_EQ(std::vector<float>(16, 12.0f), valid_dst);
-    std::fill(valid_dst.begin(), valid_dst.end(), -1.0f);
+    EXPECT_EQ(std::vector<float>(16, 12.0F), valid_dst);
+    std::fill(valid_dst.begin(), valid_dst.end(), -1.0F);
     std::vector<unsigned char> all_valid_mask(16, 0);
     EXPECT_EQ(kOk, lerc_decode(all_valid.data(),
                                static_cast<unsigned int>(all_valid.size()), 1,
                                all_valid_mask.data(), 1, 4, 4, 1,
                                CApiDataType<float>(), valid_dst.data()));
     EXPECT_EQ(std::vector<unsigned char>(16, 1), all_valid_mask);
-    EXPECT_EQ(std::vector<float>(16, 12.0f), valid_dst);
+    EXPECT_EQ(std::vector<float>(16, 12.0F), valid_dst);
   }
 
   const std::vector<unsigned char> straddle_blob =
       BuildUntiledAllValidStraddleLerc1Blob();
   ASSERT_FALSE(straddle_blob.empty());
-  std::vector<float> straddle_dst(16, -1.0f);
+  std::vector<float> straddle_dst(16, -1.0F);
   ASSERT_EQ(kOk, lerc_decode(straddle_blob.data(),
                              static_cast<unsigned int>(straddle_blob.size()), 0,
                              nullptr, 1, 4, 4, 1, CApiDataType<float>(),
                              straddle_dst.data()));
   for (int i = 0; i < 16; ++i) {
-    EXPECT_FLOAT_EQ(10.0f + static_cast<float>(i * 20), straddle_dst[i]);
+    EXPECT_FLOAT_EQ(10.0F + static_cast<float>(i * 20), straddle_dst[i]);
   }
 
   const std::vector<unsigned char> two_byte_cnt_blob =
       BuildTwoByteCountLerc1Blob();
   ASSERT_FALSE(two_byte_cnt_blob.empty());
-  std::vector<float> two_byte_dst(16 * 17, -1.0f);
+  std::vector<float> two_byte_dst(16 * 17, -1.0F);
   ASSERT_EQ(kOk,
             lerc_decode(two_byte_cnt_blob.data(),
                         static_cast<unsigned int>(two_byte_cnt_blob.size()), 0,
                         nullptr, 1, 16, 17, 1, CApiDataType<float>(),
                         two_byte_dst.data()));
   for (int i = 0; i < 16 * 17; ++i) {
-    EXPECT_FLOAT_EQ(5.0f + static_cast<float>(i % 256), two_byte_dst[i]);
+    EXPECT_FLOAT_EQ(5.0F + static_cast<float>(i % 256), two_byte_dst[i]);
   }
 
   // 3. Tiled cnt LERC1 blobs: bit-stuffed cnt plus all tiled cnt modes {0, 2,
@@ -1534,22 +1534,22 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
   const std::vector<unsigned char> tiled_cnt =
       BuildTiledBitStuffedCntLerc1Blob();
   ASSERT_FALSE(tiled_cnt.empty());
-  std::vector<float> tc_dst(4, -1.0f);
+  std::vector<float> tc_dst(4, -1.0F);
   std::vector<unsigned char> tc_mask(4, 0xAA);
   ASSERT_EQ(kOk, lerc_decode(tiled_cnt.data(),
                              static_cast<unsigned int>(tiled_cnt.size()), 1,
                              tc_mask.data(), 1, 2, 2, 1, CApiDataType<float>(),
                              tc_dst.data()));
   EXPECT_EQ((std::vector<unsigned char>{1, 0, 1, 1}), tc_mask);
-  EXPECT_FLOAT_EQ(4.5f, tc_dst[0]);
-  EXPECT_FLOAT_EQ(-1.0f, tc_dst[1]);
-  EXPECT_FLOAT_EQ(7.0f, tc_dst[2]);
-  EXPECT_FLOAT_EQ(9.0f, tc_dst[3]);
+  EXPECT_FLOAT_EQ(4.5F, tc_dst[0]);
+  EXPECT_FLOAT_EQ(-1.0F, tc_dst[1]);
+  EXPECT_FLOAT_EQ(7.0F, tc_dst[2]);
+  EXPECT_FLOAT_EQ(9.0F, tc_dst[3]);
 
   const std::vector<unsigned char> all_cnt_modes =
       BuildTiledAllCntModesLerc1Blob();
   ASSERT_FALSE(all_cnt_modes.empty());
-  std::vector<float> acm_dst(16, -99.0f);
+  std::vector<float> acm_dst(16, -99.0F);
   std::vector<unsigned char> acm_mask(16, 0xAA);
   ASSERT_EQ(kOk, lerc_decode(all_cnt_modes.data(),
                              static_cast<unsigned int>(all_cnt_modes.size()), 1,
@@ -1558,12 +1558,12 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
   const std::vector<unsigned char> expected_acm_mask = {1, 0, 0, 0, 0, 1, 0, 0,
                                                         0, 0, 1, 1, 0, 0, 1, 1};
   EXPECT_EQ(expected_acm_mask, acm_mask);
-  EXPECT_FLOAT_EQ(10.5f, acm_dst[0]);
-  EXPECT_FLOAT_EQ(-99.0f, acm_dst[1]);
-  EXPECT_FLOAT_EQ(-99.0f, acm_dst[4]);
-  EXPECT_FLOAT_EQ(20.5f, acm_dst[5]);
-  EXPECT_FLOAT_EQ(30.0f, acm_dst[10]);
-  EXPECT_FLOAT_EQ(30.0f, acm_dst[15]);
+  EXPECT_FLOAT_EQ(10.5F, acm_dst[0]);
+  EXPECT_FLOAT_EQ(-99.0F, acm_dst[1]);
+  EXPECT_FLOAT_EQ(-99.0F, acm_dst[4]);
+  EXPECT_FLOAT_EQ(20.5F, acm_dst[5]);
+  EXPECT_FLOAT_EQ(30.0F, acm_dst[10]);
+  EXPECT_FLOAT_EQ(30.0F, acm_dst[15]);
 }
 
 TEST(LercCApiImplTest, RejectsMalformedLerc1BlobsAndHandlesTrailingJunk) {
@@ -1572,7 +1572,7 @@ TEST(LercCApiImplTest, RejectsMalformedLerc1BlobsAndHandlesTrailingJunk) {
   const unsigned int blob_size = static_cast<unsigned int>(blob.size());
   std::array<unsigned int, kInfoArrSize> info{};
   std::vector<unsigned char> out_mask(16, 0xAA);
-  std::vector<float> dst_f(32, -99.0f);
+  std::vector<float> dst_f(32, -99.0F);
 
   // nMasks=0 fails when invalid pixels exist (bMustFillMask).
   EXPECT_EQ(kFailed,
@@ -1619,12 +1619,12 @@ TEST(LercCApiImplTest, RejectsMalformedLerc1BlobsAndHandlesTrailingJunk) {
   EXPECT_EQ(1U, info[Idx(InfoArrOrder::nBands)]);
   EXPECT_EQ(static_cast<unsigned int>(all_valid.size()),
             info[Idx(InfoArrOrder::blobSize)]);
-  std::vector<float> junk_dst(16, -1.0f);
+  std::vector<float> junk_dst(16, -1.0F);
   EXPECT_EQ(kOk,
             lerc_decode(with_junk.data(),
                         static_cast<unsigned int>(with_junk.size()), 0, nullptr,
                         1, 4, 4, 1, CApiDataType<float>(), junk_dst.data()));
-  EXPECT_EQ(std::vector<float>(16, 12.0f), junk_dst);
+  EXPECT_EQ(std::vector<float>(16, 12.0F), junk_dst);
 }
 
 TEST(LercCApiImplTest, DecodesInlineLerc2Version1Blobs) {
@@ -1671,9 +1671,9 @@ TEST(LercCApiImplTest, DecodesInlineLerc2Version1Blobs) {
   }
 
   // 2. Float 4x4 LERC2 v1 one-sweep raw blob + decodeToDouble.
-  const std::vector<float> flt_src = {-1.5f, 2.25f, 3.5f,  4.0f,  5.0f,  6.5f,
-                                      7.0f,  8.0f,  9.25f, 10.0f, 11.5f, 12.0f,
-                                      13.0f, 14.5f, 15.0f, 16.75f};
+  const std::vector<float> flt_src = {-1.5F, 2.25F, 3.5F,  4.0F,  5.0F,  6.5F,
+                                      7.0F,  8.0F,  9.25F, 10.0F, 11.5F, 12.0F,
+                                      13.0F, 14.5F, 15.0F, 16.75F};
   const std::vector<unsigned char> v1_flt_blob =
       BuildLerc2V1FloatOneSweepBlob(flt_src);
   ASSERT_FALSE(v1_flt_blob.empty());
@@ -2389,7 +2389,7 @@ TEST(LercCApiImplTest, EnforcesCapiErrorCodesAndBoundaries) {
   }
 
   // ErrCode::NaN (4): nDepth=2 mixed NaN without noData on float.
-  std::vector<float> mixed_nan(32, 1.0f);
+  std::vector<float> mixed_nan(32, 1.0F);
   mixed_nan[0] = std::numeric_limits<float>::quiet_NaN();
   EXPECT_EQ(kNaN, lerc_computeCompressedSize(mixed_nan.data(),
                                              CApiDataType<float>(), 2, 4, 4, 1,
@@ -2599,7 +2599,7 @@ TEST(LercCApiImplTest, FourDNoDataFloatDoubleAndNanHandling) {
 
   // Out-of-range float noData value -> kWrongParam.
   {
-    const std::vector<float> flt_src(16, 1.0f);
+    const std::vector<float> flt_src(16, 1.0F);
     unsigned int needed = 0;
     const double too_big = 1e100;
     EXPECT_EQ(kWrongParam,
@@ -2610,23 +2610,23 @@ TEST(LercCApiImplTest, FourDNoDataFloatDoubleAndNanHandling) {
 
   // Single NaN in nDepth=1 moves to mask 0.
   {
-    std::vector<float> flt_nan_src(16, 3.5f);
+    std::vector<float> flt_nan_src(16, 3.5F);
     flt_nan_src[0] = kFQNaN;
     const std::vector<unsigned char> nan_blob =
         EncodeExactForVersion(flt_nan_src.data(), 6, CApiDataType<float>(), 1,
                               4, 4, 1, 0, nullptr, 0.1);
     ASSERT_FALSE(nan_blob.empty());
     std::vector<unsigned char> out_mask(16, 0xAA);
-    std::vector<float> flt_nan_dst(16, -1.0f);
+    std::vector<float> flt_nan_dst(16, -1.0F);
     ASSERT_EQ(kOk, lerc_decode(nan_blob.data(),
                                static_cast<unsigned int>(nan_blob.size()), 1,
                                out_mask.data(), 1, 4, 4, 1,
                                CApiDataType<float>(), flt_nan_dst.data()));
     EXPECT_EQ(0, out_mask[0]);
-    EXPECT_FLOAT_EQ(0.0f, flt_nan_dst[0]);
+    EXPECT_FLOAT_EQ(0.0F, flt_nan_dst[0]);
     for (int i = 1; i < 16; ++i) {
       EXPECT_EQ(1, out_mask[i]);
-      EXPECT_NEAR(3.5f, flt_nan_dst[i], 0.1f);
+      EXPECT_NEAR(3.5F, flt_nan_dst[i], 0.1F);
     }
   }
 
@@ -2646,13 +2646,13 @@ TEST(LercCApiImplTest, FourDNoDataFloatDoubleAndNanHandling) {
                                static_cast<int>(kInfoArrSize), 0));
     EXPECT_EQ(0U, all_nan_info[Idx(InfoArrOrder::nValidPixels)]);
     std::vector<unsigned char> all_nan_mask(16, 0xAA);
-    std::vector<float> all_nan_dst(16, -99.0f);
+    std::vector<float> all_nan_dst(16, -99.0F);
     ASSERT_EQ(kOk, lerc_decode(all_nan_blob.data(),
                                static_cast<unsigned int>(all_nan_blob.size()),
                                1, all_nan_mask.data(), 1, 4, 4, 1,
                                CApiDataType<float>(), all_nan_dst.data()));
     EXPECT_EQ(std::vector<unsigned char>(16, 0), all_nan_mask);
-    EXPECT_EQ(std::vector<float>(16, 0.0f), all_nan_dst);
+    EXPECT_EQ(std::vector<float>(16, 0.0F), all_nan_dst);
     double r_min = -1.0;
     double r_max = -1.0;
     ASSERT_EQ(kOk,
@@ -2665,16 +2665,16 @@ TEST(LercCApiImplTest, FourDNoDataFloatDoubleAndNanHandling) {
 
   // Mixed NaN + explicit float noData value remapped cleanly.
   {
-    std::vector<float> flt_nonint_src(32, 10.25f);
+    std::vector<float> flt_nonint_src(32, 10.25F);
     flt_nonint_src[0] = kFQNaN;
-    flt_nonint_src[2] = -99999.5f;
-    flt_nonint_src[5] = 20.75f;
+    flt_nonint_src[2] = -99999.5F;
+    flt_nonint_src[5] = 20.75F;
     const double nd_flt = -99999.5;
     const std::vector<unsigned char> flt_nonint_blob =
         Encode4DExact(flt_nonint_src.data(), CApiDataType<float>(), 2, 4, 4, 1,
                       0, nullptr, 0.5, &use_nd_flag, &nd_flt);
     ASSERT_FALSE(flt_nonint_blob.empty());
-    std::vector<float> flt_nonint_dst(32, -1.0f);
+    std::vector<float> flt_nonint_dst(32, -1.0F);
     std::vector<unsigned char> flt_nonint_mask(16, 0xAA);
     unsigned char dec_use = 0;
     double dec_nd = 0.0;
@@ -2687,21 +2687,21 @@ TEST(LercCApiImplTest, FourDNoDataFloatDoubleAndNanHandling) {
     EXPECT_EQ(1, dec_use);
     EXPECT_DOUBLE_EQ(-99999.5, dec_nd);
     EXPECT_EQ(std::vector<unsigned char>(16, 1), flt_nonint_mask);
-    EXPECT_FLOAT_EQ(-99999.5f, flt_nonint_dst[0]);
-    EXPECT_FLOAT_EQ(-99999.5f, flt_nonint_dst[2]);
-    EXPECT_NEAR(20.75f, flt_nonint_dst[5], 0.5f);
+    EXPECT_FLOAT_EQ(-99999.5F, flt_nonint_dst[0]);
+    EXPECT_FLOAT_EQ(-99999.5F, flt_nonint_dst[2]);
+    EXPECT_NEAR(20.75F, flt_nonint_dst[5], 0.5F);
     for (int i = 1; i < 32; ++i) {
       if (i != 2 && i != 5) {
-        EXPECT_NEAR(10.25f, flt_nonint_dst[i], 0.5f);
+        EXPECT_NEAR(10.25F, flt_nonint_dst[i], 0.5F);
       }
     }
   }
 
   // Float lowIntLimit boundary (-8388607) forces lossless (maxZErrUsed == 0.5).
   {
-    std::vector<float> flt_low_src(32, -8388607.0f);
-    flt_low_src[0] = 50.0f;
-    flt_low_src[5] = 0.0f;
+    std::vector<float> flt_low_src(32, -8388607.0F);
+    flt_low_src[0] = 50.0F;
+    flt_low_src[5] = 0.0F;
     const double nd_50 = 50.0;
     const std::vector<unsigned char> flt_low_blob =
         Encode4DExact(flt_low_src.data(), CApiDataType<float>(), 2, 4, 4, 1, 0,
@@ -2713,7 +2713,7 @@ TEST(LercCApiImplTest, FourDNoDataFloatDoubleAndNanHandling) {
                        static_cast<unsigned int>(flt_low_blob.size()), nullptr,
                        ranges.data(), 0, static_cast<int>(kDataRangeArrSize)));
     EXPECT_DOUBLE_EQ(0.5, ranges[Idx(DataRangeArrOrder::maxZErrUsed)]);
-    std::vector<float> flt_low_dst(32, -1.0f);
+    std::vector<float> flt_low_dst(32, -1.0F);
     unsigned char low_use = 0;
     double low_nd = 0.0;
     ASSERT_EQ(kOk,
@@ -2808,9 +2808,9 @@ TEST(LercCApiImplTest, FourDNoDataFloatDoubleAndNanHandling) {
 
 TEST(LercCApiImplTest, Version5NanMaskPromotionAndReplacement) {
   constexpr float kQNaN = std::numeric_limits<float>::quiet_NaN();
-  std::vector<float> src_b0_nan(32, 10.0f);
+  std::vector<float> src_b0_nan(32, 10.0F);
   src_b0_nan[0] = kQNaN;
-  src_b0_nan[17] = 15.0f;
+  src_b0_nan[17] = 15.0F;
   const std::vector<unsigned char> v5_flt_blob = EncodeExactForVersion(
       src_b0_nan.data(), /*version=*/5, CApiDataType<float>(), 1, 4, 4, 2, 0,
       nullptr, 0.01);
@@ -2821,21 +2821,21 @@ TEST(LercCApiImplTest, Version5NanMaskPromotionAndReplacement) {
                                   info.data(), nullptr,
                                   static_cast<int>(kInfoArrSize), 0));
   EXPECT_EQ(2U, info[Idx(InfoArrOrder::nMasks)]);
-  std::vector<float> flt_dst(32, -1.0f);
+  std::vector<float> flt_dst(32, -1.0F);
   std::vector<unsigned char> out_masks(32, 0xAA);
   ASSERT_EQ(kOk, lerc_decode(v5_flt_blob.data(),
                              static_cast<unsigned int>(v5_flt_blob.size()), 2,
                              out_masks.data(), 1, 4, 4, 2,
                              CApiDataType<float>(), flt_dst.data()));
   EXPECT_EQ(0, out_masks[0]);
-  EXPECT_FLOAT_EQ(0.0f, flt_dst[0]);
+  EXPECT_FLOAT_EQ(0.0F, flt_dst[0]);
   for (int k = 1; k < 16; ++k) {
     EXPECT_EQ(1, out_masks[k]);
-    EXPECT_NEAR(10.0f, flt_dst[k], 0.01f);
+    EXPECT_NEAR(10.0F, flt_dst[k], 0.01F);
   }
   for (int k = 0; k < 16; ++k) {
     EXPECT_EQ(1, out_masks[16 + k]);
-    EXPECT_NEAR(src_b0_nan[16 + k], flt_dst[16 + k], 0.01f);
+    EXPECT_NEAR(src_b0_nan[16 + k], flt_dst[16 + k], 0.01F);
   }
 
   constexpr double kDQNaN = std::numeric_limits<double>::quiet_NaN();
@@ -2932,9 +2932,9 @@ TEST(LercCApiImplTest, FplLosslessFloatDoublePredictorsAndHuffmanModes) {
     std::vector<float> delta1_msan_f(kCols * kRows);
     for (int r = 0; r < kRows; ++r) {
       const float row_base =
-          1024.0f + static_cast<float>((r * 37) % 71) * 0.25f;
+          1024.0F + static_cast<float>((r * 37) % 71) * 0.25F;
       for (int c = 0; c < kCols; ++c) {
-        delta1_msan_f[r * kCols + c] = row_base + static_cast<float>(c) * 0.25f;
+        delta1_msan_f[r * kCols + c] = row_base + static_cast<float>(c) * 0.25F;
       }
     }
     record_modes(ExpectFplRoundTrip<float>(delta1_msan_f, 1, kCols, kRows));
@@ -2958,8 +2958,8 @@ TEST(LercCApiImplTest, FplLosslessFloatDoublePredictorsAndHuffmanModes) {
   // zero-initializing trailing decode-LUT read-ahead padding bytes, which trips
   // MSan in Lerc2::ComputeChecksumFletcher32.
   {
-    const std::array<float, 8> special_vals = {0.0f,   -0.0f,  1.0f,   -42.5f,
-                                               1e-42f, 3.125f, -0.25f, 1e-40f};
+    const std::array<float, 8> special_vals = {0.0F,   -0.0F,  1.0F,   -42.5F,
+                                               1e-42F, 3.125F, -0.25F, 1e-40F};
     std::vector<float> special_f(64 * 64 * 2);
     for (int r = 0; r < 64; ++r) {
       for (int c = 0; c < 64; ++c) {
@@ -3504,8 +3504,8 @@ TEST(LercCApiImplTest, BitPlaneCompressionDropThresholds) {
   }
 
   // Float 777 maps to -0.01 -> rejected inside Lerc2 -> kFailed.
-  std::vector<float> flt_src(16, 1.0f);
-  flt_src[0] = 2.0f;
+  std::vector<float> flt_src(16, 1.0F);
+  flt_src[0] = 2.0F;
   unsigned int num_bytes = 0;
   EXPECT_EQ(kFailed,
             lerc_computeCompressedSize(flt_src.data(), CApiDataType<float>(), 1,
@@ -3521,7 +3521,7 @@ TEST(LercCApiImplTest, TryRaiseMaxZErrorFloatAndDouble) {
     const double val = std::round((10.0 + i * 0.037) * 100.0) / 100.0;
     rounded_f[i] = static_cast<float>(val);
     rounded_masked_d[i] = val;
-    noisy_f[i] = 10.0f + static_cast<float>(i) * 0.000123456f;
+    noisy_f[i] = 10.0F + static_cast<float>(i) * 0.000123456F;
   }
   mask_d[0] = 0;
   mask_d[127] = 0;
@@ -3538,13 +3538,13 @@ TEST(LercCApiImplTest, TryRaiseMaxZErrorFloatAndDouble) {
                      static_cast<unsigned int>(rounded_f_blob.size()), nullptr,
                      ranges.data(), 0, static_cast<int>(kDataRangeArrSize)));
   EXPECT_DOUBLE_EQ(0.005, ranges[Idx(DataRangeArrOrder::maxZErrUsed)]);
-  std::vector<float> r_dst(256, 0.0f);
+  std::vector<float> r_dst(256, 0.0F);
   ASSERT_EQ(kOk, lerc_decode(rounded_f_blob.data(),
                              static_cast<unsigned int>(rounded_f_blob.size()),
                              0, nullptr, 1, 16, 16, 1, CApiDataType<float>(),
                              r_dst.data()));
   for (int i = 0; i < 256; ++i) {
-    EXPECT_NEAR(rounded_f[i], r_dst[i], 0.005f);
+    EXPECT_NEAR(rounded_f[i], r_dst[i], 0.005F);
   }
 
   const std::vector<unsigned char> rounded_d_blob =
@@ -3580,13 +3580,13 @@ TEST(LercCApiImplTest, TryRaiseMaxZErrorFloatAndDouble) {
                      static_cast<unsigned int>(noisy_f_blob.size()), nullptr,
                      ranges.data(), 0, static_cast<int>(kDataRangeArrSize)));
   EXPECT_DOUBLE_EQ(0.0001, ranges[Idx(DataRangeArrOrder::maxZErrUsed)]);
-  std::vector<float> n_dst(256, 0.0f);
+  std::vector<float> n_dst(256, 0.0F);
   ASSERT_EQ(kOk, lerc_decode(noisy_f_blob.data(),
                              static_cast<unsigned int>(noisy_f_blob.size()), 0,
                              nullptr, 1, 16, 16, 1, CApiDataType<float>(),
                              n_dst.data()));
   for (int i = 0; i < 256; ++i) {
-    EXPECT_NEAR(noisy_f[i], n_dst[i], 0.0001f);
+    EXPECT_NEAR(noisy_f[i], n_dst[i], 0.0001F);
   }
 }
 
@@ -3745,11 +3745,11 @@ TEST(LercCApiImplTest, MaxZErrBoundaryValues) {
   check_nonfinite_max_z_err(int_src, qnan, /*expect_exact=*/true);
   check_nonfinite_max_z_err(int_src, pinf, /*expect_exact=*/false);
 
-  std::vector<float> flt_src(16, 3.25f);
-  flt_src[7] = 19.75f;
+  std::vector<float> flt_src(16, 3.25F);
+  flt_src[7] = 19.75F;
   check_nonfinite_max_z_err(flt_src, pinf, /*expect_exact=*/false);
 
-  const std::vector<float> flt_const(16, 4.5f);
+  const std::vector<float> flt_const(16, 4.5F);
   check_nonfinite_max_z_err(flt_const, qnan, /*expect_exact=*/true);
 }
 
@@ -3758,8 +3758,8 @@ TEST(LercCApiImplTest, ConcurrentEncodeDecodeThreadSafetySmoke) {
   const std::vector<unsigned char> shared_lerc1 = BuildTwoBandMaskedLerc1Blob();
   ASSERT_FALSE(shared_lerc1.empty());
   const std::vector<float> shared_v1_expected = {
-      1.0f, 2.0f,  3.0f,  4.0f,  5.0f,  6.0f,  7.0f,  8.0f,
-      9.0f, 10.0f, 11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 16.0f};
+      1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
+      9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
   const std::vector<unsigned char> shared_v1 =
       BuildLerc2V1FloatOneSweepBlob(shared_v1_expected);
   ASSERT_FALSE(shared_v1.empty());
@@ -3792,7 +3792,7 @@ TEST(LercCApiImplTest, ConcurrentEncodeDecodeThreadSafetySmoke) {
           worker_fail_step[worker_id] = 2;
           return;
         }
-        std::vector<float> l1_dst(32, -1.0f);
+        std::vector<float> l1_dst(32, -1.0F);
         std::vector<unsigned char> l1_mask(16, 0xAA);
         if (lerc_decode(shared_lerc1.data(),
                         static_cast<unsigned int>(shared_lerc1.size()), 1,
@@ -3807,8 +3807,8 @@ TEST(LercCApiImplTest, ConcurrentEncodeDecodeThreadSafetySmoke) {
             return;
           }
         }
-        if (l1_mask[15] != 0 || l1_dst[0] != 10.2f || l1_dst[15] != -1.0f ||
-            l1_dst[16 + 14] != 10.25f || l1_dst[16 + 15] != -1.0f) {
+        if (l1_mask[15] != 0 || l1_dst[0] != 10.2F || l1_dst[15] != -1.0F ||
+            l1_dst[16 + 14] != 10.25F || l1_dst[16 + 15] != -1.0F) {
           worker_fail_step[worker_id] = 3;
           return;
         }
@@ -3893,8 +3893,8 @@ TEST(LercCApiImplTest, ConcurrentEncodeDecodeThreadSafetySmoke) {
         }
 
         // Per-worker 4D round-trip.
-        std::vector<float> f4d(32, 12.5f);
-        f4d[0] = -999.0f;
+        std::vector<float> f4d(32, 12.5F);
+        f4d[0] = -999.0F;
         const unsigned char use_nd = 1;
         const double nd_val = -999.0;
         unsigned int needed = 0;
@@ -3932,8 +3932,8 @@ TEST(LercCApiImplTest, ConcurrentEncodeDecodeThreadSafetySmoke) {
         std::vector<float> fpl_src(64 * 64);
         for (int r = 0; r < 64; ++r) {
           for (int c = 0; c < 64; ++c) {
-            fpl_src[r * 64 + c] = static_cast<float>(worker_id) + 100.25f +
-                                  static_cast<float>(r / 4) * 16.0f +
+            fpl_src[r * 64 + c] = static_cast<float>(worker_id) + 100.25F +
+                                  static_cast<float>(r / 4) * 16.0F +
                                   static_cast<float>(c / 4);
           }
         }
@@ -3947,7 +3947,7 @@ TEST(LercCApiImplTest, ConcurrentEncodeDecodeThreadSafetySmoke) {
           return;
         }
         std::vector<unsigned char> fpl_blob(fpl_needed, 0xA5);
-        std::vector<float> fpl_dst(64 * 64, -1.0f);
+        std::vector<float> fpl_dst(64 * 64, -1.0F);
         if (lerc_encode(fpl_src.data(), CApiDataType<float>(), 1, 64, 64, 1, 0,
                         nullptr, 0.0, fpl_blob.data(), fpl_needed,
                         &fpl_written) != kOk ||

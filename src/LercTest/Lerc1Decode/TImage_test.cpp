@@ -54,10 +54,10 @@ class ConcreteImage final : public TImage<Element> {
 };
 
 TEST(TImageTest, CntZComparisonAndAccumulation) {
-  CntZ a{1.0f, 10.5f};
-  const CntZ b{1.0f, 10.5f};
-  const CntZ diff_cnt{0.0f, 10.5f};
-  const CntZ diff_z{1.0f, -2.5f};
+  CntZ a{1.0F, 10.5F};
+  const CntZ b{1.0F, 10.5F};
+  const CntZ diff_cnt{0.0F, 10.5F};
+  const CntZ diff_z{1.0F, -2.5F};
 
   EXPECT_TRUE(a == b);
   EXPECT_FALSE(a == diff_cnt);
@@ -67,9 +67,9 @@ TEST(TImageTest, CntZComparisonAndAccumulation) {
   EXPECT_TRUE(a != diff_cnt);
   EXPECT_TRUE(a != diff_z);
 
-  a += CntZ{2.0f, -0.5f};
-  EXPECT_FLOAT_EQ(3.0f, a.cnt);
-  EXPECT_FLOAT_EQ(10.0f, a.z);
+  a += CntZ{2.0F, -0.5F};
+  EXPECT_FLOAT_EQ(3.0F, a.cnt);
+  EXPECT_FLOAT_EQ(10.0F, a.z);
 }
 
 TEST(TImageTest, DefaultStateResizeAccessorsAndClear) {
@@ -109,13 +109,13 @@ TEST(TImageTest, DefaultStateResizeAccessorsAndClear) {
   EXPECT_TRUE(img.resize(3, 2));
   EXPECT_EQ(initial_ptr, const_img.getData());
 
-  img.setPixel(0, 0, 1.5f);
-  img(1, 2) = -7.25f;
-  img.getData()[1] = 2.0f;
+  img.setPixel(0, 0, 1.5F);
+  img(1, 2) = -7.25F;
+  img.getData()[1] = 2.0F;
 
-  EXPECT_FLOAT_EQ(1.5f, const_img.getPixel(0, 0));
-  EXPECT_FLOAT_EQ(2.0f, const_img(0, 1));
-  EXPECT_FLOAT_EQ(-7.25f, const_img(1, 2));
+  EXPECT_FLOAT_EQ(1.5F, const_img.getPixel(0, 0));
+  EXPECT_FLOAT_EQ(2.0F, const_img(0, 1));
+  EXPECT_FLOAT_EQ(-7.25F, const_img(1, 2));
 
   // Resize to new dimensions reallocates storage and updates geometry.
   ASSERT_TRUE(img.resize(2, 4));
@@ -133,10 +133,10 @@ TEST(TImageTest, DefaultStateResizeAccessorsAndClear) {
 TEST(TImageTest, CopyAssignSelfAssignEmptyAssignAndEquality) {
   ConcreteImage<CntZ, Image::CNT_Z> src;
   ASSERT_TRUE(src.resize(2, 2));
-  src.setPixel(0, 0, CntZ{1.0f, 3.0f});
-  src.setPixel(0, 1, CntZ{0.0f, 0.0f});
-  src.setPixel(1, 0, CntZ{1.0f, 4.0f});
-  src.setPixel(1, 1, CntZ{1.0f, 5.0f});
+  src.setPixel(0, 0, CntZ{1.0F, 3.0F});
+  src.setPixel(0, 1, CntZ{0.0F, 0.0F});
+  src.setPixel(1, 0, CntZ{1.0F, 4.0F});
+  src.setPixel(1, 1, CntZ{1.0F, 5.0F});
 
   // 1. Copy construction preserves metadata and pixel values deeply.
   ConcreteImage<CntZ, Image::CNT_Z> copy_constructed(src);
@@ -145,7 +145,7 @@ TEST(TImageTest, CopyAssignSelfAssignEmptyAssignAndEquality) {
   EXPECT_NE(src.getData(), copy_constructed.getData());
 
   // 2. Pixel mismatch triggers operator!=.
-  copy_constructed(1, 1).z = 99.0f;
+  copy_constructed(1, 1).z = 99.0F;
   EXPECT_FALSE(copy_constructed == src);
   EXPECT_TRUE(copy_constructed != src);
 

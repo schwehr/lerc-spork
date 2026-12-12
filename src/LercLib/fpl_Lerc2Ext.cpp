@@ -82,7 +82,7 @@ static void generateListOfTestBlocks(const int width, const int height,
   float top_margin =
       static_cast<float>((height - count * block_height) / (2.0 * count));
 
-  float delta = 2.0f * top_margin + block_height;
+  float delta = 2.0F * top_margin + block_height;
 
   for (int i = 0; i < count; i++) {
     TestBlock tb;
@@ -229,7 +229,7 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
   float top_margin = static_cast<float>(
       (static_cast<int>(size) - count * targetSampleSize) / (2.0 * count));
 
-  float delta = 2.0f * top_margin + targetSampleSize;
+  float delta = 2.0F * top_margin + targetSampleSize;
 
   for (int i = 0; i < count; i++) {
     long start = static_cast<long>(top_margin + delta * i);

@@ -197,7 +197,7 @@ bool CntZImage::read(const Byte** ppByte, const Byte* bArr_end,
         CntZ* dstPtr = getData();
         for (int k = 0, i = 0; i < height_; i++)
           for (int j = 0; j < width_; j++, k++, dstPtr++)
-            dstPtr->cnt = bitMask.IsValid(k) ? 1.0f : 0.0f;
+            dstPtr->cnt = bitMask.IsValid(k) ? 1.0F : 0.0F;
       }
     } else {
       size_t nBytesRemaining = static_cast<size_t>(numBytes);

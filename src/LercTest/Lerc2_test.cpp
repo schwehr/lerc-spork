@@ -156,8 +156,8 @@ void ExpectAllScalarRoundTrip(int version, Lerc2::DataType expected_dt) {
         constexpr std::array<unsigned int, 3> kBases = {10U, 40000U, 100000U};
         src[idx] = kBases[tile_id % 3] + static_cast<unsigned int>(delta);
       } else if constexpr (std::is_same_v<T, float>) {
-        constexpr std::array<float, 3> kBases = {10.0f, -300.0f, 100.25f};
-        src[idx] = kBases[tile_id % 3] + static_cast<float>(delta) * 0.25f;
+        constexpr std::array<float, 3> kBases = {10.0F, -300.0F, 100.25F};
+        src[idx] = kBases[tile_id % 3] + static_cast<float>(delta) * 0.25F;
       } else {
         constexpr std::array<double, 4> kBases = {10.0, 100000.0, 100000.25,
                                                   1.12345678901234};
@@ -351,7 +351,7 @@ TEST(Lerc2Test, EmptyConstMultiDepthConstAndUnencodedMask) {
   {
     BitMask empty_mask(8, 8);
     empty_mask.SetAllInvalid();
-    std::vector<float> src(64, 12.5f);
+    std::vector<float> src(64, 12.5F);
     Lerc2 enc(2, 8, 8, empty_mask.Bits());
     const std::vector<Byte> blob = EncodeBlob(enc, src.data(), 0.1);
     ASSERT_FALSE(blob.empty());
@@ -372,11 +372,11 @@ TEST(Lerc2Test, EmptyConstMultiDepthConstAndUnencodedMask) {
     EXPECT_DOUBLE_EQ(0.0, maxs[0]);
     EXPECT_DOUBLE_EQ(0.0, maxs[1]);
 
-    std::vector<float> dst(128, 7.0f);
+    std::vector<float> dst(128, 7.0F);
     std::vector<Byte> out_mask(empty_mask.Size(), 0xFF);
     ASSERT_TRUE(DecodeBlob(blob, dst.data(), out_mask.data()));
     for (const auto& v : dst) {
-      EXPECT_FLOAT_EQ(0.0f, v);
+      EXPECT_FLOAT_EQ(0.0F, v);
     };
     EXPECT_EQ(
         out_mask,
@@ -537,8 +537,8 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
         const int idx = i * kCols + j;
-        src_f[idx] = 100.0f + static_cast<float>(i) * 0.5f +
-                     static_cast<float>(j) * 0.25f;
+        src_f[idx] = 100.0F + static_cast<float>(i) * 0.5F +
+                     static_cast<float>(j) * 0.25F;
         src_d[idx * 2 + 0] = src_f[idx];
         src_d[idx * 2 + 1] = src_f[idx] + 5.0;
       }
@@ -547,7 +547,7 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     Lerc2 enc_f(1, kCols, kRows);
     const std::vector<Byte> blob_f = EncodeBlob(enc_f, src_f.data(), 0.0);
     ASSERT_FALSE(blob_f.empty());
-    std::vector<float> dst_f(src_f.size(), -1.0f);
+    std::vector<float> dst_f(src_f.size(), -1.0F);
     ASSERT_TRUE(DecodeBlob(blob_f, dst_f.data()));
     EXPECT_EQ(src_f, dst_f);
 
@@ -931,8 +931,8 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
   // 2. Float rejects negative maxZError (even 777 -> -0.01) and maxZError ==
   // 0.5 hits TryRaiseMaxZError's zErr.empty() early return.
   {
-    std::vector<float> f(16, 1.0f);
-    f[0] = 2.0f;
+    std::vector<float> f(16, 1.0F);
+    f[0] = 2.0F;
     Lerc2 enc(1, 4, 4);
     EXPECT_EQ(0U, enc.ComputeNumBytesNeededToWrite(f.data(), -0.01, true));
     EXPECT_EQ(0U, enc.ComputeNumBytesNeededToWrite(f.data(), 777.0, true));
@@ -955,7 +955,7 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
     for (int i = 0; i < kRows * kCols; ++i) {
       rounded_f[i] =
           static_cast<float>(std::round((10.0 + i * 0.037) * 100.0) / 100.0);
-      noisy_f[i] = 10.0f + static_cast<float>(i) * 0.000123456f;
+      noisy_f[i] = 10.0F + static_cast<float>(i) * 0.000123456F;
     }
 
     Lerc2 enc1(1, kCols, kRows);
@@ -1048,7 +1048,7 @@ TEST(Lerc2Test, DecodeRejectsEveryTruncatedPrefix) {
 
   std::vector<float> flts(256);
   for (int i = 0; i < 256; ++i) {
-    flts[i] = static_cast<float>(i) * 0.5f;
+    flts[i] = static_cast<float>(i) * 0.5F;
   }
   Lerc2 enc_f(1, 16, 16);
   // MSan safety on v6_lfpc depends on upstream EncodeHuffman's heuristic and
@@ -1171,7 +1171,7 @@ TEST(Lerc2Test, DecodeRejectsCorruptModeAndTileFlags) {
 
   std::vector<float> flts(256);
   for (int i = 0; i < 256; ++i) {
-    flts[i] = static_cast<float>(i) * 0.5f;
+    flts[i] = static_cast<float>(i) * 0.5F;
   }
   Lerc2 enc_f(1, 16, 16);
   const std::vector<Byte> v6_lfpc = EncodeBlob(enc_f, flts.data(), 0.0);
@@ -1215,7 +1215,7 @@ TEST(Lerc2Test, DecodeRejectsCorruptModeAndTileFlags) {
     auto bad = v6_lfpc;
     bad[kV6FltModeOffset] = 2;  // IEM_Huffman invalid for TryHuffmanFlt
     ASSERT_TRUE(RecomputeChecksum(bad));
-    std::vector<float> out(flts.size(), -1.0f);
+    std::vector<float> out(flts.size(), -1.0F);
     EXPECT_FALSE(DecodeBlob(bad, out.data()));
   }
 

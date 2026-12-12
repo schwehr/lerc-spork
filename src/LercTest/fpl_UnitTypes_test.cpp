@@ -86,11 +86,11 @@ TEST(FplUnitTypesTest, SizeTypeAndUnitCodeMapSupportedTypes) {
 
 TEST(FplUnitTypesTest, FloatBitTransformRoundTripsAllSpecialBitPatterns) {
   const std::array<uint32_t, 8> original = {
-      std::bit_cast<uint32_t>(0.0f),
-      std::bit_cast<uint32_t>(-0.0f),
-      std::bit_cast<uint32_t>(1.5f),
-      std::bit_cast<uint32_t>(-42.25f),
-      std::bit_cast<uint32_t>(1e-42f),
+      std::bit_cast<uint32_t>(0.0F),
+      std::bit_cast<uint32_t>(-0.0F),
+      std::bit_cast<uint32_t>(1.5F),
+      std::bit_cast<uint32_t>(-42.25F),
+      std::bit_cast<uint32_t>(1e-42F),
       std::bit_cast<uint32_t>(std::numeric_limits<float>::infinity()),
       std::bit_cast<uint32_t>(std::numeric_limits<float>::quiet_NaN()),
       0xFFFFFFFFU,
@@ -110,7 +110,7 @@ TEST(FplUnitTypesTest, FloatDerivativeBlockAndCrossRoundTripsAreBitExact) {
   std::vector<uint32_t> original(kCols * kRows);
   for (std::size_t r = 0; r < kRows; ++r) {
     for (std::size_t c = 0; c < kCols; ++c) {
-      const float val = (r % 2 == 0 ? 1.0f : -1.0f) *
+      const float val = (r % 2 == 0 ? 1.0F : -1.0F) *
                         static_cast<float>((r + 1) * 3.25 + c * 0.5);
       original[r * kCols + c] = std::bit_cast<uint32_t>(val);
     }

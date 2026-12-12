@@ -187,18 +187,18 @@ TEST(FplLerc2ExtTest, MultiDepthSpecialFloatBitsAndRecomputeCleanupRoundTrip) {
   // Special IEEE float patterns (-0.0, subnormals, NaN, inf) round-trip
   // bit-for-bit across iDepth == 3.
   const std::vector<float> depth_f = {
-      0.0f,
-      -0.0f,
-      1.0f,
+      0.0F,
+      -0.0F,
+      1.0F,
       std::numeric_limits<float>::quiet_NaN(),
-      -42.5f,
-      1e-42f,
+      -42.5F,
+      1e-42F,
       std::numeric_limits<float>::infinity(),
       -std::numeric_limits<float>::infinity(),
-      3.125f,
-      -0.25f,
-      1024.0f,
-      -0.125f,
+      3.125F,
+      -0.25F,
+      1024.0F,
+      -0.125F,
   };
   ExpectBitExactRoundTrip(depth_f, false, 2, 2, 3);
 
@@ -209,8 +209,8 @@ TEST(FplLerc2ExtTest, MultiDepthSpecialFloatBitsAndRecomputeCleanupRoundTrip) {
 
   // Calling ComputeHuffmanCodesFlt twice for iDepth=1 on the same codec object
   // cleans up stale m_buffers cleanly without leaking.
-  const std::vector<float> first = {1.0f, 2.0f, 3.0f, 4.0f};
-  const std::vector<float> second = {10.0f, 20.0f, 30.0f, 40.0f};
+  const std::vector<float> first = {1.0F, 2.0F, 3.0F, 4.0F};
+  const std::vector<float> second = {10.0F, 20.0F, 30.0F, 40.0F};
   LosslessFPCompression codec;
   ASSERT_TRUE(codec.ComputeHuffmanCodesFlt(first.data(), false, 2, 2, 1));
   ASSERT_TRUE(codec.ComputeHuffmanCodesFlt(second.data(), false, 2, 2, 1));
@@ -228,12 +228,12 @@ TEST(FplLerc2ExtTest, MultiDepthSpecialFloatBitsAndRecomputeCleanupRoundTrip) {
 }
 
 TEST(FplLerc2ExtTest, DecodeRejectsMalformedPlaneZeroHeadersAndCoversHelpers) {
-  const std::vector<float> sample = {1.0f, 2.0f, 3.0f, 4.0f};
+  const std::vector<float> sample = {1.0F, 2.0F, 3.0F, 4.0F};
   const std::vector<unsigned char> valid =
       EncodeSurface(sample, false, 2, 2, 1);
   ASSERT_GT(valid.size(), 6U);
 
-  std::vector<float> out(4, 0.0f);
+  std::vector<float> out(4, 0.0F);
 
   // Malformed headers all fail at byte plane 0 before any output_buffers push,
   // avoiding upstream multi-plane leak.

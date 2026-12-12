@@ -248,22 +248,22 @@ std::vector<Byte> BuildSynthesizedTwoBandLerc1Blob() {
   std::vector<Byte> blob;
   AppendLerc1Header(blob, 11, Image::CNT_Z, /*height=*/2, /*width=*/2,
                     /*max_z_error=*/0.0);
-  AppendLerc1PartHeader(blob, 0, 0, static_cast<int>(rle_len), 1.0f);
+  AppendLerc1PartHeader(blob, 0, 0, static_cast<int>(rle_len), 1.0F);
   blob.insert(blob.end(), rle_owner.get(), rle_owner.get() + rle_len);
 
   // Band 0 Z part: 1x1 raw float tile (1 byte comprFlag=0 + 3 floats = 13B).
-  AppendLerc1PartHeader(blob, 1, 1, 13, 30.0f);
+  AppendLerc1PartHeader(blob, 1, 1, 13, 30.0F);
   blob.push_back(0);
-  for (const float z : {10.2f, 20.7f, 30.0f}) {
+  for (const float z : {10.2F, 20.7F, 30.0F}) {
     AppendPod(blob, z);
   }
 
   // Band 1: 34B header + 16B Z part header + 13B Z tile = 63B (> 51B).
   AppendLerc1Header(blob, 11, Image::CNT_Z, /*height=*/2, /*width=*/2,
                     /*max_z_error=*/0.0);
-  AppendLerc1PartHeader(blob, 1, 1, 13, 25.0f);
+  AppendLerc1PartHeader(blob, 1, 1, 13, 25.0F);
   blob.push_back(0);
-  for (const float z : {5.0f, 15.0f, 25.0f}) {
+  for (const float z : {5.0F, 15.0F, 25.0F}) {
     AppendPod(blob, z);
   }
   return blob;
@@ -551,11 +551,11 @@ TEST(LercTest, Version5NanHandlingInCheckForNanAndReplaceNanValues) {
   // Band 0 unmasked with 1 NaN pixel -> maskBuffer modified; Band 1 all valid
   // -> hits MasksDiffer(!p0) & ReplaceNaNValues.
   {
-    constexpr float kMaxZErr = 0.01f;
-    std::vector<float> src(32, 10.0f);
+    constexpr float kMaxZErr = 0.01F;
+    std::vector<float> src(32, 10.0F);
     src[0] = kQNaN;
-    src[1] = 12.0f;
-    src[17] = 15.0f;
+    src[1] = 12.0F;
+    src[17] = 15.0F;
     const std::vector<Byte> blob =
         EncodeAll(src, /*version=*/5, 1, 4, 4, 2, 0, nullptr, kMaxZErr);
     ASSERT_FALSE(blob.empty());
@@ -566,7 +566,7 @@ TEST(LercTest, Version5NanHandlingInCheckForNanAndReplaceNanValues) {
                                 static_cast<unsigned int>(blob.size()), info));
     EXPECT_EQ(2, info.nMasks);
 
-    std::vector<float> dst(32, -1.0f);
+    std::vector<float> dst(32, -1.0F);
     std::vector<Byte> out_masks(32, 0xAA);
     ASSERT_EQ(ErrCode::Ok,
               Lerc::Decode(blob.data(), static_cast<unsigned int>(blob.size()),
@@ -575,8 +575,8 @@ TEST(LercTest, Version5NanHandlingInCheckForNanAndReplaceNanValues) {
     EXPECT_EQ(0, out_masks[0]);
     EXPECT_EQ(1, out_masks[1]);
     EXPECT_EQ(1, out_masks[16]);
-    EXPECT_NEAR(12.0f, dst[1], kMaxZErr);
-    EXPECT_NEAR(15.0f, dst[17], kMaxZErr);
+    EXPECT_NEAR(12.0F, dst[1], kMaxZErr);
+    EXPECT_NEAR(15.0F, dst[17], kMaxZErr);
   }
 
   // Band 0 clean, Band 1 masked with all-NaN, mixed-NaN, and already-invalid
@@ -800,7 +800,7 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
 
   // 1. Float noDataValue outside [-FLT_MAX, FLT_MAX] -> WrongParam.
   {
-    std::vector<float> f(16, 1.0f);
+    std::vector<float> f(16, 1.0F);
     unsigned int needed = 0;
     const double too_big = 1e100;
     EXPECT_EQ(
@@ -816,19 +816,19 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
   //    nDepth=2 mixed NaN without bPassNoDataValue -> ErrCode::NaN.
   {
     constexpr double kMaxZErr = 0.1;
-    std::vector<float> f1(16, 3.5f);
+    std::vector<float> f1(16, 3.5F);
     f1[0] = kFQNaN;
     const std::vector<Byte> b1 =
         EncodeAll(f1, -1, 1, 4, 4, 1, 0, nullptr, kMaxZErr);
     ASSERT_FALSE(b1.empty());
     std::vector<Byte> out_m(16, 0xAA);
-    std::vector<float> d1(16, -1.0f);
+    std::vector<float> d1(16, -1.0F);
     ASSERT_EQ(ErrCode::Ok,
               Lerc::Decode(b1.data(), static_cast<unsigned int>(b1.size()), 1,
                            out_m.data(), 1, 4, 4, 1, Lerc::DT_Float, d1.data(),
                            nullptr, nullptr));
     EXPECT_EQ(0, out_m[0]);
-    EXPECT_NEAR(3.5f, d1[1], kMaxZErr);
+    EXPECT_NEAR(3.5F, d1[1], kMaxZErr);
 
     std::vector<float> all_nan(16, kFQNaN);
     const std::vector<Byte> b_empty =
@@ -841,7 +841,7 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
                           static_cast<unsigned int>(b_empty.size()), info));
     EXPECT_EQ(0, info.numValidPixel);
 
-    std::vector<float> mixed_nan(32, 1.5f);
+    std::vector<float> mixed_nan(32, 1.5F);
     mixed_nan[0] = kFQNaN;
     unsigned int needed = 0;
     EXPECT_EQ(ErrCode::NaN,
@@ -883,16 +883,16 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
   {
     // (b) bAllInt == false on float with non-integer data and mixed noData.
     constexpr double kMaxZErr = 0.5;
-    std::vector<float> f_nonint(32, 10.25f);
+    std::vector<float> f_nonint(32, 10.25F);
     f_nonint[0] = kFQNaN;  // replaced by origNoData (-99999.5f)
-    f_nonint[2] = -99999.5f;
-    f_nonint[5] = 20.75f;
+    f_nonint[2] = -99999.5F;
+    f_nonint[5] = 20.75F;
     const double nd = -99999.5;
     const std::vector<Byte> blob = EncodeAll(
         f_nonint, -1, 2, 4, 4, 1, 0, nullptr, kMaxZErr, &kValidFlag, &nd);
     ASSERT_FALSE(blob.empty());
 
-    std::vector<float> dst(32, -1.0f);
+    std::vector<float> dst(32, -1.0F);
     std::vector<Byte> out_m(16, 0xAA);
     unsigned char dec_nd_flag = 0;
     double dec_nd = 0.0;
@@ -902,10 +902,10 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
                            dst.data(), &dec_nd_flag, &dec_nd));
     EXPECT_EQ(1, dec_nd_flag);
     EXPECT_DOUBLE_EQ(-99999.5, dec_nd);
-    EXPECT_FLOAT_EQ(-99999.5f, dst[0]);
-    EXPECT_FLOAT_EQ(-99999.5f, dst[2]);
-    EXPECT_NEAR(10.25f, dst[1], kMaxZErr);
-    EXPECT_NEAR(20.75f, dst[5], kMaxZErr);
+    EXPECT_FLOAT_EQ(-99999.5F, dst[0]);
+    EXPECT_FLOAT_EQ(-99999.5F, dst[2]);
+    EXPECT_NEAR(10.25F, dst[1], kMaxZErr);
+    EXPECT_NEAR(20.75F, dst[5], kMaxZErr);
   }
   {
     // (c) origNoData within dist triggers lossless fallback (maxZError == 0);
@@ -924,9 +924,9 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
                                static_cast<unsigned int>(b_near.size()), info));
     EXPECT_DOUBLE_EQ(0.0, info.maxZError);
 
-    std::vector<float> f_low(32, -8388607.0f);
-    f_low[0] = 50.0f;  // origNoData = 50.0 >= minVal
-    f_low[5] = 0.0f;
+    std::vector<float> f_low(32, -8388607.0F);
+    f_low[0] = 50.0F;  // origNoData = 50.0 >= minVal
+    f_low[5] = 0.0F;
     nd = 50.0;
     const std::vector<Byte> b_low =
         EncodeAll(f_low, -1, 2, 4, 4, 1, 0, nullptr, 2.0, &kValidFlag, &nd);
@@ -960,16 +960,16 @@ TEST(LercTest, DecodesLegacyTwoBandMaskedLerc1BlobAndRejectsBadLerc1) {
   EXPECT_EQ(2, info.nBands);
   EXPECT_EQ(1, info.nMasks);
   EXPECT_EQ(Lerc::DT_Float, info.dt);
-  EXPECT_FLOAT_EQ(5.0f, static_cast<float>(info.zMin));
-  EXPECT_FLOAT_EQ(30.0f, static_cast<float>(info.zMax));
-  EXPECT_FLOAT_EQ(10.2f, static_cast<float>(mins[0]));
-  EXPECT_FLOAT_EQ(30.0f, static_cast<float>(maxs[0]));
-  EXPECT_FLOAT_EQ(5.0f, static_cast<float>(mins[1]));
-  EXPECT_FLOAT_EQ(25.0f, static_cast<float>(maxs[1]));
+  EXPECT_FLOAT_EQ(5.0F, static_cast<float>(info.zMin));
+  EXPECT_FLOAT_EQ(30.0F, static_cast<float>(info.zMax));
+  EXPECT_FLOAT_EQ(10.2F, static_cast<float>(mins[0]));
+  EXPECT_FLOAT_EQ(30.0F, static_cast<float>(maxs[0]));
+  EXPECT_FLOAT_EQ(5.0F, static_cast<float>(mins[1]));
+  EXPECT_FLOAT_EQ(25.0F, static_cast<float>(maxs[1]));
 
   // 2. Decode into DT_Float and DT_Int with nMasks=1; nMasks=0 fails
   //    because invalid pixels exist (bMustFillMask).
-  std::vector<float> dst_f(3 * 2 * 3, -1.0f);
+  std::vector<float> dst_f(3 * 2 * 3, -1.0F);
   std::vector<Byte> mask_f(4, 0xAA);
   EXPECT_EQ(ErrCode::Failed,
             Lerc::Decode(lerc1_blob.data(),
@@ -985,12 +985,12 @@ TEST(LercTest, DecodesLegacyTwoBandMaskedLerc1BlobAndRejectsBadLerc1) {
   EXPECT_EQ(1, mask_f[1]);
   EXPECT_EQ(1, mask_f[2]);
   EXPECT_EQ(0, mask_f[3]);
-  EXPECT_FLOAT_EQ(10.2f, dst_f[0]);
-  EXPECT_FLOAT_EQ(20.7f, dst_f[1]);
-  EXPECT_FLOAT_EQ(30.0f, dst_f[2]);
-  EXPECT_FLOAT_EQ(5.0f, dst_f[4]);
-  EXPECT_FLOAT_EQ(15.0f, dst_f[5]);
-  EXPECT_FLOAT_EQ(25.0f, dst_f[6]);
+  EXPECT_FLOAT_EQ(10.2F, dst_f[0]);
+  EXPECT_FLOAT_EQ(20.7F, dst_f[1]);
+  EXPECT_FLOAT_EQ(30.0F, dst_f[2]);
+  EXPECT_FLOAT_EQ(5.0F, dst_f[4]);
+  EXPECT_FLOAT_EQ(15.0F, dst_f[5]);
+  EXPECT_FLOAT_EQ(25.0F, dst_f[6]);
 
   std::vector<int> dst_i(8, -1);
   ASSERT_EQ(ErrCode::Ok,
