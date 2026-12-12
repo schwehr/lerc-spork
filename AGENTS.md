@@ -60,7 +60,7 @@ python3 -c 'import json; [json.loads(line) for line in open("doc/LEDGER.md", enc
 - `OtherLanguages/js/`: TypeScript/JavaScript LERC decoder (`package.json`, `src/`, `tests/`).
 - `OtherLanguages/CSharp/`: C# decoder wrapper.
 - `build/`: **Tracked** directory for IDE/packaging project files (`windows/`, `linux/`, `macOS/`, `conda/`). Do **not** use `build/` as a CMake build output directory.
-- `doc/`: Documentation, byte-stream spec PDF, benchmarks, and `doc/LEDGER.md`.
+- `doc/`: Documentation, byte-stream spec PDF, benchmarks, `doc/CLANG_TIDY_ISSUES.md`, and `doc/LEDGER.md`.
 - `testData/`: Sample `.lerc1` and `.lerc2` test files.
 
 ## Build & Test
@@ -89,6 +89,29 @@ cmake -S . -B "$tmpdir" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$tmpdir" -j
 g++ -std=c++20 src/LercTest/main.cpp -L"$tmpdir" -Wl,-rpath,"$tmpdir" -lLerc -o "$tmpdir/LercTest"
 LERCTEST_NONINTERACTIVE=1 "$tmpdir/LercTest"
+rm -rf "$tmpdir"
+```
+
+### Static Analysis (`clang-tidy`)
+
+`.clang-tidy` (plus `src/LercTest/.clang-tidy` using `InheritParentConfig: true`) configures `clang-tidy-22` with `WarningsAsErrors: '*'` while suppressing existing baseline issues documented in `doc/CLANG_TIDY_ISSUES.md`.
+
+Run `clang-tidy-22` across all CMake targets out-of-tree (plus standalone `src/LercTest/main.cpp`):
+
+```bash
+tmpdir=$(mktemp -d)
+CXX=clang++-22 CC=clang-22 cmake -S . -B "$tmpdir" -DCMAKE_BUILD_TYPE=Release -DLERC_BUILD_TESTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+run-clang-tidy-22 -clang-tidy-binary clang-tidy-22 -p "$tmpdir" -j "$(nproc)"
+clang-tidy-22 src/LercTest/main.cpp -- -std=c++20 -O3 -DNDEBUG -Wall -Wextra -Isrc/LercLib/include
+rm -rf "$tmpdir"
+```
+
+Or enable inline `clang-tidy` checks during compilation (prefers `clang-tidy-22`, falls back to `clang-tidy`):
+
+```bash
+tmpdir=$(mktemp -d)
+CXX=clang++-22 CC=clang-22 cmake -S . -B "$tmpdir" -DCMAKE_BUILD_TYPE=Release -DLERC_ENABLE_CLANG_TIDY=ON
+cmake --build "$tmpdir" --target Lerc -j
 rm -rf "$tmpdir"
 ```
 

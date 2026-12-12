@@ -1,0 +1,22 @@
+---
+# Test-only clang-tidy suppressions inheriting from the root .clang-tidy.
+# These 16 checks currently pass across src/LercLib/ and fail only in src/LercTest/.
+InheritParentConfig: true
+Checks:
+  - '-bugprone-argument-comment'                  # test: 11 (main.cpp: 0)
+  - '-bugprone-integer-division'                  # test: 4 (main.cpp: 0)
+  - '-bugprone-misplaced-widening-cast'           # test: 2 (main.cpp: 0)
+  - '-bugprone-unchecked-optional-access'         # test: 31 (main.cpp: 0)
+  - '-cert-err33-c'                               # test: 1 (main.cpp: 1)
+  - '-cert-msc30-c'                               # test: 6 (main.cpp: 6)
+  - '-cert-msc50-cpp'                             # test: 6 (main.cpp: 6)
+  - '-clang-analyzer-deadcode.DeadStores'         # test: 7 (main.cpp: 7)
+  - '-concurrency-mt-unsafe'                      # test: 7 (main.cpp: 7)
+  - '-cppcoreguidelines-pro-type-vararg'          # test: 6 (main.cpp: 6)
+  - '-google-readability-todo'                    # test: 6 (main.cpp: 0)
+  - '-misc-predictable-rand'                      # test: 6 (main.cpp: 6)
+  - '-modernize-return-braced-init-list'          # test: 1 (main.cpp: 0)
+  - '-performance-avoid-endl'                     # test: 19 (main.cpp: 19)
+  - '-performance-inefficient-vector-operation'   # test: 1 (main.cpp: 0)
+  - '-readability-redundant-typename'             # test: 1 (main.cpp: 0)
+...
