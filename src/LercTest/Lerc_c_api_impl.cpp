@@ -180,7 +180,7 @@ static_assert(kLerc2Magic.size() == 6U);
   }
 
   const std::size_t num_uints =
-      (num_elems * static_cast<std::size_t>(num_bits) + 31U) / 32U;
+      ((num_elems * static_cast<std::size_t>(num_bits)) + 31U) / 32U;
   std::vector<std::uint32_t> words(num_uints, 0U);
   std::size_t word_idx = 0;
   int bit_pos = 0;
@@ -754,7 +754,7 @@ std::optional<std::size_t> Lerc2ReducedIntOffsetBytes(int dt, int bits67,
       break;
     case 3:  // DT_UShort
     case 5:  // DT_UInt
-      reduced = base_dt - 2 * bits67;
+      reduced = base_dt - (2 * bits67);
       break;
     default:  // DT_Char (0), DT_Byte (1)
       reduced = base_dt;
@@ -841,7 +841,7 @@ std::optional<ParsedLerc2IntTile> ParseLerc2SimpleIntTile(
   pos += count_bytes;
   const std::size_t num_bits = static_cast<std::size_t>(nb_byte & 31U);
   const std::size_t payload_bytes =
-      (static_cast<std::size_t>(num_elem) * num_bits + 7U) >> 3;
+      ((static_cast<std::size_t>(num_elem) * num_bits) + 7U) >> 3;
   if (payload_bytes > blob.size() - pos) {
     return std::nullopt;
   }
@@ -913,12 +913,12 @@ void ExpectCApiRoundTripForType() {
   for (std::size_t b = 0; b < kBands; ++b) {
     for (std::size_t k = 0; k < n_pix; ++k) {
       for (int m = 0; m < kDepth; ++m) {
-        const std::size_t idx = (b * n_pix + k) * kDepth + m;
+        const std::size_t idx = (((b * n_pix) + k) * kDepth) + m;
         if constexpr (std::is_signed_v<T>) {
           src[idx] = static_cast<T>(static_cast<int>(k) - 8 +
-                                    static_cast<int>(b) * 4 + m * 3);
+                                    (static_cast<int>(b) * 4) + (m * 3));
         } else {
-          src[idx] = static_cast<T>(k + b * 5 + m * 2 + 1);
+          src[idx] = static_cast<T>(k + (b * 5) + (m * 2) + 1);
         }
       }
     }
@@ -980,14 +980,15 @@ void ExpectCApiRoundTripForType() {
                                     mins.data(), maxs.data()));
   for (int b = 0; b < kBands; ++b) {
     for (int m = 0; m < kDepth; ++m) {
-      const std::size_t idx = static_cast<std::size_t>(b * kDepth + m);
+      const std::size_t idx = static_cast<std::size_t>((b * kDepth) + m);
       if constexpr (std::is_signed_v<T>) {
-        EXPECT_DOUBLE_EQ(b == 0 ? (-7.0 + 3.0 * m) : (-4.0 + 3.0 * m),
+        EXPECT_DOUBLE_EQ(b == 0 ? (-7.0 + (3.0 * m)) : (-4.0 + (3.0 * m)),
                          mins[idx]);
-        EXPECT_DOUBLE_EQ(21.0 + 4.0 * b + 3.0 * m, maxs[idx]);
+        EXPECT_DOUBLE_EQ(21.0 + (4.0 * b) + (3.0 * m), maxs[idx]);
       } else {
-        EXPECT_DOUBLE_EQ(b == 0 ? (2.0 + 2.0 * m) : (6.0 + 2.0 * m), mins[idx]);
-        EXPECT_DOUBLE_EQ(30.0 + 5.0 * b + 2.0 * m, maxs[idx]);
+        EXPECT_DOUBLE_EQ(b == 0 ? (2.0 + (2.0 * m)) : (6.0 + (2.0 * m)),
+                         mins[idx]);
+        EXPECT_DOUBLE_EQ(30.0 + (5.0 * b) + (2.0 * m), maxs[idx]);
       }
     }
   }
@@ -995,9 +996,9 @@ void ExpectCApiRoundTripForType() {
   auto verify_valid_pixels = [&](const auto& decoded, auto check_eq) {
     for (std::size_t b = 0; b < kBands; ++b) {
       for (std::size_t k = 0; k < n_pix; ++k) {
-        if (valid_bytes[b * n_pix + k] != 0) {
+        if (valid_bytes[(b * n_pix) + k] != 0) {
           for (int m = 0; m < kDepth; ++m) {
-            const std::size_t idx = (b * n_pix + k) * kDepth + m;
+            const std::size_t idx = (((b * n_pix) + k) * kDepth) + m;
             check_eq(src[idx], decoded[idx]);
           }
         }
@@ -1043,7 +1044,7 @@ TEST(LercCApiImplTest, RoundTripsAllEightTypesAndVersionedEncode) {
   // Explicit codec versions 3..6 via ForVersion entry points.
   std::vector<int> src(24);
   for (int i = 0; i < 24; ++i) {
-    src[i] = i * 2 - 5;
+    src[i] = (i * 2) - 5;
   }
   const unsigned int dt_int = CApiDataType<int>();
   for (const int ver : {3, 4, 5, 6}) {
@@ -1080,8 +1081,8 @@ TEST(LercCApiImplTest, BlobInfoPartialOversizedArraysAnd4DNoDataApi) {
   std::vector<int> src(kBands * kRows * kCols * kDepth, 100);
   src[5] = 200;
   // Band 1 pixel 0: mixed (-9999, 100).
-  src[kRows * kCols * kDepth + 0] = -9999;
-  src[kRows * kCols * kDepth + 3] = 250;
+  src[(kRows * kCols * kDepth) + 0] = -9999;
+  src[(kRows * kCols * kDepth) + 3] = 250;
 
   const std::array<unsigned char, kBands> use_nd = {0, 1};
   const std::array<double, kBands> nd_vals = {0.0, -9999.0};
@@ -1167,7 +1168,7 @@ TEST(LercCApiImplTest, BlobInfoPartialOversizedArraysAnd4DNoDataApi) {
   EXPECT_EQ(0, dec_uses_nd[0]);
   EXPECT_EQ(1, dec_uses_nd[1]);
   EXPECT_DOUBLE_EQ(-9999.0, dec_nd_vals[1]);
-  EXPECT_EQ(-9999, dst_i[kRows * kCols * kDepth + 0]);
+  EXPECT_EQ(-9999, dst_i[(kRows * kCols * kDepth) + 0]);
 
   dec_uses_nd.fill(9);
   dec_nd_vals.fill(123.0);
@@ -1178,7 +1179,7 @@ TEST(LercCApiImplTest, BlobInfoPartialOversizedArraysAnd4DNoDataApi) {
   EXPECT_EQ(0, dec_uses_nd[0]);
   EXPECT_EQ(1, dec_uses_nd[1]);
   EXPECT_DOUBLE_EQ(-9999.0, dec_nd_vals[1]);
-  EXPECT_DOUBLE_EQ(-9999.0, dst_d[kRows * kCols * kDepth + 0]);
+  EXPECT_DOUBLE_EQ(-9999.0, dst_d[(kRows * kCols * kDepth) + 0]);
 }
 
 TEST(LercCApiImplTest, RejectsInvalidParametersSmallBuffersAndCorruptBlobs) {
@@ -1414,28 +1415,28 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
   }
   EXPECT_EQ(0, out_mask[15]);
   // Band 0 Tile (0,0): {10.2, -4.3, -4.7, 20.7}
-  EXPECT_FLOAT_EQ(10.2F, dst_f[0 * 4 + 0]);
-  EXPECT_FLOAT_EQ(-4.3F, dst_f[0 * 4 + 1]);
-  EXPECT_FLOAT_EQ(-4.7F, dst_f[1 * 4 + 0]);
-  EXPECT_FLOAT_EQ(20.7F, dst_f[1 * 4 + 1]);
+  EXPECT_FLOAT_EQ(10.2F, dst_f[(0 * 4) + 0]);
+  EXPECT_FLOAT_EQ(-4.3F, dst_f[(0 * 4) + 1]);
+  EXPECT_FLOAT_EQ(-4.7F, dst_f[(1 * 4) + 0]);
+  EXPECT_FLOAT_EQ(20.7F, dst_f[(1 * 4) + 1]);
   // Band 0 Tile (0,1): const 0
-  EXPECT_FLOAT_EQ(0.0F, dst_f[0 * 4 + 2]);
-  EXPECT_FLOAT_EQ(0.0F, dst_f[1 * 4 + 3]);
+  EXPECT_FLOAT_EQ(0.0F, dst_f[(0 * 4) + 2]);
+  EXPECT_FLOAT_EQ(0.0F, dst_f[(1 * 4) + 3]);
   // Band 0 Tile (1,0): 1B offset 25.0f
-  EXPECT_FLOAT_EQ(25.0F, dst_f[2 * 4 + 0]);
-  EXPECT_FLOAT_EQ(25.0F, dst_f[3 * 4 + 1]);
+  EXPECT_FLOAT_EQ(25.0F, dst_f[(2 * 4) + 0]);
+  EXPECT_FLOAT_EQ(25.0F, dst_f[(3 * 4) + 1]);
   // Band 0 Tile (1,1): {-4.0, 1.0, clamped 50.0}, invalid pixel (3,3)
   // untouched.
-  EXPECT_FLOAT_EQ(-4.0F, dst_f[2 * 4 + 2]);
-  EXPECT_FLOAT_EQ(1.0F, dst_f[2 * 4 + 3]);
-  EXPECT_FLOAT_EQ(50.0F, dst_f[3 * 4 + 2]);
+  EXPECT_FLOAT_EQ(-4.0F, dst_f[(2 * 4) + 2]);
+  EXPECT_FLOAT_EQ(1.0F, dst_f[(2 * 4) + 3]);
+  EXPECT_FLOAT_EQ(50.0F, dst_f[(3 * 4) + 2]);
   EXPECT_FLOAT_EQ(-99.0F, dst_f[15]);
   // Band 1: onlyZPart reuses mask -> Tile (0,0) = 0, remaining
   // tiles 8.25..10.25.
   EXPECT_FLOAT_EQ(0.0F, dst_f[16 + 0]);
-  EXPECT_FLOAT_EQ(8.25F, dst_f[16 + 0 * 4 + 2]);
-  EXPECT_FLOAT_EQ(9.25F, dst_f[16 + 2 * 4 + 0]);
-  EXPECT_FLOAT_EQ(10.25F, dst_f[16 + 2 * 4 + 2]);
+  EXPECT_FLOAT_EQ(8.25F, dst_f[16 + (0 * 4) + 2]);
+  EXPECT_FLOAT_EQ(9.25F, dst_f[16 + (2 * 4) + 0]);
+  EXPECT_FLOAT_EQ(10.25F, dst_f[16 + (2 * 4) + 2]);
   EXPECT_FLOAT_EQ(-99.0F, dst_f[16 + 15]);
 
   // Decode into DT_Int rounds float Z via (T)floor(z + 0.5), including negative
@@ -1477,8 +1478,8 @@ TEST(LercCApiImplTest, DecodesInlineLerc1Blobs) {
   EXPECT_EQ(0, out_mask[15]);
   for (int b = 0; b < 2; ++b) {
     for (int k = 0; k < 15; ++k) {
-      EXPECT_DOUBLE_EQ(static_cast<double>(dst_f[b * 16 + k]),
-                       dst_d[b * 16 + k]);
+      EXPECT_DOUBLE_EQ(static_cast<double>(dst_f[(b * 16) + k]),
+                       dst_d[(b * 16) + k]);
     }
   }
 
@@ -1698,7 +1699,7 @@ TEST(LercCApiImplTest, DecodesInlineLerc2Version1Blobs) {
   // invalid, zeroed in decoded output per Lerc2.cpp).
   std::vector<int> raw_int_src(16);
   for (int i = 0; i < 16; ++i) {
-    raw_int_src[i] = -1000 + i * 200;
+    raw_int_src[i] = -1000 + (i * 200);
   }
   const std::vector<unsigned char> v1_raw_int_blob =
       BuildLerc2V1IntMaskedRawBlob(raw_int_src);
@@ -1728,7 +1729,7 @@ TEST(LercCApiImplTest, DecodesInlineLerc2Version1Blobs) {
   // before LERC2 v3 wire layout).
   std::vector<int> int_src(16);
   for (int i = 0; i < 16; ++i) {
-    int_src[i] = 1000 + i * 3;
+    int_src[i] = 1000 + (i * 3);
   }
   std::vector<unsigned char> v1_int_blob = EncodeVersion2WithHeadroom(
       int_src.data(), CApiDataType<int>(), 1, 4, 4, 1, 0, nullptr, 0.5);
@@ -1752,7 +1753,7 @@ TEST(LercCApiImplTest, DecodesInlineLerc2Version1Blobs) {
 TEST(LercCApiImplTest, RoundTripsLerc2Versions2To6AndVersionGuards) {
   std::vector<int> src_v2(16);
   for (int i = 0; i < 16; ++i) {
-    src_v2[i] = 1000 + i * 2;
+    src_v2[i] = 1000 + (i * 2);
   }
   const std::vector<unsigned char> v2_blob = EncodeVersion2WithHeadroom(
       src_v2.data(), CApiDataType<int>(), 1, 4, 4, 1, 0, nullptr, 0.5);
@@ -1779,7 +1780,7 @@ TEST(LercCApiImplTest, RoundTripsLerc2Versions2To6AndVersionGuards) {
 
   std::vector<int> src_v2_masked(16);
   for (int i = 0; i < 16; ++i) {
-    src_v2_masked[i] = 100000 + i * 5;
+    src_v2_masked[i] = 100000 + (i * 5);
   }
   std::vector<unsigned char> v2_mask(16, 1);
   v2_mask[0] = 0;
@@ -1809,8 +1810,8 @@ TEST(LercCApiImplTest, RoundTripsLerc2Versions2To6AndVersionGuards) {
   std::vector<unsigned char> v2_byte_mask(20 * 20);
   for (int r = 0; r < 20; ++r) {
     for (int c = 0; c < 20; ++c) {
-      const int idx = r * 20 + c;
-      v2_byte_src[idx] = static_cast<unsigned char>(10 + (r + c) / 2);
+      const int idx = (r * 20) + c;
+      v2_byte_src[idx] = static_cast<unsigned char>(10 + ((r + c) / 2));
       const unsigned char pat = ((idx / 8) % 2 == 0) ? 0x55U : 0x66U;
       v2_byte_mask[idx] = static_cast<unsigned char>((pat >> (idx % 8)) & 1U);
     }
@@ -1841,7 +1842,7 @@ TEST(LercCApiImplTest, RoundTripsLerc2Versions2To6AndVersionGuards) {
 
   std::vector<int> src_1band(16);
   for (int i = 0; i < 16; ++i) {
-    src_1band[i] = 20 + i * 2;
+    src_1band[i] = 20 + (i * 2);
   }
   std::vector<unsigned char> mask_nonzero(16, 255);
   mask_nonzero[0] = 0;
@@ -1937,7 +1938,7 @@ TEST(LercCApiImplTest, HandlesMultiBandMasksCarryOverAndPartialBands) {
   std::vector<unsigned char> identical_masks(kPix * kBands, 255);
   identical_masks[2] = 0;
   identical_masks[kPix + 2] = 0;
-  identical_masks[2 * kPix + 2] = 0;
+  identical_masks[(2 * kPix) + 2] = 0;
   const std::vector<unsigned char> identical_blob = EncodeExactForVersion(
       src_3b.data(), /*version=*/6, CApiDataType<int>(), 1, 4, 4, kBands,
       kBands, identical_masks.data(), 0.5);
@@ -1973,7 +1974,8 @@ TEST(LercCApiImplTest, HandlesMultiBandMasksCarryOverAndPartialBands) {
     }
     for (int b = 0; b < kBands; ++b) {
       for (int k = 0; k < kPix; ++k) {
-        EXPECT_EQ(k == 2 ? 0 : src_3b[b * kPix + k], shared_dst[b * kPix + k]);
+        EXPECT_EQ(k == 2 ? 0 : src_3b[(b * kPix) + k],
+                  shared_dst[(b * kPix) + k]);
       }
     }
   }
@@ -2009,11 +2011,11 @@ TEST(LercCApiImplTest, HandlesMultiBandMasksCarryOverAndPartialBands) {
   for (int b = 0; b < kBands; ++b) {
     for (int k = 0; k < kPix; ++k) {
       if (k == 2) {
-        EXPECT_EQ(0, out_masks_3b[b * kPix + k]);
-        EXPECT_EQ(0, full_dst[b * kPix + k]);
+        EXPECT_EQ(0, out_masks_3b[(b * kPix) + k]);
+        EXPECT_EQ(0, full_dst[(b * kPix) + k]);
       } else {
-        EXPECT_EQ(1, out_masks_3b[b * kPix + k]);
-        EXPECT_EQ(src_3b[b * kPix + k], full_dst[b * kPix + k]);
+        EXPECT_EQ(1, out_masks_3b[(b * kPix) + k]);
+        EXPECT_EQ(src_3b[(b * kPix) + k], full_dst[(b * kPix) + k]);
       }
     }
   }
@@ -2024,7 +2026,8 @@ TEST(LercCApiImplTest, HandlesMultiBandMasksCarryOverAndPartialBands) {
                              CApiDataType<int>(), partial_dst.data()));
   for (int b = 0; b < 2; ++b) {
     for (int k = 0; k < kPix; ++k) {
-      EXPECT_EQ(k == 2 ? 0 : src_3b[b * kPix + k], partial_dst[b * kPix + k]);
+      EXPECT_EQ(k == 2 ? 0 : src_3b[(b * kPix) + k],
+                partial_dst[(b * kPix) + k]);
     }
   }
   EXPECT_EQ(kWrongParam,
@@ -2066,7 +2069,7 @@ TEST(LercCApiImplTest, HandlesMultiBandMasksCarryOverAndPartialBands) {
 TEST(LercCApiImplTest, HandlesEmptyAndConstantEdgeRasters) {
   std::vector<int> src_1band(16);
   for (int i = 0; i < 16; ++i) {
-    src_1band[i] = 20 + i * 2;
+    src_1band[i] = 20 + (i * 2);
   }
   std::vector<unsigned char> all_invalid(16, 0);
   const std::vector<unsigned char> empty_blob =
@@ -2110,8 +2113,8 @@ TEST(LercCApiImplTest, HandlesEmptyAndConstantEdgeRasters) {
 
   std::vector<int> depth_const(32);
   for (int k = 0; k < 16; ++k) {
-    depth_const[k * 2 + 0] = 7;
-    depth_const[k * 2 + 1] = 99;
+    depth_const[(k * 2) + 0] = 7;
+    depth_const[(k * 2) + 1] = 99;
   }
   const std::vector<unsigned char> dconst_blob = EncodeExactForVersion(
       depth_const.data(), 6, CApiDataType<int>(), 2, 4, 4, 1, 0, nullptr, 0.5);
@@ -2861,8 +2864,8 @@ TEST(LercCApiImplTest, Version5NanMaskPromotionAndReplacement) {
                              CApiDataType<double>(), dbl_dst.data()));
   for (int k = 0; k < 16; ++k) {
     EXPECT_EQ(1, out_masks[k]);
-    EXPECT_DOUBLE_EQ(5.0, dbl_dst[k * 2 + 0]);
-    EXPECT_DOUBLE_EQ(5.0, dbl_dst[k * 2 + 1]);
+    EXPECT_DOUBLE_EQ(5.0, dbl_dst[(k * 2) + 0]);
+    EXPECT_DOUBLE_EQ(5.0, dbl_dst[(k * 2) + 1]);
   }
   EXPECT_EQ(0, out_masks[16 + 0]);
   EXPECT_DOUBLE_EQ(0.0, dbl_dst[32 + 0]);
@@ -2872,8 +2875,8 @@ TEST(LercCApiImplTest, Version5NanMaskPromotionAndReplacement) {
   EXPECT_DOUBLE_EQ(9.5, dbl_dst[32 + 3]);
   for (int k = 2; k < 16; ++k) {
     EXPECT_EQ(1, out_masks[16 + k]);
-    EXPECT_DOUBLE_EQ(5.0, dbl_dst[32 + k * 2 + 0]);
-    EXPECT_DOUBLE_EQ(5.0, dbl_dst[32 + k * 2 + 1]);
+    EXPECT_DOUBLE_EQ(5.0, dbl_dst[32 + (k * 2) + 0]);
+    EXPECT_DOUBLE_EQ(5.0, dbl_dst[32 + (k * 2) + 1]);
   }
 }
 
@@ -2902,8 +2905,8 @@ TEST(LercCApiImplTest, FplLosslessFloatDoublePredictorsAndHuffmanModes) {
       const double row_base = static_cast<double>(r / 4) * 16.0;
       for (int c = 0; c < kCols; ++c) {
         const double val = 1000.25 + row_base + static_cast<double>(c / 4);
-        stepped_f[r * kCols + c] = static_cast<float>(val);
-        stepped_d[r * kCols + c] = val;
+        stepped_f[(r * kCols) + c] = static_cast<float>(val);
+        stepped_d[(r * kCols) + c] = val;
       }
     }
     record_modes(ExpectFplRoundTrip<float>(stepped_f, 1, kCols, kRows));
@@ -2919,9 +2922,10 @@ TEST(LercCApiImplTest, FplLosslessFloatDoublePredictorsAndHuffmanModes) {
     std::vector<double> col_d(kCols * kRows);
     for (int r = 0; r < kRows; ++r) {
       for (int c = 0; c < kCols; ++c) {
-        const double val = static_cast<double>((c * 131) % 29) * 0.25 + 100.25;
-        col_f[r * kCols + c] = static_cast<float>(val);
-        col_d[r * kCols + c] = val;
+        const double val =
+            (static_cast<double>((c * 131) % 29) * 0.25) + 100.25;
+        col_f[(r * kCols) + c] = static_cast<float>(val);
+        col_d[(r * kCols) + c] = val;
       }
     }
     record_modes(ExpectFplRoundTrip<float>(col_f, 1, kCols, kRows));
@@ -2932,9 +2936,10 @@ TEST(LercCApiImplTest, FplLosslessFloatDoublePredictorsAndHuffmanModes) {
     std::vector<float> delta1_msan_f(kCols * kRows);
     for (int r = 0; r < kRows; ++r) {
       const float row_base =
-          1024.0F + static_cast<float>((r * 37) % 71) * 0.25F;
+          1024.0F + (static_cast<float>((r * 37) % 71) * 0.25F);
       for (int c = 0; c < kCols; ++c) {
-        delta1_msan_f[r * kCols + c] = row_base + static_cast<float>(c) * 0.25F;
+        delta1_msan_f[(r * kCols) + c] =
+            row_base + (static_cast<float>(c) * 0.25F);
       }
     }
     record_modes(ExpectFplRoundTrip<float>(delta1_msan_f, 1, kCols, kRows));
@@ -2945,9 +2950,9 @@ TEST(LercCApiImplTest, FplLosslessFloatDoublePredictorsAndHuffmanModes) {
     std::uint32_t rng = 0x9E3779B9U;
     for (int r = 0; r < kRows; ++r) {
       for (int c = 0; c < kCols; ++c) {
-        rng = rng * 1664525U + 1013904223U;
+        rng = (rng * 1664525U) + 1013904223U;
         const std::uint32_t bits = 0x3F800000U | ((rng >> 20) & 0x0FFU);
-        low_noise_f[r * kCols + c] = std::bit_cast<float>(bits);
+        low_noise_f[(r * kCols) + c] = std::bit_cast<float>(bits);
       }
     }
     record_modes(ExpectFplRoundTrip<float>(low_noise_f, 1, kCols, kRows));
@@ -2963,9 +2968,9 @@ TEST(LercCApiImplTest, FplLosslessFloatDoublePredictorsAndHuffmanModes) {
     std::vector<float> special_f(64 * 64 * 2);
     for (int r = 0; r < 64; ++r) {
       for (int c = 0; c < 64; ++c) {
-        const int pix = r * 64 + c;
-        special_f[pix * 2 + 0] = special_vals[(r / 4) % 8];
-        special_f[pix * 2 + 1] = special_vals[((r + c) / 4) % 8];
+        const int pix = (r * 64) + c;
+        special_f[(pix * 2) + 0] = special_vals[(r / 4) % 8];
+        special_f[(pix * 2) + 1] = special_vals[((r + c) / 4) % 8];
       }
     }
     record_modes(ExpectFplRoundTrip<float>(special_f, 2, 64, 64));
@@ -2980,9 +2985,9 @@ TEST(LercCApiImplTest, FplLosslessFloatDoublePredictorsAndHuffmanModes) {
     for (int r = 0; r < kRows; ++r) {
       const double row_base = static_cast<double>((r * 97) % 131) * 1.5;
       for (int c = 0; c < kCols; ++c) {
-        const int idx = r * kCols + c;
+        const int idx = (r * kCols) + c;
         const double v =
-            static_cast<double>((r * 131 + c * 977) % 17) * 0.25 + 0.125;
+            (static_cast<double>(((r * 131) + (c * 977)) % 17) * 0.25) + 0.125;
         noisy_f[idx] = static_cast<float>(v);
         noisy_d[idx] = v;
         const double d = row_base + static_cast<double>(c) + 0.25;
@@ -3017,7 +3022,7 @@ TEST(LercCApiImplTest, EightBitHuffmanAndDeepTreeModes) {
     std::vector<unsigned char> mask(kRows * kCols, 1);
     if (with_mask) {
       mask[24] = 0;
-      mask[10 * kCols + 10] = 0;
+      mask[(10 * kCols) + 10] = 0;
     }
     const std::vector<unsigned char> blob = EncodeExactForVersion(
         src.data(), 6, CApiDataType<unsigned char>(), 3, kCols, kRows, 1,
@@ -3042,12 +3047,12 @@ TEST(LercCApiImplTest, EightBitHuffmanAndDeepTreeModes) {
           EXPECT_EQ(1, out_m[k]);
         }
         for (int d = 0; d < 3; ++d) {
-          EXPECT_EQ(src[k * 3 + d], dst[k * 3 + d]);
+          EXPECT_EQ(src[(k * 3) + d], dst[(k * 3) + d]);
         }
       } else {
         EXPECT_EQ(0, out_m[k]);
         for (int d = 0; d < 3; ++d) {
-          EXPECT_EQ(0, dst[k * 3 + d]);
+          EXPECT_EQ(0, dst[(k * 3) + d]);
         }
       }
     }
@@ -3069,7 +3074,7 @@ TEST(LercCApiImplTest, EightBitHuffmanAndDeepTreeModes) {
     ASSERT_EQ(fib_src.size(), static_cast<std::size_t>(kCols * kRows));
     std::uint32_t rng = 0x13579BDFU;
     for (std::size_t i = fib_src.size() - 1; i > 0; --i) {
-      rng = rng * 1664525U + 1013904223U;
+      rng = (rng * 1664525U) + 1013904223U;
       std::swap(fib_src[i], fib_src[rng % (i + 1U)]);
     }
     const std::vector<unsigned char> fib_blob =
@@ -3100,13 +3105,14 @@ TEST(LercCApiImplTest, EightBitHuffmanAndDeepTreeModes) {
       std::vector<signed char> src(kRows * kCols);
       for (int r = 0; r < kRows; ++r) {
         for (int c = 0; c < kCols; ++c) {
-          src[r * kCols + c] = static_cast<signed char>(-60 + r * 2 + c * 3);
+          src[(r * kCols) + c] =
+              static_cast<signed char>(-60 + (r * 2) + (c * 3));
         }
       }
       std::vector<unsigned char> mask(kRows * kCols, 1);
       if (with_mask) {
         mask[5 * kCols] = 0;
-        mask[12 * kCols + 12] = 0;
+        mask[(12 * kCols) + 12] = 0;
       }
       const std::vector<unsigned char> blob = EncodeExactForVersion(
           src.data(), ver, CApiDataType<signed char>(), 1, kCols, kRows, 1,
@@ -3178,7 +3184,7 @@ TEST(LercCApiImplTest, BitStuffLutAcrossVersions2To6) {
     v2_lut_src[1] = 100000U + 0x02000000U;
     std::vector<unsigned char> v2_lut_mask(kCols * kRows, 1);
     for (int r = 0; r < kRows; ++r) {
-      v2_lut_mask[r * kCols + (r % kCols)] = 0;
+      v2_lut_mask[(r * kCols) + (r % kCols)] = 0;
     }
     const std::vector<unsigned char> v2_lut_blob = EncodeVersion2WithHeadroom(
         v2_lut_src.data(), CApiDataType<unsigned int>(), 1, kCols, kRows, 1, 1,
@@ -3265,7 +3271,7 @@ TEST(LercCApiImplTest, LongRleMaskOneSweepRawBinaryAndMicroBlockDoubling) {
         Lerc2PayloadFlagOffset<double>(blob, /*version=*/5, 1);
     ASSERT_TRUE(os_flag_off.has_value());
     EXPECT_EQ(1U, blob[*os_flag_off]);  // writeDataOneSweep == 1
-    EXPECT_EQ(*os_flag_off + 1U + 356U * sizeof(double), blob.size());
+    EXPECT_EQ(*os_flag_off + 1U + (356U * sizeof(double)), blob.size());
     std::vector<double> dst(onesweep_src.size(), -999.0);
     std::vector<unsigned char> out_m(mask.size(), 0xAA);
     EXPECT_EQ(
@@ -3289,7 +3295,7 @@ TEST(LercCApiImplTest, LongRleMaskOneSweepRawBinaryAndMicroBlockDoubling) {
     std::vector<unsigned char> rb_mask(128, 0);
     for (int r = 0; r < 8; ++r) {
       for (int c = 0; c < 8; ++c) {
-        rb_mask[r * 16 + c] = 1;
+        rb_mask[(r * 16) + c] = 1;
       }
     }
     rb_mask[8] = 1;
@@ -3330,10 +3336,10 @@ TEST(LercCApiImplTest, LongRleMaskOneSweepRawBinaryAndMicroBlockDoubling) {
     std::vector<std::uint16_t> mb_src(32 * 32, 10);
     for (int r = 16; r < 32; ++r) {
       for (int c = 0; c < 16; ++c) {
-        mb_src[r * 32 + c] = 20;
+        mb_src[(r * 32) + c] = 20;
       }
       for (int c = 16; c < 32; ++c) {
-        mb_src[r * 32 + c] = 30;
+        mb_src[(r * 32) + c] = 30;
       }
     }
     const std::vector<unsigned char> mb_blob =
@@ -3359,10 +3365,10 @@ TEST(LercCApiImplTest, BitPlaneCompressionDropThresholds) {
   std::uint32_t rng = 0x12345678U;
   for (int r = 0; r < kRows; ++r) {
     for (int c = 0; c < kCols; ++c) {
-      rng = rng * 1664525U + 1013904223U;
+      rng = (rng * 1664525U) + 1013904223U;
       const unsigned int noise = (rng >> 28) & 0xFU;
-      udata[r * kCols + c] = static_cast<unsigned int>((r + c) << 5) | noise;
-      sdata[r * kCols + c] = (r + c - 40) * 32 + static_cast<int>(noise);
+      udata[(r * kCols) + c] = static_cast<unsigned int>((r + c) << 5) | noise;
+      sdata[(r * kCols) + c] = ((r + c - 40) * 32) + static_cast<int>(noise);
     }
   }
   const std::vector<unsigned char> bu =
@@ -3480,7 +3486,7 @@ TEST(LercCApiImplTest, BitPlaneCompressionDropThresholds) {
   std::vector<unsigned char> checker(10000, 0);
   for (int r = 0; r < 100; ++r) {
     for (int c = (r & 1); c < 100; c += 2) {
-      checker[r * 100 + c] = 1;
+      checker[(r * 100) + c] = 1;
     }
   }
   std::vector<unsigned int> checker_vals(10000, 1U);
@@ -3518,10 +3524,10 @@ TEST(LercCApiImplTest, TryRaiseMaxZErrorFloatAndDouble) {
   std::vector<double> rounded_masked_d(256);
   std::vector<unsigned char> mask_d(256, 1);
   for (int i = 0; i < 256; ++i) {
-    const double val = std::round((10.0 + i * 0.037) * 100.0) / 100.0;
+    const double val = std::round((10.0 + (i * 0.037)) * 100.0) / 100.0;
     rounded_f[i] = static_cast<float>(val);
     rounded_masked_d[i] = val;
-    noisy_f[i] = 10.0F + static_cast<float>(i) * 0.000123456F;
+    noisy_f[i] = 10.0F + (static_cast<float>(i) * 0.000123456F);
   }
   mask_d[0] = 0;
   mask_d[127] = 0;
@@ -3597,11 +3603,11 @@ TEST(LercCApiImplTest, InterDepthDeltaEncoding) {
   // ComputeDiffSliceInt overflow UB is fixed.
   std::vector<int> src_d4(8 * 8 * 4, 0);
   for (int k = 0; k < 64; ++k) {
-    const int v0 = 1000 + k * 7;
-    src_d4[k * 4 + 0] = v0;
-    src_d4[k * 4 + 1] = v0;
-    src_d4[k * 4 + 2] = v0 + 10;
-    src_d4[k * 4 + 3] = v0 + 10 + ((k == 5 || k == 19) ? 50000 : 1);
+    const int v0 = 1000 + (k * 7);
+    src_d4[(k * 4) + 0] = v0;
+    src_d4[(k * 4) + 1] = v0;
+    src_d4[(k * 4) + 2] = v0 + 10;
+    src_d4[(k * 4) + 3] = v0 + 10 + ((k == 5 || k == 19) ? 50000 : 1);
   }
   const std::vector<unsigned char> blob4 = EncodeExactForVersion(
       src_d4.data(), 6, CApiDataType<int>(), 4, 8, 8, 1, 0, nullptr, 0.5);
@@ -3653,7 +3659,7 @@ TEST(LercCApiImplTest, InterDepthDeltaEncoding) {
   EXPECT_EQ(m4, out_m4);
   for (int k = 0; k < 64; ++k) {
     for (int d = 0; d < 4; ++d) {
-      EXPECT_EQ(m4[k] != 0 ? src_d4[k * 4 + d] : 0, mdst4[k * 4 + d]);
+      EXPECT_EQ(m4[k] != 0 ? src_d4[(k * 4) + d] : 0, mdst4[(k * 4) + d]);
     }
   }
 
@@ -3662,9 +3668,9 @@ TEST(LercCApiImplTest, InterDepthDeltaEncoding) {
   std::vector<int> wide_int(8 * 16 * 2, 0);
   for (int r = 0; r < 8; ++r) {
     for (int c = 0; c < 16; ++c) {
-      const int k = r * 16 + c;
-      wide_int[k * 2 + 0] = (c < 8) ? (-1500000000 + c) : (1500000000 + c);
-      wide_int[k * 2 + 1] = wide_int[k * 2 + 0] + (r % 3);
+      const int k = (r * 16) + c;
+      wide_int[(k * 2) + 0] = (c < 8) ? (-1500000000 + c) : (1500000000 + c);
+      wide_int[(k * 2) + 1] = wide_int[(k * 2) + 0] + (r % 3);
     }
   }
   const std::vector<unsigned char> blob_wide = EncodeExactForVersion(
@@ -3681,11 +3687,11 @@ TEST(LercCApiImplTest, InterDepthDeltaEncoding) {
   // WriteTiles<unsigned int> promotion bug).
   std::vector<unsigned int> wide_uint(8 * 8 * 2, 0U);
   for (int k = 0; k < 64; ++k) {
-    wide_uint[k * 2 + 0] = (k < 32)
-                               ? static_cast<unsigned int>(k)
-                               : (3500000000U + static_cast<unsigned int>(k));
-    wide_uint[k * 2 + 1] =
-        wide_uint[k * 2 + 0] + static_cast<unsigned int>(k % 5);
+    wide_uint[(k * 2) + 0] = (k < 32)
+                                 ? static_cast<unsigned int>(k)
+                                 : (3500000000U + static_cast<unsigned int>(k));
+    wide_uint[(k * 2) + 1] =
+        wide_uint[(k * 2) + 0] + static_cast<unsigned int>(k % 5);
   }
   const std::vector<unsigned char> blob_wuint =
       EncodeExactForVersion(wide_uint.data(), 6, CApiDataType<unsigned int>(),
@@ -3835,8 +3841,9 @@ TEST(LercCApiImplTest, ConcurrentEncodeDecodeThreadSafetySmoke) {
         std::vector<unsigned char> mask(kPix, 1);
         mask[worker_id % kPix] = 0;
         for (int i = 0; i < kPix; ++i) {
-          int_src[i] = (i * (worker_id + 1)) % 500 - 100;
-          byte_src[i] = static_cast<unsigned char>((i * 53 + worker_id) % 250);
+          int_src[i] = ((i * (worker_id + 1)) % 500) - 100;
+          byte_src[i] =
+              static_cast<unsigned char>(((i * 53) + worker_id) % 250);
         }
         const int ver = (worker_id % 2 == 0) ? 6 : 5;
         unsigned int int_needed = 0;
@@ -3932,9 +3939,9 @@ TEST(LercCApiImplTest, ConcurrentEncodeDecodeThreadSafetySmoke) {
         std::vector<float> fpl_src(64 * 64);
         for (int r = 0; r < 64; ++r) {
           for (int c = 0; c < 64; ++c) {
-            fpl_src[r * 64 + c] = static_cast<float>(worker_id) + 100.25F +
-                                  static_cast<float>(r / 4) * 16.0F +
-                                  static_cast<float>(c / 4);
+            fpl_src[(r * 64) + c] = static_cast<float>(worker_id) + 100.25F +
+                                    (static_cast<float>(r / 4) * 16.0F) +
+                                    static_cast<float>(c / 4);
           }
         }
         unsigned int fpl_needed = 0;

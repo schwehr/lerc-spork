@@ -200,7 +200,7 @@ TEST(FplEsriHuffmanTest, PackBitsHelpersCoverMaxRunSplitsPreallocAndFailures) {
   OwnedMallocBytes packed_owned(raw_packed);
   EXPECT_EQ(predicted, packed_len);
 
-  std::vector<unsigned char> caller_packed(data.size() * 2 + 1, 0);
+  std::vector<unsigned char> caller_packed((data.size() * 2) + 1, 0);
   unsigned char* caller_ptr = caller_packed.data();
   EXPECT_EQ(packed_len, encodePackBits(data.data(), data.size(), &caller_ptr));
 

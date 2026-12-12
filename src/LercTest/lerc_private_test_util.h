@@ -54,10 +54,11 @@ struct AlignedBitStuffer2Stream {
 
   out.start_offset = AlignPadTo4(hdr_bytes);
   out.byte_length = needed_bytes;
-  out.storage.assign((out.start_offset + needed_bytes + sizeof(std::uint32_t) -
-                      1U) / sizeof(std::uint32_t) +
-                         2U,
-                     0U);
+  out.storage.assign(
+      ((out.start_offset + needed_bytes + sizeof(std::uint32_t) - 1U) /
+       sizeof(std::uint32_t)) +
+          2U,
+      0U);
 
   LercNS::Byte* start =
       reinterpret_cast<LercNS::Byte*>(out.storage.data()) + out.start_offset;

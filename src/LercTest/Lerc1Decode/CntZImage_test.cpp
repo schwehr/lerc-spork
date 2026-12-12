@@ -56,7 +56,7 @@ using ::LercNS::RLE;
 
 // Header + cnt part + z part + 1B tile comprFlag vs z-only header size.
 constexpr std::size_t kLerc1FullHeaderBytes =
-    kLerc1HeaderBytes + 2U * kLerc1PartHeaderBytes + 1U;
+    kLerc1HeaderBytes + (2U * kLerc1PartHeaderBytes) + 1U;
 constexpr std::size_t kLerc1ZOnlyHeaderBytes =
     kLerc1HeaderBytes + kLerc1PartHeaderBytes + 1U;
 static_assert(kLerc1FullHeaderBytes == 67U);

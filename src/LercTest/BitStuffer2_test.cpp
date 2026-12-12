@@ -120,7 +120,7 @@ TEST(BitStuffer2Test, EncodeDecodeSimpleZeroBitsAndVariedElementCounts) {
         const std::size_t align_pad =
             AlignPadTo4(BitStuffer2HeaderBytes(count));
         std::vector<std::uint32_t> aligned_storage(
-            (align_pad + needed + 4U) / sizeof(std::uint32_t) + 1U, 0U);
+            ((align_pad + needed + 4U) / sizeof(std::uint32_t)) + 1U, 0U);
         Byte* base =
             reinterpret_cast<Byte*>(aligned_storage.data()) + align_pad;
         Byte* dst = base;

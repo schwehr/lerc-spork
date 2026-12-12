@@ -59,7 +59,7 @@ using ::LercNS::RLE;
 
 constexpr Byte kValidFlag = 1;
 constexpr std::size_t kLerc1Band1Bytes =
-    kLerc1HeaderBytes + kLerc1PartHeaderBytes + 1U + 3U * sizeof(float);
+    kLerc1HeaderBytes + kLerc1PartHeaderBytes + 1U + (3U * sizeof(float));
 static_assert(kLerc1Band1Bytes == 63U);
 
 template <typename T>
@@ -133,12 +133,12 @@ void ExpectScalarRoundTripAndConvert(int version) {
   for (std::size_t b = 0; b < kBands; ++b) {
     for (std::size_t k = 0; k < n_pix; ++k) {
       for (int m = 0; m < kDepth; ++m) {
-        const std::size_t idx = (b * n_pix + k) * kDepth + m;
+        const std::size_t idx = (((b * n_pix) + k) * kDepth) + m;
         if constexpr (std::is_signed_v<T>) {
           src[idx] = static_cast<T>(static_cast<int>(k) - 10 +
-                                    static_cast<int>(b) * 5 + m * 2);
+                                    (static_cast<int>(b) * 5) + (m * 2));
         } else {
-          src[idx] = static_cast<T>(k + b * 7 + m * 3 + 1);
+          src[idx] = static_cast<T>(k + (b * 7) + (m * 3) + 1);
         }
       }
     }
@@ -178,13 +178,13 @@ void ExpectScalarRoundTripAndConvert(int version) {
   EXPECT_EQ(blob.size(), info.blobSize);
   for (int b = 0; b < kBands; ++b) {
     for (int m = 0; m < kDepth; ++m) {
-      const std::size_t idx = static_cast<std::size_t>(b * kDepth + m);
+      const std::size_t idx = static_cast<std::size_t>((b * kDepth) + m);
       if constexpr (std::is_signed_v<T>) {
-        EXPECT_DOUBLE_EQ(-9.0 + 5.0 * b + 2.0 * m, mins[idx]);
-        EXPECT_DOUBLE_EQ(18.0 + 5.0 * b + 2.0 * m, maxs[idx]);
+        EXPECT_DOUBLE_EQ(-9.0 + (5.0 * b) + (2.0 * m), mins[idx]);
+        EXPECT_DOUBLE_EQ(18.0 + (5.0 * b) + (2.0 * m), maxs[idx]);
       } else {
-        EXPECT_DOUBLE_EQ(2.0 + 7.0 * b + 3.0 * m, mins[idx]);
-        EXPECT_DOUBLE_EQ(29.0 + 7.0 * b + 3.0 * m, maxs[idx]);
+        EXPECT_DOUBLE_EQ(2.0 + (7.0 * b) + (3.0 * m), mins[idx]);
+        EXPECT_DOUBLE_EQ(29.0 + (7.0 * b) + (3.0 * m), maxs[idx]);
       }
     }
   }
@@ -194,7 +194,7 @@ void ExpectScalarRoundTripAndConvert(int version) {
       for (std::size_t k = 0; k < n_pix; ++k) {
         if (mask[k] != 0) {
           for (int m = 0; m < kDepth; ++m) {
-            const std::size_t idx = (b * n_pix + k) * kDepth + m;
+            const std::size_t idx = (((b * n_pix) + k) * kDepth) + m;
             check_eq(src[idx], decoded[idx]);
           }
         }
@@ -285,7 +285,7 @@ TEST(LercTest, RoundTripsAllEightScalarTypesAcrossVersionsAndConvertToDouble) {
   // fills caller pValidBytes with 1s when requested.
   std::vector<int> src(24);
   for (int i = 0; i < 24; ++i) {
-    src[i] = i * 3 - 20;
+    src[i] = (i * 3) - 20;
   }
   for (const int version : {2, 3, 4}) {
     const std::vector<Byte> blob =

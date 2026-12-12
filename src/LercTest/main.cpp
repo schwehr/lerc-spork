@@ -94,7 +94,8 @@ int main() {
 
     for (int k = 0, i = 0; i < h; i++)
       for (int j = 0; j < w; j++, k++) {
-        zImg[k] = sqrt(static_cast<float>(i * i + j * j));  // smooth surface
+        zImg[k] =
+            sqrt(static_cast<float>((i * i) + (j * j)));  // smooth surface
         zImg[k] += rand() % 20;  // add some small amplitude noise
 
         // if (i == 99 && j == 99)    // to test presence of NaN
@@ -230,7 +231,7 @@ int main() {
 
     for (int k = 0, i = 0; i < h; i++)
       for (int j = 0; j < w; j++, k++)
-        for (int m = 0; m < 3; m++) byteImg[k * 3 + m] = rand() % 30;
+        for (int m = 0; m < 3; m++) byteImg[(k * 3) + m] = rand() % 30;
 
     // encode
     uint32 numBytesWritten = 0;
@@ -299,8 +300,8 @@ int main() {
     for (int k = 0, i = 0; i < h; i++)
       for (int j = 0; j < w; j++, k++)
         for (int m = 0; m < 3; m++) {
-          int delta = abs(static_cast<int>(byteImg2[k * 3 + m]) -
-                          static_cast<int>(byteImg[k * 3 + m]));
+          int delta = abs(static_cast<int>(byteImg2[(k * 3) + m]) -
+                          static_cast<int>(byteImg[(k * 3) + m]));
           maxDelta = std::max(maxDelta, delta);
         }
 
@@ -330,7 +331,8 @@ int main() {
 
       for (int k = 0, i = 0; i < h; i++)
         for (int j = 0; j < w; j++, k++) {
-          arr[k] = sqrt(static_cast<float>(i * i + j * j));  // smooth surface
+          arr[k] =
+              sqrt(static_cast<float>((i * i) + (j * j)));  // smooth surface
           arr[k] += rand() % 20;  // add some small amplitude noise
 
           if (iBand != 2 &&
@@ -487,7 +489,8 @@ int main() {
       for (int k = 0, i = 0; i < h; i++)
         for (int j = 0; j < w; j++, k++) {
           int m = k * nDepth;
-          arr[m] = sqrt(static_cast<float>(i * i + j * j));  // smooth surface
+          arr[m] =
+              sqrt(static_cast<float>((i * i) + (j * j)));  // smooth surface
           arr[m] += rand() % 20;  // add some small amplitude noise
 
           arr[m + 1] = arr[m];
@@ -957,11 +960,11 @@ bool CompareTwoTiles(int nMasks, const Byte* pValidBytes, int nDepth, int w,
       for (int j = 0; j < w; j++, k++) {
         if (!mask || mask[k]) {
           for (int m = 0; m < nDepth; m++) {
-            int index = (iBand * w * h + k) * nDepth + m;
+            int index = (((iBand * w * h) + k) * nDepth) + m;
             double delta = 0;
 
-            const Byte* ptr = static_cast<const Byte*>(pArr) + index * bpp;
-            const Byte* ptr2 = static_cast<const Byte*>(pArr2) + index * bpp;
+            const Byte* ptr = static_cast<const Byte*>(pArr) + (index * bpp);
+            const Byte* ptr2 = static_cast<const Byte*>(pArr2) + (index * bpp);
 
             if (dt <= 5) {
               if (0 != memcmp(ptr, ptr2, bpp)) {

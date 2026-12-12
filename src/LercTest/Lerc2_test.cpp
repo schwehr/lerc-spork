@@ -134,9 +134,9 @@ void ExpectAllScalarRoundTrip(int version, Lerc2::DataType expected_dt) {
   std::vector<T> src(kRows * kCols);
   for (int i = 0; i < kRows; ++i) {
     for (int j = 0; j < kCols; ++j) {
-      const int idx = i * kCols + j;
-      const int tile_id = (i / 8) * 4 + (j / 8);
-      const int delta = (i % 8) * 2 + (j % 8);  // 0..21 within each 8x8 tile
+      const int idx = (i * kCols) + j;
+      const int tile_id = ((i / 8) * 4) + (j / 8);
+      const int delta = ((i % 8) * 2) + (j % 8);  // 0..21 within each 8x8 tile
       if constexpr (std::is_same_v<T, signed char>) {
         constexpr std::array<signed char, 3> kBases = {-80, 0, 40};
         src[idx] = static_cast<signed char>(kBases[tile_id % 3] + delta);
@@ -157,11 +157,11 @@ void ExpectAllScalarRoundTrip(int version, Lerc2::DataType expected_dt) {
         src[idx] = kBases[tile_id % 3] + static_cast<unsigned int>(delta);
       } else if constexpr (std::is_same_v<T, float>) {
         constexpr std::array<float, 3> kBases = {10.0F, -300.0F, 100.25F};
-        src[idx] = kBases[tile_id % 3] + static_cast<float>(delta) * 0.25F;
+        src[idx] = kBases[tile_id % 3] + (static_cast<float>(delta) * 0.25F);
       } else {
         constexpr std::array<double, 4> kBases = {10.0, 100000.0, 100000.25,
                                                   1.12345678901234};
-        src[idx] = kBases[tile_id % 4] + static_cast<double>(delta) * 0.25;
+        src[idx] = kBases[tile_id % 4] + (static_cast<double>(delta) * 0.25);
       }
     }
   }
@@ -178,7 +178,7 @@ void ExpectAllScalarRoundTrip(int version, Lerc2::DataType expected_dt) {
   EXPECT_EQ(version, hd.version);
   EXPECT_EQ(expected_dt, hd.dt);
   EXPECT_TRUE(has_mask);
-  EXPECT_EQ(kRows * kCols - 2, hd.numValidPixel);
+  EXPECT_EQ((kRows * kCols) - 2, hd.numValidPixel);
 
   std::vector<T> dst(kRows * kCols, static_cast<T>(99));
   std::vector<Byte> out_mask(mask.Size(), 0);
@@ -312,7 +312,7 @@ TEST(Lerc2Test, Version2MaskedTileAlignedAndCorruptBufferVecGuard) {
   // Reserve +2 uint32 words of tail headroom: BitStuff_Before_Lerc2v3
   // memset-zeroes full uint32 words up to 3 bytes past
   // ComputeNumBytesNeededToWrite().
-  std::vector<std::uint32_t> aligned((start_off + num_bytes + 3U) / 4U + 2U,
+  std::vector<std::uint32_t> aligned(((start_off + num_bytes + 3U) / 4U) + 2U,
                                      0U);
   Byte* blob_begin = reinterpret_cast<Byte*>(aligned.data()) + start_off;
   Byte* dst_ptr = blob_begin;
@@ -412,7 +412,7 @@ TEST(Lerc2Test, EmptyConstMultiDepthConstAndUnencodedMask) {
     std::size_t rem = blob.size();
     ASSERT_TRUE(dec.Decode(&ptr, rem, dst.data()));
     EXPECT_EQ(0U, rem);
-    EXPECT_DOUBLE_EQ(0.0, dst[3 * 8 + 5]);
+    EXPECT_DOUBLE_EQ(0.0, dst[(3 * 8) + 5]);
     EXPECT_DOUBLE_EQ(42.25, dst[0]);
   }
 
@@ -424,9 +424,9 @@ TEST(Lerc2Test, EmptyConstMultiDepthConstAndUnencodedMask) {
     mask.SetInvalid(2, 2);
     std::vector<int> src(36 * 3);
     for (int k = 0; k < 36; ++k) {
-      src[k * 3 + 0] = 5;
-      src[k * 3 + 1] = 100;
-      src[k * 3 + 2] = -20;
+      src[(k * 3) + 0] = 5;
+      src[(k * 3) + 1] = 100;
+      src[(k * 3) + 2] = -20;
     }
 
     Lerc2 enc(3, 6, 6, mask.Bits());
@@ -451,7 +451,7 @@ TEST(Lerc2Test, EmptyConstMultiDepthConstAndUnencodedMask) {
     EXPECT_EQ(5, dst[0]);
     EXPECT_EQ(100, dst[1]);
     EXPECT_EQ(-20, dst[2]);
-    EXPECT_EQ(0, dst[(2 * 6 + 2) * 3 + 1]);
+    EXPECT_EQ(0, dst[(((2 * 6) + 2) * 3) + 1]);
   }
 }
 
@@ -482,7 +482,7 @@ TEST(Lerc2Test, HuffmanEightBitOrigDeltaMaskedAndMultiDepth) {
     for (int k = 0; k < kRows * kCols; ++k) {
       if (!with_mask || mask.IsValid(k)) {
         for (int m = 0; m < 3; ++m) {
-          EXPECT_EQ(src[k * 3 + m], dst[k * 3 + m]);
+          EXPECT_EQ(src[(k * 3) + m], dst[(k * 3) + m]);
         }
       }
     }
@@ -505,7 +505,8 @@ TEST(Lerc2Test, HuffmanEightBitOrigDeltaMaskedAndMultiDepth) {
       std::vector<signed char> src(kRows * kCols);
       for (int i = 0; i < kRows; ++i) {
         for (int j = 0; j < kCols; ++j) {
-          src[i * kCols + j] = static_cast<signed char>(-60 + i * 2 + j * 3);
+          src[(i * kCols) + j] =
+              static_cast<signed char>(-60 + (i * 2) + (j * 3));
         }
       }
 
@@ -536,11 +537,11 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     std::vector<double> src_d(kRows * kCols * 2);
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
-        const int idx = i * kCols + j;
-        src_f[idx] = 100.0F + static_cast<float>(i) * 0.5F +
-                     static_cast<float>(j) * 0.25F;
-        src_d[idx * 2 + 0] = src_f[idx];
-        src_d[idx * 2 + 1] = src_f[idx] + 5.0;
+        const int idx = (i * kCols) + j;
+        src_f[idx] = 100.0F + (static_cast<float>(i) * 0.5F) +
+                     (static_cast<float>(j) * 0.25F);
+        src_d[(idx * 2) + 0] = src_f[idx];
+        src_d[(idx * 2) + 1] = src_f[idx] + 5.0;
       }
     }
 
@@ -608,8 +609,8 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     mask.SetValid(0, 9);
 
     std::vector<Byte> src(kRows * kCols, 0);
-    src[0 * kCols + 8] = 17;
-    src[0 * kCols + 9] = 240;
+    src[(0 * kCols) + 8] = 17;
+    src[(0 * kCols) + 9] = 240;
 
     Lerc2 enc(1, kCols, kRows, mask.Bits());
     const std::vector<Byte> blob = EncodeBlob(enc, src.data(), 0.5);
@@ -619,12 +620,12 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     ASSERT_TRUE(DecodeBlob(blob, dst.data()));
     for (int i = 0; i < 8; ++i) {
       for (int j = 0; j < 8; ++j) {
-        EXPECT_EQ(0, dst[i * kCols + j]);
+        EXPECT_EQ(0, dst[(i * kCols) + j]);
       }
     }
-    EXPECT_EQ(17, dst[0 * kCols + 8]);
-    EXPECT_EQ(240, dst[0 * kCols + 9]);
-    EXPECT_EQ(0, dst[0 * kCols + 10]);
+    EXPECT_EQ(17, dst[(0 * kCols) + 8]);
+    EXPECT_EQ(240, dst[(0 * kCols) + 9]);
+    EXPECT_EQ(0, dst[(0 * kCols) + 10]);
   }
 
   // 4. Empty left tile (numValidPixel == 0) + non-constant right tile hits
@@ -638,7 +639,7 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     for (int i = 0; i < 8; ++i) {
       for (int j = 8; j < 16; ++j) {
         mask.SetValid(i, j);
-        src[i * kCols + j] = i * 10 + j;
+        src[(i * kCols) + j] = (i * 10) + j;
       }
     }
     Lerc2 enc(1, kCols, kRows, mask.Bits());
@@ -648,7 +649,7 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     ASSERT_TRUE(DecodeBlob(blob, dst.data()));
     for (int i = 0; i < 8; ++i) {
       for (int j = 8; j < 16; ++j) {
-        EXPECT_EQ(src[i * kCols + j], dst[i * kCols + j]);
+        EXPECT_EQ(src[(i * kCols) + j], dst[(i * kCols) + j]);
       }
     }
   }
@@ -660,8 +661,8 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     constexpr int kDepth = 2;
     std::vector<int> src(kRows * kCols * kDepth);
     for (int k = 0; k < kRows * kCols; ++k) {
-      src[k * 2 + 0] = 5;
-      src[k * 2 + 1] = 19;
+      src[(k * 2) + 0] = 5;
+      src[(k * 2) + 1] = 19;
     }
     Lerc2 enc(kDepth, kCols, kRows);
     const std::vector<Byte> blob = EncodeBlob(enc, src.data(), 0.5);
@@ -676,9 +677,9 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     constexpr int kRows = 16;
     constexpr int kCols = 16;
     std::vector<unsigned int> src(kRows * kCols, 100);
-    src[0 * kCols + 1] = 1000000;
-    src[2 * kCols + 3] = 2000000;
-    src[9 * kCols + 9] = 3000000;
+    src[(0 * kCols) + 1] = 1000000;
+    src[(2 * kCols) + 3] = 2000000;
+    src[(9 * kCols) + 9] = 3000000;
 
     Lerc2 enc(1, kCols, kRows);
     const std::vector<Byte> blob = EncodeBlob(enc, src.data(), 0.5);
@@ -696,10 +697,10 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     // Gentle 16x16 plateaus -> < 1.5 bpp -> microBlockSize doubles to 16.
     for (int i = 16; i < 32; ++i) {
       for (int j = 0; j < 16; ++j) {
-        src[i * kCols + j] = 20;
+        src[(i * kCols) + j] = 20;
       }
       for (int j = 16; j < 32; ++j) {
-        src[i * kCols + j] = 30;
+        src[(i * kCols) + j] = 30;
       }
     }
 
@@ -733,11 +734,11 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
 
     std::vector<int> src(kRows * kCols * kDepth, 0);
     for (int k = 0; k < kRows * kCols; ++k) {
-      const int v0 = 1000 + k * 7;
-      src[k * kDepth + 0] = v0;
-      src[k * kDepth + 1] = v0;
-      src[k * kDepth + 2] = v0 + 10;
-      src[k * kDepth + 3] = v0 + 10 + ((k == 5 || k == 19) ? 50000 : 1);
+      const int v0 = 1000 + (k * 7);
+      src[(k * kDepth) + 0] = v0;
+      src[(k * kDepth) + 1] = v0;
+      src[(k * kDepth) + 2] = v0 + 10;
+      src[(k * kDepth) + 3] = v0 + 10 + ((k == 5 || k == 19) ? 50000 : 1);
     }
 
     Lerc2 enc(kDepth, kCols, kRows, mask.Bits());
@@ -749,7 +750,7 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
     EXPECT_EQ(0, dst[0]);
     for (int k = 1; k < kRows * kCols; ++k) {
       for (int m = 0; m < kDepth; ++m) {
-        EXPECT_EQ(src[k * kDepth + m], dst[k * kDepth + m]);
+        EXPECT_EQ(src[(k * kDepth) + m], dst[(k * kDepth) + m]);
       }
     }
   }
@@ -762,10 +763,10 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
     constexpr int kDepth = 3;
     std::vector<std::int16_t> src(kRows * kCols * kDepth, 0);
     for (int k = 0; k < kRows * kCols; ++k) {
-      const std::int16_t v0 = static_cast<std::int16_t>(100 + k * 3);
-      src[k * kDepth + 0] = v0;
-      src[k * kDepth + 1] = static_cast<std::int16_t>(v0 + 5);
-      src[k * kDepth + 2] = static_cast<std::int16_t>(v0 + 5 + (k % 3));
+      const std::int16_t v0 = static_cast<std::int16_t>(100 + (k * 3));
+      src[(k * kDepth) + 0] = v0;
+      src[(k * kDepth) + 1] = static_cast<std::int16_t>(v0 + 5);
+      src[(k * kDepth) + 2] = static_cast<std::int16_t>(v0 + 5 + (k % 3));
     }
 
     Lerc2 enc(kDepth, kCols, kRows);
@@ -788,13 +789,13 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
     std::vector<int> src(kRows * kCols * kDepth, 0);
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
-        const int k = i * kCols + j;
+        const int k = (i * kCols) + j;
         if (j < 8) {
-          src[k * 2 + 0] = -1500000000 + j;
-          src[k * 2 + 1] = src[k * 2 + 0] + (i % 3);
+          src[(k * 2) + 0] = -1500000000 + j;
+          src[(k * 2) + 1] = src[(k * 2) + 0] + (i % 3);
         } else {
-          src[k * 2 + 0] = 1500000000 + j;
-          src[k * 2 + 1] = src[k * 2 + 0] + (i % 5);
+          src[(k * 2) + 0] = 1500000000 + j;
+          src[(k * 2) + 1] = src[(k * 2) + 0] + (i % 5);
         }
       }
     }
@@ -813,13 +814,13 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
     std::vector<unsigned int> src(kRows * kCols * kDepth, 0);
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
-        const int k = i * kCols + j;
+        const int k = (i * kCols) + j;
         if (j < 8) {
-          src[k * 2 + 0] = 100U + static_cast<unsigned int>(j);
-          src[k * 2 + 1] = src[k * 2 + 0] + 2U;
+          src[(k * 2) + 0] = 100U + static_cast<unsigned int>(j);
+          src[(k * 2) + 1] = src[(k * 2) + 0] + 2U;
         } else {
-          src[k * 2 + 0] = 3000000000U + static_cast<unsigned int>(j);
-          src[k * 2 + 1] = src[k * 2 + 0] + 5U;
+          src[(k * 2) + 0] = 3000000000U + static_cast<unsigned int>(j);
+          src[(k * 2) + 1] = src[(k * 2) + 0] + 5U;
         }
       }
     }
@@ -845,10 +846,11 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
     std::uint32_t rng = 0x12345678U;
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
-        rng = rng * 1664525U + 1013904223U;
+        rng = (rng * 1664525U) + 1013904223U;
         const unsigned int noise = (rng >> 28) & 0xFU;  // bottom 4 bits noisy
-        udata[i * kCols + j] = static_cast<unsigned int>((i + j) << 5) | noise;
-        sdata[i * kCols + j] = static_cast<int>(((i + j - 40) * 32) | noise);
+        udata[(i * kCols) + j] =
+            static_cast<unsigned int>((i + j) << 5) | noise;
+        sdata[(i * kCols) + j] = static_cast<int>(((i + j - 40) * 32) | noise);
       }
     }
 
@@ -875,13 +877,13 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
     std::vector<std::uint16_t> u2(kRows * kCols * 2);
     std::vector<std::int16_t> s2(kRows * kCols * 2);
     for (int k = 0; k < kRows * kCols; ++k) {
-      rng = rng * 1664525U + 1013904223U;
+      rng = (rng * 1664525U) + 1013904223U;
       const std::uint16_t noise =
           static_cast<std::uint16_t>((rng >> 29) & 0x7U);
-      u2[k * 2 + 0] = static_cast<std::uint16_t>((k % 120) << 4 | noise);
-      u2[k * 2 + 1] = static_cast<std::uint16_t>((k % 100) << 4 | noise);
-      s2[k * 2 + 0] = static_cast<std::int16_t>(u2[k * 2 + 0] - 500);
-      s2[k * 2 + 1] = static_cast<std::int16_t>(u2[k * 2 + 1] - 500);
+      u2[(k * 2) + 0] = static_cast<std::uint16_t>((k % 120) << 4 | noise);
+      u2[(k * 2) + 1] = static_cast<std::uint16_t>((k % 100) << 4 | noise);
+      s2[(k * 2) + 0] = static_cast<std::int16_t>(u2[(k * 2) + 0] - 500);
+      s2[(k * 2) + 1] = static_cast<std::int16_t>(u2[(k * 2) + 1] - 500);
     }
 
     Lerc2 enc_u2(2, kCols, kRows, mask.Bits());
@@ -954,8 +956,8 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
     std::vector<float> noisy_f(kRows * kCols);
     for (int i = 0; i < kRows * kCols; ++i) {
       rounded_f[i] =
-          static_cast<float>(std::round((10.0 + i * 0.037) * 100.0) / 100.0);
-      noisy_f[i] = 10.0F + static_cast<float>(i) * 0.000123456F;
+          static_cast<float>(std::round((10.0 + (i * 0.037)) * 100.0) / 100.0);
+      noisy_f[i] = 10.0F + (static_cast<float>(i) * 0.000123456F);
     }
 
     Lerc2 enc1(1, kCols, kRows);
@@ -972,9 +974,9 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
     mask.SetInvalid(1, 1);
     std::vector<double> rounded_d2(kRows * kCols * 2);
     for (int i = 0; i < kRows * kCols; ++i) {
-      const double v = std::round((5.0 + i * 0.073) * 100.0) / 100.0;
-      rounded_d2[i * 2 + 0] = v;
-      rounded_d2[i * 2 + 1] = v + 1.0;
+      const double v = std::round((5.0 + (i * 0.073)) * 100.0) / 100.0;
+      rounded_d2[(i * 2) + 0] = v;
+      rounded_d2[(i * 2) + 1] = v + 1.0;
     }
     Lerc2 enc2(2, kCols, kRows, mask.Bits());
     const std::vector<Byte> b2 = EncodeBlob(enc2, rounded_d2.data(), 0.001);
@@ -1178,15 +1180,15 @@ TEST(Lerc2Test, DecodeRejectsCorruptModeAndTileFlags) {
   ASSERT_FALSE(v6_lfpc.empty());
 
   constexpr std::size_t kV6ByteSweepOffset =
-      kLerc2V6HeaderBytes + sizeof(int) + 2U * sizeof(Byte);
+      kLerc2V6HeaderBytes + sizeof(int) + (2U * sizeof(Byte));
   constexpr std::size_t kV6ByteModeOffset = kV6ByteSweepOffset + 1U;
   constexpr std::size_t kV3ByteSweepOffset = kLerc2V3HeaderBytes + sizeof(int);
   constexpr std::size_t kV3ByteModeOffset = kV3ByteSweepOffset + 1U;
   constexpr std::size_t kV6FltSweepOffset =
-      kLerc2V6HeaderBytes + sizeof(int) + 2U * sizeof(float);
+      kLerc2V6HeaderBytes + sizeof(int) + (2U * sizeof(float));
   constexpr std::size_t kV6FltModeOffset = kV6FltSweepOffset + 1U;
   constexpr std::size_t kV6IntSweepOffset =
-      kLerc2V6HeaderBytes + sizeof(int) + 2U * sizeof(int);
+      kLerc2V6HeaderBytes + sizeof(int) + (2U * sizeof(int));
   constexpr std::size_t kV6IntFirstTileFlagOffset = kV6IntSweepOffset + 1U;
 
   // Pin encoder heuristic layout preconditions before mutating offsets.
@@ -1272,7 +1274,7 @@ TEST(Lerc2Test, DecodeRejectsCorruptModeAndTileFlags) {
     auto bad = EncodeBlob(enc_us, us.data(), 0.5);
     ASSERT_FALSE(bad.empty());
     constexpr std::size_t kUShortTileOffset =
-        kLerc2V6HeaderBytes + sizeof(int) + 2U * sizeof(std::uint16_t) + 1U;
+        kLerc2V6HeaderBytes + sizeof(int) + (2U * sizeof(std::uint16_t)) + 1U;
     bad[kUShortTileOffset] = static_cast<Byte>(
         (bad[kUShortTileOffset] & 0x3FU) | kBitStufferInvalidCount);
     ASSERT_TRUE(RecomputeChecksum(bad));
@@ -1282,7 +1284,7 @@ TEST(Lerc2Test, DecodeRejectsCorruptModeAndTileFlags) {
   {
     std::vector<int> d2(64 * 2, 0);
     for (int k = 0; k < 64; ++k) {
-      d2[k * 2 + 1] = 100 + k;
+      d2[(k * 2) + 1] = 100 + k;
     }
     Lerc2 enc_d2(2, 8, 8);
     auto bad = EncodeBlob(enc_d2, d2.data(), 0.5);
@@ -1290,7 +1292,7 @@ TEST(Lerc2Test, DecodeRejectsCorruptModeAndTileFlags) {
     // Header (90) + mask (4) + min/max (4 * int = 16) + sweep (1) +
     // const-0 tile iDepth=0 (1) = 112.
     constexpr std::size_t kDepth1TileOffset =
-        kLerc2V6HeaderBytes + sizeof(int) + 4U * sizeof(int) + 2U;
+        kLerc2V6HeaderBytes + sizeof(int) + (4U * sizeof(int)) + 2U;
     // bDiffEnc=1, integrity bits 0, comprFlag=0 (BEM_RawBinary).
     bad[kDepth1TileOffset] = 0x04;
     ASSERT_TRUE(RecomputeChecksum(bad));
@@ -1379,7 +1381,7 @@ TEST(Lerc2Test, PatchedTruncationsHitDownstreamGuards) {
   const int masked_len = ReadPod<int>(masked_tiled, kLerc2V6NumBytesMaskOffset);
   const std::size_t ranges_end = kLerc2V6HeaderBytes + sizeof(int) +
                                  static_cast<std::size_t>(masked_len) +
-                                 2U * sizeof(int);
+                                 (2U * sizeof(int));
   for (std::size_t k = kLerc2V6HeaderBytes; k < masked_tiled.size(); ++k) {
     const auto trunc = PatchedTruncateBlob(masked_tiled, k);
     Lerc2 dec;

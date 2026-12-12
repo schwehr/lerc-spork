@@ -62,17 +62,19 @@ class TImage : public Image {
   virtual void clear();
 
   /// get data
-  Element getPixel(int row, int col) const { return data_[row * width_ + col]; }
+  Element getPixel(int row, int col) const {
+    return data_[(row * width_) + col];
+  }
   const Element& operator()(int row, int col) const {
-    return data_[row * width_ + col];
+    return data_[(row * width_) + col];
   }
   const Element* getData() const { return data_; }
 
   /// set data
   void setPixel(int row, int col, Element element) {
-    data_[row * width_ + col] = element;
+    data_[(row * width_) + col] = element;
   }
-  Element& operator()(int row, int col) { return data_[row * width_ + col]; }
+  Element& operator()(int row, int col) { return data_[(row * width_) + col]; }
   Element* getData() { return data_; }
 
   /// compare

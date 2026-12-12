@@ -434,7 +434,7 @@ inline void Lerc2::Quantize(const T* dataBuf, int num, T zMin,
 
     for (int i = 0; i < num; i++)
       quantVec[i] = static_cast<unsigned int>(
-          (static_cast<double>(dataBuf[i]) - zMinDbl) * scale +
+          ((static_cast<double>(dataBuf[i]) - zMinDbl) * scale) +
           0.5);  // ok, consistent with ComputeMaxVal(...)
     // quantVec[i] = (unsigned int)((dataBuf[i] - zMin) * scale + 0.5);    //
     // bad, not consistent with ComputeMaxVal(...)
@@ -453,12 +453,12 @@ inline void Lerc2::ScaleBack(T* dataBuf,
 
   if (!bClamp)
     for (int i = 0; i < num; i++) {
-      double z = zMin + quantVec[i] * invScale + (bDiff ? dataBuf[i] : 0);
+      double z = zMin + (quantVec[i] * invScale) + (bDiff ? dataBuf[i] : 0);
       dataBuf[i] = static_cast<T>(z);
     }
   else
     for (int i = 0; i < num; i++) {
-      double z = zMin + quantVec[i] * invScale + (bDiff ? dataBuf[i] : 0);
+      double z = zMin + (quantVec[i] * invScale) + (bDiff ? dataBuf[i] : 0);
       dataBuf[i] = static_cast<T>(std::min(z, zMaxClamp));
     }
 }
@@ -489,7 +489,7 @@ inline int Lerc2::NumBytesTile(
   if (numValidPixel == 0 || (zMin == 0 && zMax == 0)) return 1;
 
   double maxVal = 0, maxZError = m_headerInfo.maxZError;
-  int nBytesRaw = static_cast<int>(1 + numValidPixel * sizeof(T));
+  int nBytesRaw = static_cast<int>(1 + (numValidPixel * sizeof(T)));
 
   if ((maxZError == 0 && zMax > zMin) ||
       (maxZError > 0 &&
@@ -538,7 +538,7 @@ inline int Lerc2::ReduceDataType(T z, DataType dt, DataType& dtReduced) {
     }
     case DT_UShort: {
       int tc = static_cast<T>(b) == z ? 1 : 0;
-      dtReduced = static_cast<DataType>(dt - 2 * tc);
+      dtReduced = static_cast<DataType>(dt - (2 * tc));
       return tc;
     }
     case DT_Int: {
@@ -558,7 +558,7 @@ inline int Lerc2::ReduceDataType(T z, DataType dt, DataType& dtReduced) {
       unsigned short us =
           (z >= 0 && z <= USHRT_MAX) ? static_cast<unsigned short>(z) : 0;
       int tc = static_cast<T>(b) == z ? 2 : static_cast<T>(us) == z ? 1 : 0;
-      dtReduced = static_cast<DataType>(dt - 2 * tc);
+      dtReduced = static_cast<DataType>(dt - (2 * tc));
       return tc;
     }
     case DT_Float: {
@@ -582,7 +582,7 @@ inline int Lerc2::ReduceDataType(T z, DataType dt, DataType& dtReduced) {
                : static_cast<T>(l) == z ? 2
                : static_cast<T>(f) == z ? 1
                                         : 0;
-      dtReduced = tc == 0 ? dt : static_cast<DataType>(dt - 2 * tc + 1);
+      dtReduced = tc == 0 ? dt : static_cast<DataType>(dt - (2 * tc) + 1);
       return tc;
     }
     default: {
@@ -608,11 +608,11 @@ inline Lerc2::DataType Lerc2::GetDataTypeUsed(DataType dt, int tc) {
       return ValidateDataType(dt - tc);
     case DT_UShort:
     case DT_UInt:
-      return ValidateDataType(dt - 2 * tc);
+      return ValidateDataType(dt - (2 * tc));
     case DT_Float:
       return tc == 0 ? dt : (tc == 1 ? DT_Short : DT_Byte);
     case DT_Double:
-      return tc == 0 ? dt : ValidateDataType(dt - 2 * tc + 1);
+      return tc == 0 ? dt : ValidateDataType(dt - (2 * tc) + 1);
     default:
       return dt;
   }

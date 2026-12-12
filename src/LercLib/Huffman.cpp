@@ -102,7 +102,7 @@ bool Huffman::ComputeCompressedSize(const std::vector<int>& histo,
 
   int64_t numUInts = ((((numBits + 7) >> 3) + 3) >> 2) +
                      1;  // add one more as the decode LUT can read ahead
-  int64_t nBytes = 4 * numUInts + numBytes;  // data huffman coded
+  int64_t nBytes = (4 * numUInts) + numBytes;  // data huffman coded
 
   if (nBytes > static_cast<int64_t>(INT_MAX)) return false;
 
@@ -510,7 +510,7 @@ bool Huffman::ConvertCodesToCanonical() {
   for (unsigned int i = 0; i < tableSize; i++)
     if (m_codeTable[i].first > 0)
       sortVec[i] =
-          pair<int, unsigned int>(m_codeTable[i].first * tableSize - i, i);
+          pair<int, unsigned int>((m_codeTable[i].first * tableSize) - i, i);
 
   std::sort(
       sortVec.begin(), sortVec.end(),

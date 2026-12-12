@@ -244,12 +244,12 @@ ErrCode Lerc::GetLercInfo(const Byte* pLercBlob, unsigned int numBytesBlob,
                    true))  // read just the header
   {
     size_t nBytesRead = pByte - pLercBlob;
-    size_t nBytesNeeded = 10 + 4 * sizeof(int) + 1 * sizeof(double);
+    size_t nBytesNeeded = 10 + (4 * sizeof(int)) + (1 * sizeof(double));
 
     if (nBytesRead < nBytesNeeded) return ErrCode::Failed;
 
     const Byte* ptr = pLercBlob;
-    ptr += 10 + 2 * sizeof(int);
+    ptr += 10 + (2 * sizeof(int));
 
     int height(0), width(0);
     memcpy(&height, ptr, sizeof(int));
@@ -1656,7 +1656,7 @@ bool Lerc::FindNewNoDataBelowValidMin(double minVal, double maxZErr,
     // take the first one that satisfies the condition
     for (T noDataVal : noDataCandVec) {
       if ((noDataVal > static_cast<T>(lowIntLimit)) &&
-          (noDataVal < static_cast<T>(minVal - 2 * maxZErr)) &&
+          (noDataVal < static_cast<T>(minVal - (2 * maxZErr))) &&
           IsInt(noDataVal)) {
         newNoDataVal = noDataVal;
         return true;
@@ -1686,7 +1686,7 @@ bool Lerc::FindNewNoDataBelowValidMin(double minVal, double maxZErr,
     // take the first one that satisfies the condition
     for (T noDataVal : noDataCandVec) {
       if ((noDataVal > lowestVal) &&
-          (noDataVal < static_cast<T>(minVal - 2 * maxZErr))) {
+          (noDataVal < static_cast<T>(minVal - (2 * maxZErr)))) {
         newNoDataVal = noDataVal;
         return true;
       }

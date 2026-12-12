@@ -73,7 +73,7 @@ long encodePackBits(const unsigned char* ptr, const size_t size,
                     unsigned char** output) {
   if (*output == nullptr)
     *output =
-        static_cast<unsigned char*>(malloc(size * 2 + 1));  // max possible
+        static_cast<unsigned char*>(malloc((size * 2) + 1));  // max possible
 
   if (*output == nullptr) return -1;
 

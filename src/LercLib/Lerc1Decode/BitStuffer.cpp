@@ -54,8 +54,9 @@ bool BitStuffer::read(const Byte** ppByte, size_t& nBytesRemaining,
 
   int numBits = numBitsByte;
   uint64_t numUIntsLL =
-      (static_cast<uint64_t>(numElements) * numBits + 31) / 32;
-  uint64_t numBytesLL = (static_cast<uint64_t>(numElements) * numBits + 7) / 8;
+      ((static_cast<uint64_t>(numElements) * numBits) + 31) / 32;
+  uint64_t numBytesLL =
+      ((static_cast<uint64_t>(numElements) * numBits) + 7) / 8;
 
   size_t numUInts = static_cast<size_t>(numUIntsLL);
   size_t numBytes = static_cast<size_t>(

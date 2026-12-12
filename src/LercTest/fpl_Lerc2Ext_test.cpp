@@ -115,9 +115,9 @@ TEST(FplLerc2ExtTest, FloatAndDoubleRoundTripAcrossPredictorsAndMultiBlock) {
   std::vector<double> noisy_d(kCount);
   for (int r = 0; r < kRows; ++r) {
     for (int c = 0; c < kCols; ++c) {
-      const double v = static_cast<double>((r * 131 + c * 977) % 17) * 0.25;
-      noisy_f[r * kCols + c] = static_cast<float>(v);
-      noisy_d[r * kCols + c] = v;
+      const double v = static_cast<double>(((r * 131) + (c * 977)) % 17) * 0.25;
+      noisy_f[(r * kCols) + c] = static_cast<float>(v);
+      noisy_d[(r * kCols) + c] = v;
     }
   }
   unsigned char pred_none_f = 255;
@@ -139,9 +139,9 @@ TEST(FplLerc2ExtTest, FloatAndDoubleRoundTripAcrossPredictorsAndMultiBlock) {
   for (int r = 0; r < kRows; ++r) {
     const double row_base = static_cast<double>((r * 97) % 131) * 1.5;
     for (int c = 0; c < kCols; ++c) {
-      const double v = row_base + static_cast<double>(c) * 1.0;
-      delta1_f[r * kCols + c] = static_cast<float>(v);
-      delta1_d[r * kCols + c] = v;
+      const double v = row_base + (static_cast<double>(c) * 1.0);
+      delta1_f[(r * kCols) + c] = static_cast<float>(v);
+      delta1_d[(r * kCols) + c] = v;
     }
   }
   unsigned char pred_d1_f = 255;
@@ -164,9 +164,9 @@ TEST(FplLerc2ExtTest, FloatAndDoubleRoundTripAcrossPredictorsAndMultiBlock) {
   std::vector<double> cross_d(kCount);
   for (int r = 0; r < kRows; ++r) {
     for (int c = 0; c < kCols; ++c) {
-      const double v = static_cast<double>((c * 131) % 29) * 0.25 + 100.0;
-      cross_f[r * kCols + c] = static_cast<float>(v);
-      cross_d[r * kCols + c] = v;
+      const double v = (static_cast<double>((c * 131) % 29) * 0.25) + 100.0;
+      cross_f[(r * kCols) + c] = static_cast<float>(v);
+      cross_d[(r * kCols) + c] = v;
     }
   }
   unsigned char pred_rc_f = 255;

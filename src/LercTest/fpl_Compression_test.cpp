@@ -92,7 +92,7 @@ TEST(FplCompressionTest, CompressAndExtractRoundTripAcrossModes) {
   // 3. Pseudorandom permutation across 256 values (HUFFMAN_NO_ENCODING)
   std::vector<signed char> incompressible(512);
   for (std::size_t i = 0; i < incompressible.size(); ++i) {
-    incompressible[i] = static_cast<signed char>((i * 131 + 17) & 0xFF);
+    incompressible[i] = static_cast<signed char>(((i * 131) + 17) & 0xFF);
   }
 
   // 4. Skewed non-repeating pattern (HUFFMAN_NORMAL)

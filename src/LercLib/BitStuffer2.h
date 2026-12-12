@@ -91,7 +91,7 @@ inline unsigned int BitStuffer2::ComputeNumBytesNeededSimple(
     unsigned int numElem, unsigned int maxElem) {
   int numBits = 0;
   while ((numBits < 32) && (maxElem >> numBits)) numBits++;
-  return 1 + NumBytesUInt(numElem) + ((numElem * numBits + 7) >> 3);
+  return 1 + NumBytesUInt(numElem) + (((numElem * numBits) + 7) >> 3);
 }
 
 // -------------------------------------------------------------------------- ;

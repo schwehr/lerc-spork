@@ -50,17 +50,17 @@ class BitMask {
   // 1: valid, 0: not valid
   Byte IsValid(int64_t k) const { return (m_pBits[k >> 3] & Bit(k)) > 0; }
   Byte IsValid(int row, int col) const {
-    return IsValid(static_cast<int64_t>(row) * m_nCols + col);
+    return IsValid((static_cast<int64_t>(row) * m_nCols) + col);
   }
 
   void SetValid(int64_t k) const { m_pBits[k >> 3] |= Bit(k); }
   void SetValid(int row, int col) const {
-    SetValid(static_cast<int64_t>(row) * m_nCols + col);
+    SetValid((static_cast<int64_t>(row) * m_nCols) + col);
   }
 
   void SetInvalid(int64_t k) const { m_pBits[k >> 3] &= ~Bit(k); }
   void SetInvalid(int row, int col) const {
-    SetInvalid(static_cast<int64_t>(row) * m_nCols + col);
+    SetInvalid((static_cast<int64_t>(row) * m_nCols) + col);
   }
 
   void SetAllValid() const { memset(m_pBits, 255, Size()); }
@@ -71,7 +71,7 @@ class BitMask {
   int GetWidth() const { return m_nCols; }
   int GetHeight() const { return m_nRows; }
   size_t Size() const {
-    int64_t n = (static_cast<int64_t>(m_nCols) * m_nRows + 7) >> 3;
+    int64_t n = ((static_cast<int64_t>(m_nCols) * m_nRows) + 7) >> 3;
     return n >= 0 ? static_cast<size_t>(n) : 0;
   }
   const Byte* Bits() const { return m_pBits; }

@@ -43,7 +43,7 @@ extern "C" {
 
 /* Macro to compute a LERC version number from its components */
 #define LERC_COMPUTE_VERSION(maj, min, patch) \
-  ((maj) * 10000 + (min) * 100 + (patch))
+  (((maj) * 10000) + ((min) * 100) + (patch))
 
 /* Current LERC version from the above version numbers */
 #define LERC_VERSION_NUMBER                                    \

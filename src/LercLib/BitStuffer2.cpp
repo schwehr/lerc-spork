@@ -48,7 +48,7 @@ bool BitStuffer2::EncodeSimple(Byte** ppByte,
 
   Byte numBitsByte = static_cast<Byte>(numBits);
   unsigned int numElements = static_cast<unsigned int>(dataVec.size());
-  unsigned int numUInts = (numElements * numBits + 31) / 32;
+  unsigned int numUInts = ((numElements * numBits) + 31) / 32;
 
   // use the upper 2 bits to encode the type used for numElements: Byte, ushort,
   // or uint
@@ -248,7 +248,7 @@ unsigned int BitStuffer2::ComputeNumBytesNeededLut(
   int numBits = 0;
   while ((numBits < 32) && (maxElem >> numBits)) numBits++;
   unsigned int numBytes =
-      1 + NumBytesUInt(numElem) + ((numElem * numBits + 7) >> 3);
+      1 + NumBytesUInt(numElem) + (((numElem * numBits) + 7) >> 3);
 
   // go through and count how often the value changes
   int nLut = 0;
@@ -261,7 +261,7 @@ unsigned int BitStuffer2::ComputeNumBytesNeededLut(
   unsigned int numBitsTotalLut = nLut * numBits;  // num bits w/o the 0
   unsigned int numBytesLut = 1 + NumBytesUInt(numElem) + 1 +
                              ((numBitsTotalLut + 7) >> 3) +
-                             ((numElem * nBitsLut + 7) >> 3);
+                             (((numElem * nBitsLut) + 7) >> 3);
 
   doLut = numBytesLut < numBytes;
   return min(numBytesLut, numBytes);
@@ -274,7 +274,7 @@ void BitStuffer2::BitStuff_Before_Lerc2v3(Byte** ppByte,
                                           const vector<unsigned int>& dataVec,
                                           int numBits) {
   unsigned int numElements = static_cast<unsigned int>(dataVec.size());
-  unsigned int numUInts = (numElements * numBits + 31) / 32;
+  unsigned int numUInts = ((numElements * numBits) + 31) / 32;
   unsigned int numBytes = numUInts * sizeof(unsigned int);
   unsigned int* arr = reinterpret_cast<unsigned int*>(*ppByte);
 
@@ -334,7 +334,7 @@ bool BitStuffer2::BitUnStuff_Before_Lerc2v3(const Byte** ppByte,
   if (numElements == 0 || numBits <= 0 || numBits >= 32) return false;
 
   uint64_t numUIntsLL =
-      (static_cast<uint64_t>(numElements) * numBits + 31) / 32;
+      ((static_cast<uint64_t>(numElements) * numBits) + 31) / 32;
   uint64_t numBytesLL = numUIntsLL * sizeof(unsigned int);
 
   size_t numUInts = static_cast<size_t>(numUIntsLL);
@@ -355,7 +355,7 @@ bool BitStuffer2::BitUnStuff_Before_Lerc2v3(const Byte** ppByte,
 
   m_tmpBitStuffVec[numUInts - 1] = 0;  // set last uint to 0
 
-  unsigned int nBytesToCopy = (numElements * numBits + 7) / 8;
+  unsigned int nBytesToCopy = ((numElements * numBits) + 7) / 8;
   memcpy(&m_tmpBitStuffVec[0], *ppByte, nBytesToCopy);
 
   unsigned int* pLastULong = &m_tmpBitStuffVec[numUInts - 1];
@@ -404,7 +404,7 @@ bool BitStuffer2::BitUnStuff_Before_Lerc2v3(const Byte** ppByte,
 void BitStuffer2::BitStuff(Byte** ppByte, const vector<unsigned int>& dataVec,
                            int numBits) const {
   unsigned int numElements = static_cast<unsigned int>(dataVec.size());
-  unsigned int numUInts = (numElements * numBits + 31) / 32;
+  unsigned int numUInts = ((numElements * numBits) + 31) / 32;
   unsigned int numBytes = numUInts * sizeof(unsigned int);
 
   m_tmpBitStuffVec.resize(numUInts);
@@ -448,7 +448,7 @@ bool BitStuffer2::BitUnStuff(const Byte** ppByte, size_t& nBytesRemaining,
   if (numElements == 0 || numBits <= 0 || numBits >= 32) return false;
 
   uint64_t numUIntsLL =
-      (static_cast<uint64_t>(numElements) * numBits + 31) / 32;
+      ((static_cast<uint64_t>(numElements) * numBits) + 31) / 32;
   uint64_t numBytesLL = numUIntsLL * sizeof(unsigned int);
 
   size_t numUInts = static_cast<size_t>(numUIntsLL);

@@ -82,8 +82,8 @@ inline constexpr std::size_t kLerc2V4HeaderBytes = 66U;
 inline constexpr std::size_t kLerc2V6HeaderBytes = 90U;
 inline constexpr std::size_t kLerc2V6NumBytesMaskOffset = kLerc2V6HeaderBytes;
 
-static_assert(kLerc2V6HeaderBytes ==
-              kLerc2BodyOffset + 8U * sizeof(int) + 4U + 5U * sizeof(double));
+static_assert(kLerc2V6HeaderBytes == kLerc2BodyOffset + (8U * sizeof(int)) +
+                                         4U + (5U * sizeof(double)));
 
 // BitStuffer / BitStuffer2 numBitsByte bitfields: bits 6..7 encode byte width
 // of numElements (0->4B, 1->2B, 2->1B, 3->invalid/0B); bit 5 flags LUT mode.
@@ -153,9 +153,9 @@ inline constexpr std::size_t kLerc1HeightOffset =
 inline constexpr std::size_t kLerc1WidthOffset =
     kLerc1HeightOffset + sizeof(int);
 inline constexpr std::size_t kLerc1HeaderBytes =
-    kLerc1MagicLen + 4U * sizeof(int) + sizeof(double);
+    kLerc1MagicLen + (4U * sizeof(int)) + sizeof(double);
 inline constexpr std::size_t kLerc1PartHeaderBytes =
-    3U * sizeof(int) + sizeof(float);
+    (3U * sizeof(int)) + sizeof(float);
 inline constexpr std::size_t kLerc1ZTilesVOffset =
     kLerc1HeaderBytes + kLerc1PartHeaderBytes;
 inline constexpr std::size_t kLerc1ZTilesHOffset =
@@ -180,7 +180,7 @@ inline void AppendLerc1Header(std::vector<unsigned char>& out, int version,
 inline std::size_t AppendLerc1PartHeader(std::vector<unsigned char>& out,
                                          int tiles_v, int tiles_h,
                                          int num_bytes, float max_val) {
-  const std::size_t num_bytes_offset = out.size() + 2U * sizeof(int);
+  const std::size_t num_bytes_offset = out.size() + (2U * sizeof(int));
   AppendPod(out, tiles_v);
   AppendPod(out, tiles_h);
   AppendPod(out, num_bytes);
