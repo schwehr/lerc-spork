@@ -79,7 +79,7 @@ ctest --test-dir "$tmpdir" --output-on-failure
 rm -rf "$tmpdir"
 ```
 
-For local code coverage instrumentation (GCC/Clang), configure with `-DCMAKE_BUILD_TYPE=Debug -DLERC_BUILD_TESTS=ON -DLERC_ENABLE_COVERAGE=ON`. In CI, `.github/workflows/test_cpp.yml` runs a `gcovr` coverage job producing HTML/Cobertura/JSON artifacts and a GitHub Job Summary table.
+For local code coverage instrumentation (GCC/Clang), configure with `-DCMAKE_BUILD_TYPE=Debug -DLERC_BUILD_TESTS=ON -DLERC_ENABLE_COVERAGE=ON`. In CI, `.github/workflows/test_cpp.yml` defines a `gcovr` coverage job producing HTML/Cobertura/JSON artifacts and a GitHub Job Summary table (currently disabled with `if: false`).
 
 To also build and run the standalone sample/test program `src/LercTest/main.cpp`, set `LERCTEST_NONINTERACTIVE=1` so it does not block waiting on `getchar()`:
 

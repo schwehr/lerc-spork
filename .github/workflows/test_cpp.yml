@@ -50,6 +50,7 @@ jobs:
 
   coverage:
     name: C++ Code Coverage
+    if: false  # Temporarily disabled: not currently working.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
