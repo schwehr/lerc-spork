@@ -72,7 +72,17 @@ configure_file(Lerc.pc.in ${CMAKE_CURRENT_BINARY_DIR}/Lerc.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/Lerc.pc
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
 
+option(LERC_ENABLE_COVERAGE "Enable code coverage instrumentation (GCC/Clang)" OFF)
 option(LERC_BUILD_TESTS "Build LERC unit tests" OFF)
+
+if(LERC_ENABLE_COVERAGE)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(Lerc PRIVATE --coverage)
+        target_link_options(Lerc PUBLIC $<BUILD_INTERFACE:--coverage>)
+    else()
+        message(WARNING "LERC_ENABLE_COVERAGE is only supported for GCC and Clang compilers.")
+    endif()
+endif()
 
 if(LERC_BUILD_TESTS)
     enable_testing()
@@ -100,6 +110,10 @@ if(LERC_BUILD_TESTS)
                 ${CMAKE_CURRENT_SOURCE_DIR}/src/LercLib/include
         )
         target_compile_definitions(Lerc_internal PUBLIC LERC_STATIC)
+        if(LERC_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(Lerc_internal PRIVATE --coverage)
+            target_link_options(Lerc_internal PUBLIC $<BUILD_INTERFACE:--coverage>)
+        endif()
         set(LERC_INTERNAL_TEST_LIB Lerc_internal)
     else()
         set(LERC_INTERNAL_TEST_LIB Lerc)
@@ -126,6 +140,9 @@ if(LERC_BUILD_TESTS)
             CXX_STANDARD_REQUIRED ON
             CXX_EXTENSIONS OFF
         )
+        if(LERC_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(${target_name} PRIVATE --coverage)
+        endif()
         target_link_libraries(${target_name}
             PRIVATE
                 GTest::gtest_main

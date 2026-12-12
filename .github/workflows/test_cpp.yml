@@ -47,3 +47,83 @@ jobs:
 
       - name: Run CTest
         run: ctest --test-dir "${{ runner.temp }}/lerc-build" --output-on-failure --parallel
+
+  coverage:
+    name: C++ Code Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtest-dev gcovr
+
+      - name: Configure CMake (Coverage)
+        run: >
+          cmake -S . -B "${{ runner.temp }}/lerc-coverage"
+          -DCMAKE_BUILD_TYPE=Debug
+          -DBUILD_SHARED_LIBS=OFF
+          -DLERC_BUILD_TESTS=ON
+          -DLERC_ENABLE_COVERAGE=ON
+
+      - name: Build
+        run: cmake --build "${{ runner.temp }}/lerc-coverage" --parallel
+
+      - name: Run CTest
+        run: ctest --test-dir "${{ runner.temp }}/lerc-coverage" --output-on-failure
+
+      - name: Generate Coverage Reports
+        run: |
+          mkdir -p "${{ runner.temp }}/coverage"
+          gcovr \
+            --root . \
+            --filter 'src/LercLib/' \
+            --exclude-unreachable-branches \
+            --exclude-throw-branches \
+            --print-summary \
+            --txt \
+            --html-details "${{ runner.temp }}/coverage/index.html" \
+            --cobertura "${{ runner.temp }}/coverage/cobertura.xml" \
+            --json-summary "${{ runner.temp }}/coverage/summary.json" \
+            "${{ runner.temp }}/lerc-coverage"
+
+      - name: Write Coverage Job Summary
+        run: |
+          python3 - "${{ runner.temp }}/coverage/summary.json" >> "${GITHUB_STEP_SUMMARY}" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as f:
+              data = json.load(f)
+
+          def fmt_pct(pct, covered, total):
+              if total == 0 or pct is None:
+                  return f"— ({covered}/{total})"
+              return f"{pct:.1f}% ({covered}/{total})"
+
+          print("## C++ Code Coverage (`src/LercLib/`)")
+          print()
+          print("| File | Lines | Functions | Branches |")
+          print("| --- | ---: | ---: | ---: |")
+          for entry in sorted(data.get("files", []), key=lambda item: item["filename"]):
+              print(
+                  f"| `{entry['filename']}` "
+                  f"| {fmt_pct(entry.get('line_percent'), entry['line_covered'], entry['line_total'])} "
+                  f"| {fmt_pct(entry.get('function_percent'), entry['function_covered'], entry['function_total'])} "
+                  f"| {fmt_pct(entry.get('branch_percent'), entry['branch_covered'], entry['branch_total'])} |"
+              )
+          print(
+              f"| **Total** "
+              f"| **{fmt_pct(data.get('line_percent'), data['line_covered'], data['line_total'])}** "
+              f"| **{fmt_pct(data.get('function_percent'), data['function_covered'], data['function_total'])}** "
+              f"| **{fmt_pct(data.get('branch_percent'), data['branch_covered'], data['branch_total'])}** |"
+          )
+          PY
+
+      - name: Upload Coverage Report
+        uses: actions/upload-artifact@v6
+        with:
+          name: cpp-coverage-report
+          path: ${{ runner.temp }}/coverage/
