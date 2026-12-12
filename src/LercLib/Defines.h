@@ -37,31 +37,31 @@ Contributors:  Thomas Maurer, Lucian Plesea
 #define USING_NAMESPACE_LERC using namespace LercNS;
 
 #define HAVE_LERC1_DECODE
-//#define ENCODE_VERIFY
+// #define ENCODE_VERIFY
 
 NAMESPACE_LERC_START
 
 typedef unsigned char Byte;
 
-//#ifndef max
-//#define max(a,b)      (((a) > (b)) ? (a) : (b))
-//#endif
+// #ifndef max
+// #define max(a,b)      (((a) > (b)) ? (a) : (b))
+// #endif
 //
-//#ifndef min
-//#define min(a,b)      (((a) < (b)) ? (a) : (b))
-//#endif
+// #ifndef min
+// #define min(a,b)      (((a) < (b)) ? (a) : (b))
+// #endif
 
-#ifdef SWAPB    // define this on big endian system
+#ifdef SWAPB  // define this on big endian system
 
 // big endian systems no longer supported by Lerc
 
-#else // SWAPB
+#else  // SWAPB
 
 #define SWAP_2(x)
 #define SWAP_4(x)
 #define SWAP_8(x)
 
-#endif // SWAPB
+#endif  // SWAPB
 
 NAMESPACE_LERC_END
 #endif

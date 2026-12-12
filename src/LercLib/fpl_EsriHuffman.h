@@ -26,16 +26,19 @@ Original coding 2021 Yuriy Yakimenko
 #define FPL_ESRI_HUFFMAN_H
 
 #include <cstddef>
+
 #include "Defines.h"
 
 NAMESPACE_LERC_START
 
-class fpl_EsriHuffman
-{
-public:
-  static int EncodeHuffman(const signed char* input, size_t input_len, unsigned char** ppByte, bool use_rle);
+class fpl_EsriHuffman {
+ public:
+  static int EncodeHuffman(const signed char* input, size_t input_len,
+                           unsigned char** ppByte, bool use_rle);
 
-  static bool DecodeHuffman(const unsigned char* inBytes, const size_t inCount, size_t expected_output_size, unsigned char** output);
+  static bool DecodeHuffman(const unsigned char* inBytes, const size_t inCount,
+                            size_t expected_output_size,
+                            unsigned char** output);
 
   static int getCompressedSize(const signed char* input, size_t input_len);
 };

@@ -21,11 +21,12 @@
 
 #include "fpl_Compression.h"
 
+#include <gtest/gtest.h>
+
 #include <array>
 #include <cstddef>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include "lerc_test_util.h"
 
 namespace lerc {
@@ -97,7 +98,8 @@ TEST(FplCompressionTest, CompressAndExtractRoundTripAcrossModes) {
   // 4. Skewed non-repeating pattern (HUFFMAN_NORMAL)
   std::vector<signed char> skewed(512);
   for (std::size_t i = 0; i < skewed.size(); ++i) {
-    skewed[i] = static_cast<signed char>((i % 9 == 0) ? 1 : ((i % 20 == 0) ? 2 : 0));
+    skewed[i] =
+        static_cast<signed char>((i % 9 == 0) ? 1 : ((i % 20 == 0) ? 2 : 0));
   }
 
   const std::array<ModeCase, 4> cases = {{
@@ -126,7 +128,9 @@ TEST(FplCompressionTest, CompressAndExtractRoundTripAcrossModes) {
     OwnedMallocSignedChars extracted(raw_extracted);
     ASSERT_EQ(tc.input.size(), out_size);
     ASSERT_NE(nullptr, extracted.get());
-    EXPECT_EQ(std::vector<signed char>(extracted.get(), extracted.get() + out_size), tc.input);
+    EXPECT_EQ(
+        std::vector<signed char>(extracted.get(), extracted.get() + out_size),
+        tc.input);
   }
 }
 

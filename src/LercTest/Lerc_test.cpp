@@ -21,6 +21,8 @@
 
 #include "Lerc.h"
 
+#include <gtest/gtest.h>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -32,13 +34,12 @@
 #include <type_traits>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include "BitMask.h"
 #include "Defines.h"
 #include "Lerc1Decode/Image.h"
 #include "Lerc2.h"
-#include "RLE.h"
 #include "Lerc_types.h"
+#include "RLE.h"
 #include "lerc_test_util.h"
 
 #ifndef HAVE_LERC1_DECODE
@@ -336,85 +337,92 @@ TEST(LercTest, ParameterDimensionsBufferSizeAndMaskDifferenceGuards) {
   EXPECT_EQ(ErrCode::WrongParam,  // dt invalid
             Lerc::Decode(dummy_buf.data(), 64, 0, nullptr, 1, 4, 4, 1,
                          Lerc::DT_Undefined, data.data(), nullptr, nullptr));
-  EXPECT_EQ(
-      ErrCode::WrongParam,  // pData null
-      Lerc::ComputeCompressedSize(nullptr, -1, LercDataTypeFor<int>(), 1, 4, 4, 1, 0, nullptr,
-                                            0.5, needed, nullptr, nullptr));
+  EXPECT_EQ(ErrCode::WrongParam,  // pData null
+            Lerc::ComputeCompressedSize(nullptr, -1, LercDataTypeFor<int>(), 1,
+                                        4, 4, 1, 0, nullptr, 0.5, needed,
+                                        nullptr, nullptr));
   EXPECT_EQ(ErrCode::WrongParam,  // nDepth <= 0
-            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(), 0, 4, 4, 1,
-                                                  0, nullptr, 0.5, needed,
-                                                  nullptr, nullptr));
+            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(),
+                                        0, 4, 4, 1, 0, nullptr, 0.5, needed,
+                                        nullptr, nullptr));
   EXPECT_EQ(ErrCode::WrongParam,  // maxZErr < 0
-            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(), 1, 4, 4, 1,
-                                                  0, nullptr, -1.0, needed,
-                                                  nullptr, nullptr));
+            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(),
+                                        1, 4, 4, 1, 0, nullptr, -1.0, needed,
+                                        nullptr, nullptr));
   EXPECT_EQ(ErrCode::WrongParam,  // pValidBytes null with nMasks > 0
-            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(), 1, 4, 4, 2,
-                                                  1, nullptr, 0.5, needed,
-                                                  nullptr, nullptr));
+            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(),
+                                        1, 4, 4, 2, 1, nullptr, 0.5, needed,
+                                        nullptr, nullptr));
   EXPECT_EQ(ErrCode::WrongParam,  // nMasks not in {0, 1, nBands}
-            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(), 1, 4, 4, 3,
-                                                  2, mask1.data(), 0.5, needed,
-                                                  nullptr, nullptr));
+            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(),
+                                        1, 4, 4, 3, 2, mask1.data(), 0.5,
+                                        needed, nullptr, nullptr));
   EXPECT_EQ(
       ErrCode::WrongParam,  // pData null
-      Lerc::Encode(nullptr, -1, LercDataTypeFor<int>(), 1, 4, 4, 1, 0, nullptr, 0.5,
-                             dummy_buf.data(), 64, written, nullptr, nullptr));
+      Lerc::Encode(nullptr, -1, LercDataTypeFor<int>(), 1, 4, 4, 1, 0, nullptr,
+                   0.5, dummy_buf.data(), 64, written, nullptr, nullptr));
+  EXPECT_EQ(ErrCode::WrongParam,  // pValidBytes null with nMasks > 0
+            Lerc::Encode(data.data(), -1, LercDataTypeFor<int>(), 1, 4, 4, 2, 1,
+                         nullptr, 0.5, dummy_buf.data(), 64, written, nullptr,
+                         nullptr));
+  EXPECT_EQ(ErrCode::WrongParam,  // pLercBlob null
+            Lerc::Decode(dummy_buf.data(), 64, 0, nullptr, 1, 4, 4, 1,
+                         LercDataTypeFor<int>(), nullptr, nullptr, nullptr));
   EXPECT_EQ(
       ErrCode::WrongParam,  // pValidBytes null with nMasks > 0
-      Lerc::Encode(data.data(), -1, LercDataTypeFor<int>(), 1, 4, 4, 2, 1, nullptr, 0.5,
-                             dummy_buf.data(), 64, written, nullptr, nullptr));
-  EXPECT_EQ(ErrCode::WrongParam,  // pLercBlob null
-            Lerc::Decode(dummy_buf.data(), 64, 0, nullptr, 1, 4, 4, 1, LercDataTypeFor<int>(), nullptr, nullptr, nullptr));
-  EXPECT_EQ(ErrCode::WrongParam,  // pValidBytes null with nMasks > 0
-            Lerc::Decode(dummy_buf.data(), 64, 1, nullptr, 1, 4, 4, 2, LercDataTypeFor<int>(), data.data(), nullptr, nullptr));
+      Lerc::Decode(dummy_buf.data(), 64, 1, nullptr, 1, 4, 4, 2,
+                   LercDataTypeFor<int>(), data.data(), nullptr, nullptr));
 
   // Invalid encoder version & v5 rejecting pUsesNoData, v6 rejecting null
   // noDataValues.
   const std::array<unsigned char, 2> use_nd = {1, 0};
   EXPECT_EQ(ErrCode::WrongParam,  // version < 2
-            Lerc::ComputeCompressedSize(data.data(), 1, LercDataTypeFor<int>(), 1, 4, 4, 1, 0,
-                                                  nullptr, 0.5, needed, nullptr,
-                                                  nullptr));
+            Lerc::ComputeCompressedSize(data.data(), 1, LercDataTypeFor<int>(),
+                                        1, 4, 4, 1, 0, nullptr, 0.5, needed,
+                                        nullptr, nullptr));
   EXPECT_EQ(ErrCode::WrongParam,  // version > CurrentVersion()
-            Lerc::ComputeCompressedSize(data.data(), 7, LercDataTypeFor<int>(), 1, 4, 4, 1, 0,
-                                                  nullptr, 0.5, needed, nullptr,
-                                                  nullptr));
+            Lerc::ComputeCompressedSize(data.data(), 7, LercDataTypeFor<int>(),
+                                        1, 4, 4, 1, 0, nullptr, 0.5, needed,
+                                        nullptr, nullptr));
   EXPECT_EQ(ErrCode::WrongParam,  // pUsesNoData rejected for v5
-            Lerc::ComputeCompressedSize(data.data(), 5, LercDataTypeFor<int>(), 1, 4, 4, 2, 0,
-                                                  nullptr, 0.5, needed,
-                                                  use_nd.data(), nullptr));
+            Lerc::ComputeCompressedSize(data.data(), 5, LercDataTypeFor<int>(),
+                                        1, 4, 4, 2, 0, nullptr, 0.5, needed,
+                                        use_nd.data(), nullptr));
   EXPECT_EQ(ErrCode::WrongParam,  // pUsesNoData rejected for v5
-            Lerc::Encode(data.data(), 5, LercDataTypeFor<int>(), 1, 4, 4, 2, 0, nullptr, 0.5,
-                                   dummy_buf.data(), 64, written, use_nd.data(),
-                                   nullptr));
+            Lerc::Encode(data.data(), 5, LercDataTypeFor<int>(), 1, 4, 4, 2, 0,
+                         nullptr, 0.5, dummy_buf.data(), 64, written,
+                         use_nd.data(), nullptr));
   EXPECT_EQ(ErrCode::WrongParam,  // noDataValues null while use_nd[0] == 1
-            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(), 1, 4, 4, 2,
-                                                  0, nullptr, 0.5, needed,
-                                                  use_nd.data(), nullptr));
+            Lerc::ComputeCompressedSize(data.data(), -1, LercDataTypeFor<int>(),
+                                        1, 4, 4, 2, 0, nullptr, 0.5, needed,
+                                        use_nd.data(), nullptr));
 
   // CheckDimensions overflow guard across ComputeCompressedSize, Encode,
   // Decode.
   EXPECT_EQ(ErrCode::DimensionsTooLarge,
-            Lerc::ComputeCompressedSize(d_data.data(), -1, LercDataTypeFor<double>(), 1000, 1000, 1000, 1, 0, nullptr, 0.0, needed,
-                nullptr, nullptr));
+            Lerc::ComputeCompressedSize(
+                d_data.data(), -1, LercDataTypeFor<double>(), 1000, 1000, 1000,
+                1, 0, nullptr, 0.0, needed, nullptr, nullptr));
   EXPECT_EQ(ErrCode::DimensionsTooLarge,
-            Lerc::Encode(d_data.data(), -1, LercDataTypeFor<double>(), 1, 50000, 50000, 1, 0,
-                                      nullptr, 0.0, dummy_buf.data(), 64,
-                                      written, nullptr, nullptr));
+            Lerc::Encode(d_data.data(), -1, LercDataTypeFor<double>(), 1, 50000,
+                         50000, 1, 0, nullptr, 0.0, dummy_buf.data(), 64,
+                         written, nullptr, nullptr));
   EXPECT_EQ(
       ErrCode::DimensionsTooLarge,
-      Lerc::Decode(dummy_buf.data(), 64, 0, nullptr, 1, 50000, 50000, 1, LercDataTypeFor<double>(), d_data.data(), nullptr, nullptr));
+      Lerc::Decode(dummy_buf.data(), 64, 0, nullptr, 1, 50000, 50000, 1,
+                   LercDataTypeFor<double>(), d_data.data(), nullptr, nullptr));
 
   // BufferTooSmall in both EncodeInternal_v5 and EncodeInternal.
   for (const int version : {5, -1}) {
-    ASSERT_EQ(ErrCode::Ok, Lerc::ComputeCompressedSize(data.data(), version, LercDataTypeFor<int>(), 1, 4, 4, 1, 0, nullptr,
-                               0.5, needed, nullptr, nullptr));
+    ASSERT_EQ(ErrCode::Ok,
+              Lerc::ComputeCompressedSize(
+                  data.data(), version, LercDataTypeFor<int>(), 1, 4, 4, 1, 0,
+                  nullptr, 0.5, needed, nullptr, nullptr));
     std::vector<Byte> small_buf(needed - 1, 0);
     EXPECT_EQ(ErrCode::BufferTooSmall,
-              Lerc::Encode(data.data(), version, LercDataTypeFor<int>(), 1, 4, 4, 1, 0,
-                                     nullptr, 0.5, small_buf.data(), needed - 1,
-                                     written, nullptr, nullptr));
+              Lerc::Encode(data.data(), version, LercDataTypeFor<int>(), 1, 4,
+                           4, 1, 0, nullptr, 0.5, small_buf.data(), needed - 1,
+                           written, nullptr, nullptr));
   }
 
   // Multi-band differing masks (nMasks == nBands) across v5 and v6.
@@ -634,18 +642,48 @@ TEST(LercTest, Version6IntegerFilterNoDataAndRemapNoDataAndHasNoData) {
     unsigned int needed = 0;
     const double hi = 1e12;
     const double lo = -200.0;
-    EXPECT_EQ(ErrCode::WrongParam, Lerc::ComputeCompressedSize(c.data(), -1, LercDataTypeFor<std::remove_cv_t<std::remove_pointer_t<decltype(c.data())>>>(), 1, 4, 4, 1, 0, nullptr,
-                                       0.5, needed, &kValidFlag, &lo));
-    EXPECT_EQ(ErrCode::WrongParam, Lerc::ComputeCompressedSize(b.data(), -1, LercDataTypeFor<std::remove_cv_t<std::remove_pointer_t<decltype(b.data())>>>(), 1, 4, 4, 1, 0, nullptr,
-                                       0.5, needed, &kValidFlag, &hi));
-    EXPECT_EQ(ErrCode::WrongParam, Lerc::ComputeCompressedSize(s.data(), -1, LercDataTypeFor<std::remove_cv_t<std::remove_pointer_t<decltype(s.data())>>>(), 1, 4, 4, 1, 0, nullptr,
-                                       0.5, needed, &kValidFlag, &hi));
-    EXPECT_EQ(ErrCode::WrongParam, Lerc::ComputeCompressedSize(us.data(), -1, LercDataTypeFor<std::remove_cv_t<std::remove_pointer_t<decltype(us.data())>>>(), 1, 4, 4, 1, 0, nullptr,
-                                       0.5, needed, &kValidFlag, &lo));
-    EXPECT_EQ(ErrCode::WrongParam, Lerc::ComputeCompressedSize(i.data(), -1, LercDataTypeFor<std::remove_cv_t<std::remove_pointer_t<decltype(i.data())>>>(), 1, 4, 4, 1, 0, nullptr,
-                                       0.5, needed, &kValidFlag, &hi));
-    EXPECT_EQ(ErrCode::WrongParam, Lerc::ComputeCompressedSize(ui.data(), -1, LercDataTypeFor<std::remove_cv_t<std::remove_pointer_t<decltype(ui.data())>>>(), 1, 4, 4, 1, 0, nullptr,
-                                       0.5, needed, &kValidFlag, &lo));
+    EXPECT_EQ(
+        ErrCode::WrongParam,
+        Lerc::ComputeCompressedSize(
+            c.data(), -1,
+            LercDataTypeFor<
+                std::remove_cv_t<std::remove_pointer_t<decltype(c.data())>>>(),
+            1, 4, 4, 1, 0, nullptr, 0.5, needed, &kValidFlag, &lo));
+    EXPECT_EQ(
+        ErrCode::WrongParam,
+        Lerc::ComputeCompressedSize(
+            b.data(), -1,
+            LercDataTypeFor<
+                std::remove_cv_t<std::remove_pointer_t<decltype(b.data())>>>(),
+            1, 4, 4, 1, 0, nullptr, 0.5, needed, &kValidFlag, &hi));
+    EXPECT_EQ(
+        ErrCode::WrongParam,
+        Lerc::ComputeCompressedSize(
+            s.data(), -1,
+            LercDataTypeFor<
+                std::remove_cv_t<std::remove_pointer_t<decltype(s.data())>>>(),
+            1, 4, 4, 1, 0, nullptr, 0.5, needed, &kValidFlag, &hi));
+    EXPECT_EQ(
+        ErrCode::WrongParam,
+        Lerc::ComputeCompressedSize(
+            us.data(), -1,
+            LercDataTypeFor<
+                std::remove_cv_t<std::remove_pointer_t<decltype(us.data())>>>(),
+            1, 4, 4, 1, 0, nullptr, 0.5, needed, &kValidFlag, &lo));
+    EXPECT_EQ(
+        ErrCode::WrongParam,
+        Lerc::ComputeCompressedSize(
+            i.data(), -1,
+            LercDataTypeFor<
+                std::remove_cv_t<std::remove_pointer_t<decltype(i.data())>>>(),
+            1, 4, 4, 1, 0, nullptr, 0.5, needed, &kValidFlag, &hi));
+    EXPECT_EQ(
+        ErrCode::WrongParam,
+        Lerc::ComputeCompressedSize(
+            ui.data(), -1,
+            LercDataTypeFor<
+                std::remove_cv_t<std::remove_pointer_t<decltype(ui.data())>>>(),
+            1, 4, 4, 1, 0, nullptr, 0.5, needed, &kValidFlag, &lo));
   }
 
   // 2. All pixels equal to noDataValue -> minVal == DBL_MAX -> empty valid
@@ -765,8 +803,13 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
     std::vector<float> f(16, 1.0f);
     unsigned int needed = 0;
     const double too_big = 1e100;
-    EXPECT_EQ(ErrCode::WrongParam, Lerc::ComputeCompressedSize(f.data(), -1, LercDataTypeFor<std::remove_cv_t<std::remove_pointer_t<decltype(f.data())>>>(), 1, 4, 4, 1, 0, nullptr,
-                                       0.1, needed, &kValidFlag, &too_big));
+    EXPECT_EQ(
+        ErrCode::WrongParam,
+        Lerc::ComputeCompressedSize(
+            f.data(), -1,
+            LercDataTypeFor<
+                std::remove_cv_t<std::remove_pointer_t<decltype(f.data())>>>(),
+            1, 4, 4, 1, 0, nullptr, 0.1, needed, &kValidFlag, &too_big));
   }
 
   // 2. nDepth=1 NaN moves to mask; all-NaN tile yields numValidPixel=0;
@@ -801,8 +844,12 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
     std::vector<float> mixed_nan(32, 1.5f);
     mixed_nan[0] = kFQNaN;
     unsigned int needed = 0;
-    EXPECT_EQ(ErrCode::NaN, Lerc::ComputeCompressedSize(mixed_nan.data(), -1, LercDataTypeFor<std::remove_cv_t<std::remove_pointer_t<decltype(mixed_nan.data())>>>(), 2, 4, 4, 1, 0, nullptr,
-                                kMaxZErr, needed, nullptr, nullptr));
+    EXPECT_EQ(ErrCode::NaN,
+              Lerc::ComputeCompressedSize(
+                  mixed_nan.data(), -1,
+                  LercDataTypeFor<std::remove_cv_t<
+                      std::remove_pointer_t<decltype(mixed_nan.data())>>>(),
+                  2, 4, 4, 1, 0, nullptr, kMaxZErr, needed, nullptr, nullptr));
   }
 
   // 3. FindNewNoDataBelowValidMin for both bAllInt==true (double) and

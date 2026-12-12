@@ -23,6 +23,8 @@
 
 #include "Huffman.h"
 
+#include <gtest/gtest.h>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -30,7 +32,6 @@
 #include <utility>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include "Defines.h"
 #include "lerc_test_util.h"
 

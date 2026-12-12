@@ -29,21 +29,25 @@ Original coding 2021 Yuriy Yakimenko
 
 NAMESPACE_LERC_START
 
-#define MAX_DELTA 5 
+#define MAX_DELTA 5
 
-enum PredictorType { PREDICTOR_UNKNOWN = -1, PREDICTOR_NONE = 0, PREDICTOR_DELTA1 = 1, PREDICTOR_ROWS_COLS = 2 };
+enum PredictorType {
+  PREDICTOR_UNKNOWN = -1,
+  PREDICTOR_NONE = 0,
+  PREDICTOR_DELTA1 = 1,
+  PREDICTOR_ROWS_COLS = 2
+};
 
-struct Predictor
-{
-    static int getMaxByteDelta (const PredictorType p);
+struct Predictor {
+  static int getMaxByteDelta(const PredictorType p);
 
-    static PredictorType getType (const signed char code);
+  static PredictorType getType(const signed char code);
 
-    static unsigned char getCode (const PredictorType p);
+  static unsigned char getCode(const PredictorType p);
 
-    static int getIntDelta (const PredictorType p);
+  static int getIntDelta(const PredictorType p);
 
-    static PredictorType fromDeltaAndCross (int delta, bool cross);
+  static PredictorType fromDeltaAndCross(int delta, bool cross);
 };
 
 NAMESPACE_LERC_END

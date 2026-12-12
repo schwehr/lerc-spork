@@ -20,6 +20,8 @@
 //   https://github.com/Esri/lerc/blob/master/src/LercLib/include/Lerc_types.h
 //   https://github.com/Esri/lerc/blob/master/src/LercLib/Lerc_c_api_impl.cpp
 
+#include <gtest/gtest.h>
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -35,8 +37,6 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-
-#include <gtest/gtest.h>
 
 #include "Lerc_c_api.h"
 #include "Lerc_types.h"
@@ -122,8 +122,7 @@ static_assert(kLerc2Magic.size() == 6U);
 // Inline RLE mask serializer emitting a literal run + EOF sentinel (-32768)
 // without depending on private LercLib::RLE headers.
 [[nodiscard]] bool AppendRleMaskBytes(
-    std::vector<unsigned char>& out,
-    std::span<const unsigned char> mask_bits) {
+    std::vector<unsigned char>& out, std::span<const unsigned char> mask_bits) {
   if (mask_bits.size() > 32767U) {
     return false;
   }

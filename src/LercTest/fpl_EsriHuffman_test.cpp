@@ -21,12 +21,13 @@
 
 #include "fpl_EsriHuffman.h"
 
+#include <gtest/gtest.h>
+
 #include <cstddef>
+#include <span>
 #include <utility>
 #include <vector>
 
-#include <gtest/gtest.h>
-#include <span>
 #include "Defines.h"
 #include "Huffman.h"
 #include "lerc_test_util.h"
@@ -74,8 +75,9 @@ enum class HuffmanMode : unsigned char {
   OwnedMallocBytes decoded(raw_decoded);
   EXPECT_TRUE(ok);
   if (ok && decoded != nullptr) {
-    EXPECT_EQ(std::vector<signed char>(decoded.get(), decoded.get() + input.size()),
-              std::vector<signed char>(input.begin(), input.end()));
+    EXPECT_EQ(
+        std::vector<signed char>(decoded.get(), decoded.get() + input.size()),
+        std::vector<signed char>(input.begin(), input.end()));
   }
   if (out_encoded != nullptr) {
     *out_encoded = std::move(encoded);
@@ -124,7 +126,8 @@ TEST(FplEsriHuffmanTest, SkewedBytesSelectNormalHuffmanAndDecodeRejectsErrors) {
   // it returns -1 and HUFFMAN_NORMAL wins.
   std::vector<signed char> skewed(512);
   for (std::size_t i = 0; i < skewed.size(); ++i) {
-    skewed[i] = static_cast<signed char>((i % 10 == 0) ? 1 : ((i % 25 == 0) ? 2 : 0));
+    skewed[i] =
+        static_cast<signed char>((i % 10 == 0) ? 1 : ((i % 25 == 0) ? 2 : 0));
   }
   const int est_len =
       fpl_EsriHuffman::getCompressedSize(skewed.data(), skewed.size());
@@ -208,7 +211,8 @@ TEST(FplEsriHuffmanTest, PackBitsHelpersCoverMaxRunSplitsPreallocAndFailures) {
   OwnedMallocBytes unpacked_owned(raw_unpacked);
   ASSERT_TRUE(dec_ok);
   EXPECT_EQ(std::vector<unsigned char>(unpacked_owned.get(),
-                                         unpacked_owned.get() + data.size()), data);
+                                       unpacked_owned.get() + data.size()),
+            data);
 
   std::vector<unsigned char> caller_out(data.size(), 0);
   unsigned char* caller_out_ptr = caller_out.data();

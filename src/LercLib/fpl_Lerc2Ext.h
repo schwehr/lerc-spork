@@ -27,59 +27,52 @@ Original coding 2021 Yuriy Yakimenko
 
 #include <cstdlib>
 #include <vector>
+
+#include "Defines.h"
 #include "fpl_Predictor.h"
 #include "fpl_UnitTypes.h"
-#include "Defines.h"
 
 NAMESPACE_LERC_START
 
-class LosslessFPCompression
-{
-private:
-
-  struct outBlockBuffer
-  {
+class LosslessFPCompression {
+ private:
+  struct outBlockBuffer {
     signed char* compressed;
-    uint32_t compressed_size; // assuming that tile single byte-plane compressed size will not exceed 32 bits.
+    uint32_t compressed_size;  // assuming that tile single byte-plane
+                               // compressed size will not exceed 32 bits.
 
-    unsigned char byte_index; // we store byte index in case we decide to parallelize processing
-                              // and byte planes end up not in strict order.
+    unsigned char
+        byte_index;  // we store byte index in case we decide to parallelize
+                     // processing and byte planes end up not in strict order.
     unsigned char best_level;
 
-    outBlockBuffer()
-    {
+    outBlockBuffer() {
       compressed = nullptr;
       compressed_size = 0;
       byte_index = 0;
       best_level = 0;
     }
 
-    outBlockBuffer(const outBlockBuffer&) = delete;             // disable copy constructor
-    outBlockBuffer& operator=(const outBlockBuffer&) = delete;  // disable assignment
+    outBlockBuffer(const outBlockBuffer&) = delete;  // disable copy constructor
+    outBlockBuffer& operator=(const outBlockBuffer&) =
+        delete;  // disable assignment
 
-    ~outBlockBuffer()
-    {
-      free(compressed);
-    }
+    ~outBlockBuffer() { free(compressed); }
   };
 
-  struct compressedDataSlice
-  {
+  struct compressedDataSlice {
     std::vector<outBlockBuffer*> m_buffers;
     unsigned char m_predictor_code;
 
-    compressedDataSlice()
-    {
-      m_predictor_code = PREDICTOR_UNKNOWN;
-    }
+    compressedDataSlice() { m_predictor_code = PREDICTOR_UNKNOWN; }
 
-    compressedDataSlice(const compressedDataSlice&) = delete;             // disable copy constructor
-    compressedDataSlice& operator=(const compressedDataSlice&) = delete;  // disable assignment
+    compressedDataSlice(const compressedDataSlice&) =
+        delete;  // disable copy constructor
+    compressedDataSlice& operator=(const compressedDataSlice&) =
+        delete;  // disable assignment
 
-    ~compressedDataSlice()
-    {
-      for (auto b : m_buffers)
-      {
+    ~compressedDataSlice() {
+      for (auto b : m_buffers) {
         delete b;
       }
 
@@ -87,27 +80,34 @@ private:
     }
   };
 
-  compressedDataSlice * m_data_slice;
+  compressedDataSlice* m_data_slice;
 
-  void selectInitialLinearOrCrossDelta(const UnitType type, void* pData, const int iWidth, const int iHeight,
-    int& initial_delta, bool& use_cross, bool test_first_byte_delta, size_t* stats = nullptr);
+  void selectInitialLinearOrCrossDelta(const UnitType type, void* pData,
+                                       const int iWidth, const int iHeight,
+                                       int& initial_delta, bool& use_cross,
+                                       bool test_first_byte_delta,
+                                       size_t* stats = nullptr);
 
-  bool ComputeHuffmanCodesFltSlice (const void* pInput, bool bIsDouble, int iCols, int iRows);
+  bool ComputeHuffmanCodesFltSlice(const void* pInput, bool bIsDouble,
+                                   int iCols, int iRows);
 
-  static bool DecodeHuffmanFltSlice (const unsigned char** ppByte, size_t& nBytesRemainingInOut, void* pData,
-    bool bIsDouble, int iCols, int iRows);
+  static bool DecodeHuffmanFltSlice(const unsigned char** ppByte,
+                                    size_t& nBytesRemainingInOut, void* pData,
+                                    bool bIsDouble, int iCols, int iRows);
 
-
-public:
-  LosslessFPCompression() : m_data_slice (nullptr) { }
+ public:
+  LosslessFPCompression() : m_data_slice(nullptr) {}
   ~LosslessFPCompression();
 
-  bool ComputeHuffmanCodesFlt(const void * pInput, bool nIsDouble, int iCols, int iRows, int iDepth);
+  bool ComputeHuffmanCodesFlt(const void* pInput, bool nIsDouble, int iCols,
+                              int iRows, int iDepth);
   int compressedLength() const;
-  bool EncodeHuffmanFlt(unsigned char ** ppByte) ;
+  bool EncodeHuffmanFlt(unsigned char** ppByte);
 
-  static bool DecodeHuffmanFlt(const unsigned char** ppByte, size_t& nBytesRemainingInOut, void * pData,
-    bool bIsDouble, int iCols, int iRows, int iDepth);
+  static bool DecodeHuffmanFlt(const unsigned char** ppByte,
+                               size_t& nBytesRemainingInOut, void* pData,
+                               bool bIsDouble, int iCols, int iRows,
+                               int iDepth);
 };
 
 NAMESPACE_LERC_END

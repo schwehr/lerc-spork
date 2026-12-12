@@ -26,28 +26,34 @@ Contributors:  Thomas Maurer
 
 // ---- includes ------------------------------------------------------------ ;
 
-#include <cstring>
 #include <stdlib.h>
+
+#include <cstring>
+
 #include "Image.h"
 
 NAMESPACE_LERC_START
 
-class CntZ
-{
-public:
+class CntZ {
+ public:
   float cnt, z;
-  bool operator == (const CntZ& cz) const    { return cnt == cz.cnt && z == cz.z; }
-  bool operator != (const CntZ& cz) const    { return cnt != cz.cnt || z != cz.z; }
-  void operator += (const CntZ& cz)          { cnt += cz.cnt;  z += cz.z; }
+  bool operator==(const CntZ& cz) const { return cnt == cz.cnt && z == cz.z; }
+  bool operator!=(const CntZ& cz) const { return cnt != cz.cnt || z != cz.z; }
+  void operator+=(const CntZ& cz) {
+    cnt += cz.cnt;
+    z += cz.z;
+  }
 };
 
-template< class Element >
-class TImage : public Image
-{
-public:
-  TImage() : data_(0)  {}
-  TImage(const TImage& tImg) : data_(0)  { type_ = tImg.type_;  *this = tImg; }
-  virtual ~TImage()                      { clear(); }
+template <class Element>
+class TImage : public Image {
+ public:
+  TImage() : data_(0) {}
+  TImage(const TImage& tImg) : data_(0) {
+    type_ = tImg.type_;
+    *this = tImg;
+  }
+  virtual ~TImage() { clear(); }
 
   /// assignment
   virtual TImage& operator=(const TImage& tImg);
@@ -56,41 +62,41 @@ public:
   virtual void clear();
 
   /// get data
-  Element getPixel(int row, int col) const            { return data_[row * width_ + col]; }
-  const Element& operator() (int row, int col) const  { return data_[row * width_ + col]; }
-  const Element* getData() const                      { return data_; }
+  Element getPixel(int row, int col) const { return data_[row * width_ + col]; }
+  const Element& operator()(int row, int col) const {
+    return data_[row * width_ + col];
+  }
+  const Element* getData() const { return data_; }
 
   /// set data
-  void setPixel(int row, int col, Element element)    { data_[row * width_ + col] = element; }
-  Element& operator() (int row, int col)              { return data_[row * width_ + col]; }
-  Element* getData()                                  { return data_; }
+  void setPixel(int row, int col, Element element) {
+    data_[row * width_ + col] = element;
+  }
+  Element& operator()(int row, int col) { return data_[row * width_ + col]; }
+  Element* getData() { return data_; }
 
   /// compare
-  bool operator == (const Image& img) const;
-  bool operator != (const Image& img) const           { return !operator==(img); };
+  bool operator==(const Image& img) const;
+  bool operator!=(const Image& img) const { return !operator==(img); };
 
-protected:
+ protected:
   Element* data_;
 };
 
 // -------------------------------------------------------------------------- ;
 
-template< class Element >
-bool TImage< Element >::resize(int width, int height)
-{
-  if (width <= 0 || height <= 0)
-    return false;
+template <class Element>
+bool TImage<Element>::resize(int width, int height) {
+  if (width <= 0 || height <= 0) return false;
 
-  if (width == width_ && height == height_ && data_)
-    return true;
+  if (width == width_ && height == height_ && data_) return true;
 
   free(data_);
   width_ = 0;
   height_ = 0;
 
   data_ = (Element*)malloc(sizeof(Element) * width * height);
-  if (!data_)
-    return false;
+  if (!data_) return false;
 
   width_ = width;
   height_ = height;
@@ -100,9 +106,8 @@ bool TImage< Element >::resize(int width, int height)
 
 // -------------------------------------------------------------------------- ;
 
-template< class Element >
-void TImage< Element >::clear()
-{
+template <class Element>
+void TImage<Element>::clear() {
   free(data_);
   data_ = 0;
   width_ = 0;
@@ -111,9 +116,8 @@ void TImage< Element >::clear()
 
 // -------------------------------------------------------------------------- ;
 
-template< class Element >
-TImage< Element >& TImage< Element >::operator = (const TImage& tImg)
-{
+template <class Element>
+TImage<Element>& TImage<Element>::operator=(const TImage& tImg) {
   // allow copying image to itself
   if (this == &tImg) return *this;
 
@@ -121,10 +125,9 @@ TImage< Element >& TImage< Element >::operator = (const TImage& tImg)
   // conversions are implemented in the derived classes
 
   if (!resize(tImg.getWidth(), tImg.getHeight()))
-    return *this;    // return empty image if resize fails
+    return *this;  // return empty image if resize fails
 
-  if (data_ && tImg.data_)
-  {
+  if (data_ && tImg.data_) {
     memcpy(data_, tImg.data_, getSize() * sizeof(Element));
     Image::operator=(tImg);
   }
@@ -134,17 +137,15 @@ TImage< Element >& TImage< Element >::operator = (const TImage& tImg)
 
 // -------------------------------------------------------------------------- ;
 
-template< class Element >
-bool TImage< Element >::operator == (const Image& img) const
-{
-  if (!Image::operator == (img)) return false;
+template <class Element>
+bool TImage<Element>::operator==(const Image& img) const {
+  if (!Image::operator==(img)) return false;
 
   const Element* ptr0 = getData();
   const Element* ptr1 = ((const TImage&)img).getData();
   int cnt = getSize();
   while (cnt--)
-    if (*ptr0++ != *ptr1++)
-      return false;
+    if (*ptr0++ != *ptr1++) return false;
 
   return true;
 }

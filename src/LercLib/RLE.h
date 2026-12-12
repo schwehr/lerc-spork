@@ -25,6 +25,7 @@ Contributors:  Thomas Maurer
 #define RLE_H
 
 #include <cstddef>
+
 #include "Defines.h"
 
 NAMESPACE_LERC_START
@@ -39,9 +40,8 @@ NAMESPACE_LERC_START
  *    ((n + (n + 1) * 2 / 32767 + 2) / n) ~= (1 + 2 / 32767) ~= 1.00006
  */
 
-class RLE
-{
-public:
+class RLE {
+ public:
   RLE() : m_minNumEven(5) {}
   ~RLE() {}
 
@@ -49,22 +49,23 @@ public:
 
   // when done, call
   // delete[] *arrRLE;
-  bool compress(const Byte* arr, size_t numBytes,
-    Byte** arrRLE, size_t& numBytesRLE, bool verify = false) const noexcept;
+  bool compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
+                size_t& numBytesRLE, bool verify = false) const noexcept;
 
   // when done, call
   // delete[] *arr;
-  static bool decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte** arr, size_t& numBytes) noexcept;
+  static bool decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte** arr,
+                         size_t& numBytes) noexcept;
 
   // arr already allocated, just fill
-  static bool decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte* arr, size_t arrSize);
+  static bool decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte* arr,
+                         size_t arrSize);
 
-protected:
+ protected:
   int m_minNumEven;
 
   static void writeCount(short cnt, Byte** ppCnt, Byte** ppDst);
   static short readCount(const Byte** ppCnt);
-
 };
 
 NAMESPACE_LERC_END

@@ -25,26 +25,29 @@ Contributors:  Thomas Maurer
 #define BITSTUFFER_H
 
 #include <vector>
+
 #include "../Defines.h"
 
 NAMESPACE_LERC_START
 
-/** Bit stuffer, for reading unsigned int arrays compressed lossless in the oldest Lerc1 version
-*
-*/
+/** Bit stuffer, for reading unsigned int arrays compressed lossless in the
+ * oldest Lerc1 version
+ *
+ */
 
-class BitStuffer
-{
-public:
-  BitStuffer()  {}
-  virtual ~BitStuffer()  {}
+class BitStuffer {
+ public:
+  BitStuffer() {}
+  virtual ~BitStuffer() {}
 
-  bool read(const Byte** ppByte, size_t& nBytesRemaining, std::vector<unsigned int>& dataVec, size_t maxElementCount) const;
+  bool read(const Byte** ppByte, size_t& nBytesRemaining,
+            std::vector<unsigned int>& dataVec, size_t maxElementCount) const;
 
-protected:
-  mutable std::vector<unsigned int>  m_tmpBitStuffVec;
+ protected:
+  mutable std::vector<unsigned int> m_tmpBitStuffVec;
 
-  static bool readUInt(const Byte** ppByte, size_t& nBytesRemaining, unsigned int& k, int numBytes);  // numBytes = 1, 2, or 4
+  static bool readUInt(const Byte** ppByte, size_t& nBytesRemaining,
+                       unsigned int& k, int numBytes);  // numBytes = 1, 2, or 4
   static unsigned int numTailBytesNotNeeded(unsigned int numElem, int numBits);
 };
 

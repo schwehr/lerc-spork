@@ -24,14 +24,14 @@
 
 #include "fpl_UnitTypes.h"
 
+#include <gtest/gtest.h>
+
 #include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <vector>
-
-#include <gtest/gtest.h>
 
 namespace lerc {
 namespace {

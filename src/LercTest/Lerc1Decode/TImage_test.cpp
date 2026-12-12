@@ -21,9 +21,10 @@
 
 #include "Lerc1Decode/TImage.hpp"
 
+#include <gtest/gtest.h>
+
 #include <string>
 
-#include <gtest/gtest.h>
 #include "Defines.h"
 #include "Lerc1Decode/Image.h"
 

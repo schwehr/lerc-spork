@@ -25,6 +25,8 @@
 
 #include "BitStuffer2.h"
 
+#include <gtest/gtest.h>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -32,7 +34,6 @@
 #include <utility>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include "Defines.h"
 #include "lerc_private_test_util.h"
 #include "lerc_test_util.h"
@@ -87,7 +88,9 @@ TEST(BitStuffer2Test, EncodeDecodeSimpleZeroBitsAndVariedElementCounts) {
   std::size_t rem = zero_blob.size();
   ASSERT_TRUE(bs.Decode(&zero_src, rem, decoded, zeros.size(), 4));
   EXPECT_EQ(0U, rem);
-  for (const auto& v : decoded) { EXPECT_EQ(kSentinel, v); };
+  for (const auto& v : decoded) {
+    EXPECT_EQ(kSentinel, v);
+  };
 
   // 2. Round-trip small (<256), medium (256..65535), and large (65536) counts
   //    plus varied bit-widths (1, 5, 13, 31) for both version 2 and version 4.

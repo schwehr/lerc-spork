@@ -87,7 +87,8 @@ struct AlignedBitStuffer2Stream {
 }
 
 [[nodiscard]] inline bool AppendEncodedSimpleV2(
-    std::vector<LercNS::Byte>& out, std::initializer_list<unsigned int> values) {
+    std::vector<LercNS::Byte>& out,
+    std::initializer_list<unsigned int> values) {
   return AppendEncodedSimpleV2(
       out, std::span<const unsigned int>(values.begin(), values.size()));
 }

@@ -21,11 +21,12 @@
 
 #include "Lerc1Decode/BitStuffer.h"
 
+#include <gtest/gtest.h>
+
 #include <array>
 #include <cstddef>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include "Defines.h"
 #include "lerc_private_test_util.h"
 #include "lerc_test_util.h"
@@ -62,8 +63,7 @@ TEST(BitStufferTest, RoundTripZeroBitsAndMultipleBitWidthsAndTailSizes) {
     const Byte* ptr = encoded.data();
     std::size_t n_bytes_remaining = encoded.byte_length;
     std::vector<unsigned int> decoded;
-    ASSERT_TRUE(
-        decoder.read(&ptr, n_bytes_remaining, decoded, zeros.size()));
+    ASSERT_TRUE(decoder.read(&ptr, n_bytes_remaining, decoded, zeros.size()));
     EXPECT_EQ(encoded.data() + encoded.byte_length, ptr);
     EXPECT_EQ(0U, n_bytes_remaining);
     EXPECT_EQ(decoded, zeros);
@@ -75,7 +75,9 @@ TEST(BitStufferTest, RoundTripZeroBitsAndMultipleBitWidthsAndTailSizes) {
         decoder.read(&stale_ptr, stale_remaining, prefilled, zeros.size()));
     EXPECT_EQ(encoded.data() + encoded.byte_length, stale_ptr);
     EXPECT_EQ(0U, stale_remaining);
-    for (const auto& v : prefilled) { EXPECT_EQ(kSentinel, v); };
+    for (const auto& v : prefilled) {
+      EXPECT_EQ(kSentinel, v);
+    };
   }
 
   // 2. Odd & even bit widths exercising numTailBytesNotNeeded (0, 1, 2, 3),
@@ -190,7 +192,8 @@ TEST(BitStufferTest, ErrorGuardsAndProtectedHelpers) {
     EXPECT_FALSE(decoder.read(&ptr, n_bytes_remaining, out, values.size()));
   }
 
-  // 4. Protected readUInt invalid width, bounds check, and numTailBytesNotNeeded
+  // 4. Protected readUInt invalid width, bounds check, and
+  // numTailBytesNotNeeded
   //    table checks.
   constexpr std::array<Byte, 4> kDummy = {1, 2, 3, 4};
   const Byte* uptr = kDummy.data();

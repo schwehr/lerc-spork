@@ -20,15 +20,16 @@
 
 #include "Lerc2.h"
 
+#include <gtest/gtest.h>
+
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <type_traits>
 #include <vector>
 
-#include <gtest/gtest.h>
-#include <span>
 #include "BitMask.h"
 #include "Defines.h"
 #include "RLE.h"
@@ -182,7 +183,9 @@ void ExpectAllScalarRoundTrip(int version, Lerc2::DataType expected_dt) {
   std::vector<T> dst(kRows * kCols, static_cast<T>(99));
   std::vector<Byte> out_mask(mask.Size(), 0);
   ASSERT_TRUE(DecodeBlob(blob, dst.data(), out_mask.data()));
-  EXPECT_EQ(out_mask, (std::vector<typename std::decay_t<decltype(out_mask)>::value_type>(mask.Bits(), (mask.Bits()) + (mask.Size()))));
+  EXPECT_EQ(out_mask,
+            (std::vector<typename std::decay_t<decltype(out_mask)>::value_type>(
+                mask.Bits(), (mask.Bits()) + (mask.Size()))));
 
   for (int k = 0; k < kRows * kCols; ++k) {
     if (!mask.IsValid(k)) {
@@ -372,8 +375,13 @@ TEST(Lerc2Test, EmptyConstMultiDepthConstAndUnencodedMask) {
     std::vector<float> dst(128, 7.0f);
     std::vector<Byte> out_mask(empty_mask.Size(), 0xFF);
     ASSERT_TRUE(DecodeBlob(blob, dst.data(), out_mask.data()));
-    for (const auto& v : dst) { EXPECT_FLOAT_EQ(0.0f, v); };
-    EXPECT_EQ(out_mask, (std::vector<typename std::decay_t<decltype(out_mask)>::value_type>(empty_mask.Bits(), (empty_mask.Bits()) + (empty_mask.Size()))));
+    for (const auto& v : dst) {
+      EXPECT_FLOAT_EQ(0.0f, v);
+    };
+    EXPECT_EQ(
+        out_mask,
+        (std::vector<typename std::decay_t<decltype(out_mask)>::value_type>(
+            empty_mask.Bits(), (empty_mask.Bits()) + (empty_mask.Size()))));
   }
 
   // 2. Single-value constant image with encodeMask = false.

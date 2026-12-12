@@ -21,6 +21,8 @@
 
 #include "fpl_Lerc2Ext.h"
 
+#include <gtest/gtest.h>
+
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -29,7 +31,6 @@
 #include <type_traits>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include "fpl_Predictor.h"
 #include "lerc_test_util.h"
 
@@ -295,12 +296,18 @@ TEST(FplLerc2ExtTest, DecodeRejectsMalformedPlaneZeroHeadersAndCoversHelpers) {
   unsigned char raw_seq[] = {5, 1, 2, 1};
   OwnedMallocBytes level0(restoreSequence(raw_seq, sizeof(raw_seq), 0, true));
   ASSERT_NE(nullptr, level0.get());
-  EXPECT_EQ(std::vector<unsigned char>(level0.get(), level0.get() + 4), (std::vector<typename std::decay_t<decltype(std::vector<unsigned char>(level0.get(), level0.get() + 4))>::value_type>{5, 1, 2, 1}));
+  EXPECT_EQ(
+      std::vector<unsigned char>(level0.get(), level0.get() + 4),
+      (std::vector<typename std::decay_t<decltype(std::vector<unsigned char>(
+           level0.get(), level0.get() + 4))>::value_type>{5, 1, 2, 1}));
 
   OwnedMallocBytes level2(restoreSequence(raw_seq, sizeof(raw_seq), 2, true));
   ASSERT_NE(nullptr, level2.get());
   // Original {5, 6, 9, 13}: 1st diff {5, 1, 3, 4}, 2nd diff {5, 1, 2, 1}.
-  EXPECT_EQ(std::vector<unsigned char>(level2.get(), level2.get() + 4), (std::vector<typename std::decay_t<decltype(std::vector<unsigned char>(level2.get(), level2.get() + 4))>::value_type>{5, 6, 9, 13}));
+  EXPECT_EQ(
+      std::vector<unsigned char>(level2.get(), level2.get() + 4),
+      (std::vector<typename std::decay_t<decltype(std::vector<unsigned char>(
+           level2.get(), level2.get() + 4))>::value_type>{5, 6, 9, 13}));
 
   EXPECT_EQ(0, getBestLevel(raw_seq, sizeof(raw_seq), 0));
 }

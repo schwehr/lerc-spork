@@ -21,53 +21,48 @@ http://github.com/Esri/lerc/
 Contributors:  Thomas Maurer
 */
 
-#include "Defines.h"
 #include "BitMask.h"
+
 #include <new>
+
+#include "Defines.h"
 
 USING_NAMESPACE_LERC
 
 // -------------------------------------------------------------------------- ;
 
-BitMask::BitMask(const BitMask& src) : m_pBits(nullptr), m_nCols(0), m_nRows(0)
-{
+BitMask::BitMask(const BitMask& src)
+    : m_pBits(nullptr), m_nCols(0), m_nRows(0) {
   SetSize(src.m_nCols, src.m_nRows);
-  if (m_pBits && src.m_pBits)
-    memcpy(m_pBits, src.m_pBits, Size());
+  if (m_pBits && src.m_pBits) memcpy(m_pBits, src.m_pBits, Size());
 }
 
 // -------------------------------------------------------------------------- ;
 
-BitMask& BitMask::operator= (const BitMask& src)
-{
+BitMask& BitMask::operator=(const BitMask& src) {
   if (this == &src) return *this;
 
   SetSize(src.m_nCols, src.m_nRows);
-  if (m_pBits && src.m_pBits)
-    memcpy(m_pBits, src.m_pBits, Size());
+  if (m_pBits && src.m_pBits) memcpy(m_pBits, src.m_pBits, Size());
 
   return *this;
 }
 
 // -------------------------------------------------------------------------- ;
 
-bool BitMask::SetSize(int nCols, int nRows) noexcept
-{
-  if (nCols <= 0 || nRows <= 0)
-  {
+bool BitMask::SetSize(int nCols, int nRows) noexcept {
+  if (nCols <= 0 || nRows <= 0) {
     Clear();
     return (nCols == 0 && nRows == 0);
   }
 
-  if (nCols != m_nCols || nRows != m_nRows)
-  {
+  if (nCols != m_nCols || nRows != m_nRows) {
     Clear();
 
     uint64_t nPix = (uint64_t)nCols * nRows;
     uint64_t nBytes = (nPix + 7) >> 3;
-    m_pBits = new(std::nothrow) Byte[nBytes];
-    if (!m_pBits)
-      return false;
+    m_pBits = new (std::nothrow) Byte[nBytes];
+    if (!m_pBits) return false;
 
     memset(m_pBits, 0, nBytes);  // init
 
@@ -80,14 +75,12 @@ bool BitMask::SetSize(int nCols, int nRows) noexcept
 
 // -------------------------------------------------------------------------- ;
 
-int64_t BitMask::CountValidBits() const
-{
+int64_t BitMask::CountValidBits() const {
   const Byte numBitsHB[16] = {0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4};
   const Byte* ptr = m_pBits;
   int64_t sum = 0;
   size_t i = Size();
-  while (i--)
-  {
+  while (i--) {
     sum += numBitsHB[*ptr & 15] + numBitsHB[*ptr >> 4];
     ptr++;
   }
@@ -95,16 +88,14 @@ int64_t BitMask::CountValidBits() const
   // subtract undefined bits potentially contained in the last byte
   int64_t sizeX8 = (int64_t)(Size() * 8);
   for (int64_t k = (int64_t)m_nCols * m_nRows; k < sizeX8; k++)
-    if (IsValid(k))
-      sum--;
+    if (IsValid(k)) sum--;
 
   return sum;
 }
 
 // -------------------------------------------------------------------------- ;
 
-void BitMask::Clear()
-{
+void BitMask::Clear() {
   delete[] m_pBits;
   m_pBits = nullptr;
   m_nCols = 0;
@@ -112,4 +103,3 @@ void BitMask::Clear()
 }
 
 // -------------------------------------------------------------------------- ;
-

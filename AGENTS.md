@@ -110,5 +110,6 @@ See `.github/workflows/build_wheels.yml` for staging compiled `libLerc` binaries
 - Preserve C API/ABI compatibility in `src/LercLib/include/Lerc_c_api.h` and `Lerc_types.h`, and backward decoding compatibility across LERC1 and LERC2 v1–v6. Preserve the LERC 4.2 size and overflow safety limits (2 GB/band input and compressed, 4 GB total blob).
 - Keep version numbers synchronized between `src/LercLib/include/Lerc_c_api.h` and `CMakeLists.txt` (see `HOWTO-RELEASE.md`).
 - Follow modern C++ hygiene when modifying code (`nullptr` instead of `NULL`, `reinterpret_cast`/`static_cast` instead of C-style pointer casts, checking allocation failures) while keeping diffs focused and consistent with surrounding code.
+- Format C/C++ files under `src/` using `.clang-format` (Google style) via `pre-commit run clang-format --all-files`.
 - Do not commit build artifacts into `build/` or `bin/`; do not run `git commit` unless requested.
 - Always use [Conventional Commits](https://www.conventionalcommits.org/) style for commit messages (`<type>[optional scope][!]: <description>`, e.g., `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `build:`, `ci:`, `perf:`). Keep the description concise and imperative; note breaking changes with `!` and/or a `BREAKING CHANGE:` footer.

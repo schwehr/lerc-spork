@@ -20,13 +20,14 @@
 
 #include "RLE.h"
 
+#include <gtest/gtest.h>
+
 #include <array>
 #include <cstddef>
 #include <memory>
 #include <numeric>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include "Defines.h"
 
 namespace lerc {
@@ -129,14 +130,20 @@ TEST(RleTest, MixedOddEvenAndShortRepeatRunsRoundTripWithVerify) {
   std::unique_ptr<Byte[]> owned_out(raw_out);
   ASSERT_TRUE(dec_ok);
   ASSERT_EQ(even_ends.size(), out_size);
-  EXPECT_EQ(std::vector<Byte>(owned_out.get(), owned_out.get() + out_size), even_ends);
+  EXPECT_EQ(std::vector<Byte>(owned_out.get(), owned_out.get() + out_size),
+            even_ends);
 
   // Verify pre-allocated decompress succeeds when capacity exceeds out_size.
   std::vector<Byte> prealloc(input.size() + 4, 0xCC);
   ASSERT_TRUE(RLE::decompress(owned_rle.get(), rle_size, prealloc.data(),
                               prealloc.size()));
-  EXPECT_EQ(std::vector<Byte>(prealloc.begin(), prealloc.begin() + input.size()), input);
-  for (const auto& v : std::vector<Byte>(prealloc.begin() + input.size(), prealloc.end())) { EXPECT_EQ(0xCC, v); };
+  EXPECT_EQ(
+      std::vector<Byte>(prealloc.begin(), prealloc.begin() + input.size()),
+      input);
+  for (const auto& v :
+       std::vector<Byte>(prealloc.begin() + input.size(), prealloc.end())) {
+    EXPECT_EQ(0xCC, v);
+  };
 }
 
 TEST(RleTest, SplitsOddAndEvenRunsExceedingMaxShortCounter) {
@@ -180,8 +187,10 @@ TEST(RleTest, SplitsOddAndEvenRunsExceedingMaxShortCounter) {
   std::unique_ptr<Byte[]> owned_even_out(raw_even_out);
   ASSERT_TRUE(even_dec_ok);
   ASSERT_EQ(kLongEvenLen, even_out_size);
-  for (const auto& v : std::vector<Byte>(owned_even_out.get(),
-                                owned_even_out.get() + even_out_size)) { EXPECT_EQ(0x3C, v); };
+  for (const auto& v : std::vector<Byte>(
+           owned_even_out.get(), owned_even_out.get() + even_out_size)) {
+    EXPECT_EQ(0x3C, v);
+  };
 }
 
 TEST(RleTest, DecompressRejectsInvalidStreamsTruncationsAndSmallBuffers) {
@@ -234,7 +243,9 @@ TEST(RleTest, DecompressRejectsInvalidStreamsTruncationsAndSmallBuffers) {
   std::vector<Byte> zero_cnt_out(4, 0x99);
   EXPECT_TRUE(RLE::decompress(kZeroCountStream.data(), kZeroCountStream.size(),
                               zero_cnt_out.data(), zero_cnt_out.size()));
-  for (const auto& v : zero_cnt_out) { EXPECT_EQ(0x99, v); };
+  for (const auto& v : zero_cnt_out) {
+    EXPECT_EQ(0x99, v);
+  };
 }
 
 }  // namespace

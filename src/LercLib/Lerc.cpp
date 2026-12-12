@@ -21,16 +21,18 @@ http://github.com/Esri/lerc/
 Contributors:  Thomas Maurer
 */
 
-#include "Defines.h"
 #include "Lerc.h"
-#include "Lerc2.h"
+
 #include <cstring>
 #include <functional>
 #include <limits>
 #include <typeinfo>
 
+#include "Defines.h"
+#include "Lerc2.h"
+
 #ifdef HAVE_LERC1_DECODE
-  #include "Lerc1Decode/CntZImage.h"
+#include "Lerc1Decode/CntZImage.h"
 #endif
 
 using namespace std;
@@ -38,24 +40,38 @@ USING_NAMESPACE_LERC
 
 // -------------------------------------------------------------------------- ;
 
-ErrCode Lerc::ComputeCompressedSize(const void* pData, int version, DataType dt, int nDepth, int nCols, int nRows, int nBands,
-  int nMasks, const Byte* pValidBytes, double maxZErr, unsigned int& numBytesNeeded, const unsigned char* pUsesNoData, const double* noDataValues)
-{
-#define LERC_ARG_1 version, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr, numBytesNeeded, pUsesNoData, noDataValues
+ErrCode Lerc::ComputeCompressedSize(const void* pData, int version, DataType dt,
+                                    int nDepth, int nCols, int nRows,
+                                    int nBands, int nMasks,
+                                    const Byte* pValidBytes, double maxZErr,
+                                    unsigned int& numBytesNeeded,
+                                    const unsigned char* pUsesNoData,
+                                    const double* noDataValues) {
+#define LERC_ARG_1                                                     \
+  version, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr, \
+      numBytesNeeded, pUsesNoData, noDataValues
 
-  switch (dt)
-  {
-  case DT_Char:    return ComputeCompressedSizeTempl((const signed char*)pData, LERC_ARG_1);
-  case DT_Byte:    return ComputeCompressedSizeTempl((const Byte*)pData, LERC_ARG_1);
-  case DT_Short:   return ComputeCompressedSizeTempl((const short*)pData, LERC_ARG_1);
-  case DT_UShort:  return ComputeCompressedSizeTempl((const unsigned short*)pData, LERC_ARG_1);
-  case DT_Int:     return ComputeCompressedSizeTempl((const int*)pData, LERC_ARG_1);
-  case DT_UInt:    return ComputeCompressedSizeTempl((const unsigned int*)pData, LERC_ARG_1);
-  case DT_Float:   return ComputeCompressedSizeTempl((const float*)pData, LERC_ARG_1);
-  case DT_Double:  return ComputeCompressedSizeTempl((const double*)pData, LERC_ARG_1);
+  switch (dt) {
+    case DT_Char:
+      return ComputeCompressedSizeTempl((const signed char*)pData, LERC_ARG_1);
+    case DT_Byte:
+      return ComputeCompressedSizeTempl((const Byte*)pData, LERC_ARG_1);
+    case DT_Short:
+      return ComputeCompressedSizeTempl((const short*)pData, LERC_ARG_1);
+    case DT_UShort:
+      return ComputeCompressedSizeTempl((const unsigned short*)pData,
+                                        LERC_ARG_1);
+    case DT_Int:
+      return ComputeCompressedSizeTempl((const int*)pData, LERC_ARG_1);
+    case DT_UInt:
+      return ComputeCompressedSizeTempl((const unsigned int*)pData, LERC_ARG_1);
+    case DT_Float:
+      return ComputeCompressedSizeTempl((const float*)pData, LERC_ARG_1);
+    case DT_Double:
+      return ComputeCompressedSizeTempl((const double*)pData, LERC_ARG_1);
 
-  default:
-    return ErrCode::WrongParam;
+    default:
+      return ErrCode::WrongParam;
   }
 
 #undef LERC_ARG_1
@@ -63,25 +79,36 @@ ErrCode Lerc::ComputeCompressedSize(const void* pData, int version, DataType dt,
 
 // -------------------------------------------------------------------------- ;
 
-ErrCode Lerc::Encode(const void* pData, int version, DataType dt, int nDepth, int nCols, int nRows, int nBands,
-  int nMasks, const Byte* pValidBytes, double maxZErr, Byte* pBuffer, unsigned int numBytesBuffer,
-  unsigned int& numBytesWritten, const unsigned char* pUsesNoData, const double* noDataValues)
-{
-#define LERC_ARG_2 version, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr, pBuffer, numBytesBuffer, numBytesWritten, pUsesNoData, noDataValues
+ErrCode Lerc::Encode(const void* pData, int version, DataType dt, int nDepth,
+                     int nCols, int nRows, int nBands, int nMasks,
+                     const Byte* pValidBytes, double maxZErr, Byte* pBuffer,
+                     unsigned int numBytesBuffer, unsigned int& numBytesWritten,
+                     const unsigned char* pUsesNoData,
+                     const double* noDataValues) {
+#define LERC_ARG_2                                                     \
+  version, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr, \
+      pBuffer, numBytesBuffer, numBytesWritten, pUsesNoData, noDataValues
 
-  switch (dt)
-  {
-  case DT_Char:    return EncodeTempl((const signed char*)pData, LERC_ARG_2);
-  case DT_Byte:    return EncodeTempl((const Byte*)pData, LERC_ARG_2);
-  case DT_Short:   return EncodeTempl((const short*)pData, LERC_ARG_2);
-  case DT_UShort:  return EncodeTempl((const unsigned short*)pData, LERC_ARG_2);
-  case DT_Int:     return EncodeTempl((const int*)pData, LERC_ARG_2);
-  case DT_UInt:    return EncodeTempl((const unsigned int*)pData, LERC_ARG_2);
-  case DT_Float:   return EncodeTempl((const float*)pData, LERC_ARG_2);
-  case DT_Double:  return EncodeTempl((const double*)pData, LERC_ARG_2);
+  switch (dt) {
+    case DT_Char:
+      return EncodeTempl((const signed char*)pData, LERC_ARG_2);
+    case DT_Byte:
+      return EncodeTempl((const Byte*)pData, LERC_ARG_2);
+    case DT_Short:
+      return EncodeTempl((const short*)pData, LERC_ARG_2);
+    case DT_UShort:
+      return EncodeTempl((const unsigned short*)pData, LERC_ARG_2);
+    case DT_Int:
+      return EncodeTempl((const int*)pData, LERC_ARG_2);
+    case DT_UInt:
+      return EncodeTempl((const unsigned int*)pData, LERC_ARG_2);
+    case DT_Float:
+      return EncodeTempl((const float*)pData, LERC_ARG_2);
+    case DT_Double:
+      return EncodeTempl((const double*)pData, LERC_ARG_2);
 
-  default:
-    return ErrCode::WrongParam;
+    default:
+      return ErrCode::WrongParam;
   }
 
 #undef LERC_ARG_2
@@ -89,8 +116,9 @@ ErrCode Lerc::Encode(const void* pData, int version, DataType dt, int nDepth, in
 
 // -------------------------------------------------------------------------- ;
 
-ErrCode Lerc::GetLercInfo(const Byte* pLercBlob, unsigned int numBytesBlob, struct LercInfo& lercInfo, double* pMins, double* pMaxs, size_t nElem)
-{
+ErrCode Lerc::GetLercInfo(const Byte* pLercBlob, unsigned int numBytesBlob,
+                          struct LercInfo& lercInfo, double* pMins,
+                          double* pMaxs, size_t nElem) {
   lercInfo.RawInit();
 
   // first try Lerc2
@@ -98,17 +126,17 @@ ErrCode Lerc::GetLercInfo(const Byte* pLercBlob, unsigned int numBytesBlob, stru
   bool bHasMask = false;
   int nMasks = 0;
 
-  if (Lerc2::GetHeaderInfo(pLercBlob, numBytesBlob, lerc2Info, bHasMask))
-  {
-    if (lerc2Info.blobSize < 0)
-      return ErrCode::Failed;
+  if (Lerc2::GetHeaderInfo(pLercBlob, numBytesBlob, lerc2Info, bHasMask)) {
+    if (lerc2Info.blobSize < 0) return ErrCode::Failed;
 
     lercInfo.version = lerc2Info.version;
     lercInfo.nDepth = lerc2Info.nDepth;
     lercInfo.nCols = lerc2Info.nCols;
     lercInfo.nRows = lerc2Info.nRows;
-    lercInfo.numValidPixel = lerc2Info.numValidPixel;    // for 1st band
-    lercInfo.blobSize = (unsigned int)lerc2Info.blobSize;  // blob size per band is in [0 .. 2 GB]
+    lercInfo.numValidPixel = lerc2Info.numValidPixel;  // for 1st band
+    lercInfo.blobSize =
+        (unsigned int)
+            lerc2Info.blobSize;  // blob size per band is in [0 .. 2 GB]
     lercInfo.dt = (DataType)lerc2Info.dt;
     lercInfo.zMin = lerc2Info.zMin;
     lercInfo.zMax = lerc2Info.zMax;
@@ -117,104 +145,117 @@ ErrCode Lerc::GetLercInfo(const Byte* pLercBlob, unsigned int numBytesBlob, stru
 
     bool bTryNextBlob = (lerc2Info.version <= 5) || (lerc2Info.nBlobsMore > 0);
 
-    if (bHasMask || lercInfo.numValidPixel == 0)
-      nMasks = 1;
+    if (bHasMask || lercInfo.numValidPixel == 0) nMasks = 1;
 
-    if (pMins && pMaxs)
-    {
-      ErrCode errCode = GetRanges(pLercBlob, numBytesBlob, 0, lerc2Info, pMins, pMaxs, nElem);    // band 0
-      if (errCode != ErrCode::Ok)
-        return errCode;
+    if (pMins && pMaxs) {
+      ErrCode errCode = GetRanges(pLercBlob, numBytesBlob, 0, lerc2Info, pMins,
+                                  pMaxs, nElem);  // band 0
+      if (errCode != ErrCode::Ok) return errCode;
     }
 
     lercInfo.nBands = 1;
 
-    if (lercInfo.blobSize > numBytesBlob)    // truncated blob, we won't be able to read this band
+    if (lercInfo.blobSize >
+        numBytesBlob)  // truncated blob, we won't be able to read this band
       return ErrCode::Failed;
 
     struct Lerc2::HeaderInfo hdInfo;
-    while (bTryNextBlob && Lerc2::GetHeaderInfo(pLercBlob + lercInfo.blobSize, numBytesBlob - lercInfo.blobSize, hdInfo, bHasMask))
-    {
-      if (hdInfo.nDepth != lercInfo.nDepth
-        || hdInfo.nCols != lercInfo.nCols
-        || hdInfo.nRows != lercInfo.nRows
-        || (int)hdInfo.dt != (int)lercInfo.dt
-        || hdInfo.blobSize < 0)
-      {
+    while (bTryNextBlob &&
+           Lerc2::GetHeaderInfo(pLercBlob + lercInfo.blobSize,
+                                numBytesBlob - lercInfo.blobSize, hdInfo,
+                                bHasMask)) {
+      if (hdInfo.nDepth != lercInfo.nDepth || hdInfo.nCols != lercInfo.nCols ||
+          hdInfo.nRows != lercInfo.nRows ||
+          (int)hdInfo.dt != (int)lercInfo.dt || hdInfo.blobSize < 0) {
         return ErrCode::Failed;
       }
 
       bTryNextBlob = (hdInfo.version <= 5) || (hdInfo.nBlobsMore > 0);
 
-      if (hdInfo.bPassNoDataValues)
-        lercInfo.nUsesNoDataValue++;
+      if (hdInfo.bPassNoDataValues) lercInfo.nUsesNoDataValue++;
 
-      if (bHasMask || hdInfo.numValidPixel != lercInfo.numValidPixel)    // support mask per band
+      if (bHasMask || hdInfo.numValidPixel !=
+                          lercInfo.numValidPixel)  // support mask per band
         nMasks = 2;
 
-      if ((size_t)lercInfo.blobSize > (size_t)UINT_MAX - hdInfo.blobSize)    // guard against overflow
+      if ((size_t)lercInfo.blobSize >
+          (size_t)UINT_MAX - hdInfo.blobSize)  // guard against overflow
         return ErrCode::Failed;
 
-      if ((size_t)lercInfo.blobSize + hdInfo.blobSize > (size_t)numBytesBlob)    // truncated blob, we won't be able to read this band
+      if ((size_t)lercInfo.blobSize + hdInfo.blobSize >
+          (size_t)numBytesBlob)  // truncated blob, we won't be able to read
+                                 // this band
         return ErrCode::Failed;
 
       lercInfo.zMin = min(lercInfo.zMin, hdInfo.zMin);
       lercInfo.zMax = max(lercInfo.zMax, hdInfo.zMax);
-      lercInfo.maxZError = max(lercInfo.maxZError, hdInfo.maxZError);  // with the new bitplane compression, maxZError can vary between bands
+      lercInfo.maxZError =
+          max(lercInfo.maxZError,
+              hdInfo.maxZError);  // with the new bitplane compression,
+                                  // maxZError can vary between bands
 
-      if (pMins && pMaxs)
-      {
-        ErrCode errCode = GetRanges(pLercBlob + lercInfo.blobSize, numBytesBlob - lercInfo.blobSize, lercInfo.nBands, hdInfo, pMins, pMaxs, nElem);
-        if (errCode != ErrCode::Ok)
-          return errCode;
+      if (pMins && pMaxs) {
+        ErrCode errCode = GetRanges(
+            pLercBlob + lercInfo.blobSize, numBytesBlob - lercInfo.blobSize,
+            lercInfo.nBands, hdInfo, pMins, pMaxs, nElem);
+        if (errCode != ErrCode::Ok) return errCode;
       }
 
       lercInfo.blobSize += hdInfo.blobSize;
       lercInfo.nBands++;
-      lercInfo.numValidPixel = max(lercInfo.numValidPixel, hdInfo.numValidPixel);  // max numValidPixels per band
+      lercInfo.numValidPixel =
+          max(lercInfo.numValidPixel,
+              hdInfo.numValidPixel);  // max numValidPixels per band
     }
 
     lercInfo.nMasks = nMasks > 1 ? lercInfo.nBands : nMasks;
-    
+
     if (lercInfo.nUsesNoDataValue > 0)
-      lercInfo.nUsesNoDataValue = lercInfo.nBands;    // if there is any noData used in any band, allow for different noData per band
+      lercInfo.nUsesNoDataValue =
+          lercInfo.nBands;  // if there is any noData used in any band, allow
+                            // for different noData per band
 
     return ErrCode::Ok;
   }
 
-
 #ifdef HAVE_LERC1_DECODE
   // only if not Lerc2, try legacy Lerc1
-  unsigned int numBytesHeaderBand0 = CntZImage::computeNumBytesNeededToReadHeader(false);
-  unsigned int numBytesHeaderBand1 = CntZImage::computeNumBytesNeededToReadHeader(true);
+  unsigned int numBytesHeaderBand0 =
+      CntZImage::computeNumBytesNeededToReadHeader(false);
+  unsigned int numBytesHeaderBand1 =
+      CntZImage::computeNumBytesNeededToReadHeader(true);
   const Byte* pByte = pLercBlob;
 
-  lercInfo.zMin =  FLT_MAX;
+  lercInfo.zMin = FLT_MAX;
   lercInfo.zMax = -FLT_MAX;
 
   CntZImage cntZImg;
-  if (numBytesHeaderBand0 <= numBytesBlob && cntZImg.read(&pByte, pLercBlob + numBytesBlob, 1e12, true))    // read just the header
+  if (numBytesHeaderBand0 <= numBytesBlob &&
+      cntZImg.read(&pByte, pLercBlob + numBytesBlob, 1e12,
+                   true))  // read just the header
   {
     size_t nBytesRead = pByte - pLercBlob;
     size_t nBytesNeeded = 10 + 4 * sizeof(int) + 1 * sizeof(double);
 
-    if (nBytesRead < nBytesNeeded)
-      return ErrCode::Failed;
+    if (nBytesRead < nBytesNeeded) return ErrCode::Failed;
 
     const Byte* ptr = pLercBlob;
     ptr += 10 + 2 * sizeof(int);
 
     int height(0), width(0);
-    memcpy(&height, ptr, sizeof(int));  ptr += sizeof(int);
-    memcpy(&width,  ptr, sizeof(int));  ptr += sizeof(int);
+    memcpy(&height, ptr, sizeof(int));
+    ptr += sizeof(int);
+    memcpy(&width, ptr, sizeof(int));
+    ptr += sizeof(int);
     double maxZErrorInFile(0);
     memcpy(&maxZErrorInFile, ptr, sizeof(double));
 
-    if (height < 0 || width < 0 || height > 40000 || width > 40000)  // guard against bogus numbers; size limitation for old Lerc1
+    if (height < 0 || width < 0 || height > 40000 ||
+        width > 40000)  // guard against bogus numbers; size limitation for old
+                        // Lerc1
       return ErrCode::Failed;
 
-    if (sizeof(CntZ) * height * width > (size_t)INT_MAX)
-      return ErrCode::Failed;
+    if (sizeof(CntZ) * height * width > (size_t)INT_MAX) return ErrCode::Failed;
 
     lercInfo.nDepth = 1;
     lercInfo.nCols = width;
@@ -225,24 +266,27 @@ ErrCode Lerc::GetLercInfo(const Byte* pLercBlob, unsigned int numBytesBlob, stru
     pByte = pLercBlob;
     bool onlyZPart = false;
 
-    while (lercInfo.blobSize + numBytesHeaderBand1 < numBytesBlob)    // means there could be another band
+    while (lercInfo.blobSize + numBytesHeaderBand1 <
+           numBytesBlob)  // means there could be another band
     {
-      if (!cntZImg.read(&pByte, pLercBlob + numBytesBlob, 1e12, false, onlyZPart))
-        return (lercInfo.nBands > 0) ? ErrCode::Ok : ErrCode::Failed;    // no other band, we are done
+      if (!cntZImg.read(&pByte, pLercBlob + numBytesBlob, 1e12, false,
+                        onlyZPart))
+        return (lercInfo.nBands > 0)
+                   ? ErrCode::Ok
+                   : ErrCode::Failed;  // no other band, we are done
 
       onlyZPart = true;
       lercInfo.blobSize = (int)(pByte - pLercBlob);
 
-      // now that we have decoded it, we can go the extra mile and collect some extra info
+      // now that we have decoded it, we can go the extra mile and collect some
+      // extra info
       int numValidPixels = 0;
-      float zMin =  FLT_MAX;
+      float zMin = FLT_MAX;
       float zMax = -FLT_MAX;
 
-      for (int i = 0; i < height; i++)
-      {
+      for (int i = 0; i < height; i++) {
         for (int j = 0; j < width; j++)
-          if (cntZImg(i, j).cnt > 0)
-          {
+          if (cntZImg(i, j).cnt > 0) {
             numValidPixels++;
             float z = cntZImg(i, j).z;
             zMax = max(zMax, z);
@@ -250,15 +294,15 @@ ErrCode Lerc::GetLercInfo(const Byte* pLercBlob, unsigned int numBytesBlob, stru
           }
       }
 
-      lercInfo.numValidPixel = max(lercInfo.numValidPixel, numValidPixels);  // max numValidPixels per band
+      lercInfo.numValidPixel =
+          max(lercInfo.numValidPixel,
+              numValidPixels);  // max numValidPixels per band
       lercInfo.zMin = std::min(lercInfo.zMin, (double)zMin);
       lercInfo.zMax = std::max(lercInfo.zMax, (double)zMax);
       lercInfo.nMasks = numValidPixels < width * height ? 1 : 0;
 
-      if (pMins && pMaxs)
-      {
-        if ((size_t)lercInfo.nBands >= nElem)
-          return ErrCode::BufferTooSmall;
+      if (pMins && pMaxs) {
+        if ((size_t)lercInfo.nBands >= nElem) return ErrCode::BufferTooSmall;
 
         pMins[lercInfo.nBands] = zMin;
         pMaxs[lercInfo.nBands] = zMax;
@@ -276,24 +320,34 @@ ErrCode Lerc::GetLercInfo(const Byte* pLercBlob, unsigned int numBytesBlob, stru
 
 // -------------------------------------------------------------------------- ;
 
-ErrCode Lerc::Decode(const Byte* pLercBlob, unsigned int numBytesBlob, int nMasks, Byte* pValidBytes,
-  int nDepth, int nCols, int nRows, int nBands, DataType dt, void* pData, unsigned char* pUsesNoData, double* noDataValues)
-{
-#define LERC_ARG_3 pLercBlob, numBytesBlob, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, pUsesNoData, noDataValues
+ErrCode Lerc::Decode(const Byte* pLercBlob, unsigned int numBytesBlob,
+                     int nMasks, Byte* pValidBytes, int nDepth, int nCols,
+                     int nRows, int nBands, DataType dt, void* pData,
+                     unsigned char* pUsesNoData, double* noDataValues) {
+#define LERC_ARG_3                                                            \
+  pLercBlob, numBytesBlob, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, \
+      pUsesNoData, noDataValues
 
-  switch (dt)
-  {
-  case DT_Char:    return DecodeTempl((signed char*)pData, LERC_ARG_3);
-  case DT_Byte:    return DecodeTempl((Byte*)pData, LERC_ARG_3);
-  case DT_Short:   return DecodeTempl((short*)pData, LERC_ARG_3);
-  case DT_UShort:  return DecodeTempl((unsigned short*)pData, LERC_ARG_3);
-  case DT_Int:     return DecodeTempl((int*)pData, LERC_ARG_3);
-  case DT_UInt:    return DecodeTempl((unsigned int*)pData, LERC_ARG_3);
-  case DT_Float:   return DecodeTempl((float*)pData, LERC_ARG_3);
-  case DT_Double:  return DecodeTempl((double*)pData, LERC_ARG_3);
+  switch (dt) {
+    case DT_Char:
+      return DecodeTempl((signed char*)pData, LERC_ARG_3);
+    case DT_Byte:
+      return DecodeTempl((Byte*)pData, LERC_ARG_3);
+    case DT_Short:
+      return DecodeTempl((short*)pData, LERC_ARG_3);
+    case DT_UShort:
+      return DecodeTempl((unsigned short*)pData, LERC_ARG_3);
+    case DT_Int:
+      return DecodeTempl((int*)pData, LERC_ARG_3);
+    case DT_UInt:
+      return DecodeTempl((unsigned int*)pData, LERC_ARG_3);
+    case DT_Float:
+      return DecodeTempl((float*)pData, LERC_ARG_3);
+    case DT_Double:
+      return DecodeTempl((double*)pData, LERC_ARG_3);
 
-  default:
-    return ErrCode::WrongParam;
+    default:
+      return ErrCode::WrongParam;
   }
 
 #undef LERC_ARG_3
@@ -301,38 +355,50 @@ ErrCode Lerc::Decode(const Byte* pLercBlob, unsigned int numBytesBlob, int nMask
 
 // -------------------------------------------------------------------------- ;
 
-ErrCode Lerc::ConvertToDouble(const void* pDataIn, DataType dt, size_t nDataValues, double* pDataOut)
-{
-  switch (dt)
-  {
-  case DT_Char:    return ConvertToDoubleTempl((const signed char*)pDataIn, nDataValues, pDataOut);
-  case DT_Byte:    return ConvertToDoubleTempl((const Byte*)pDataIn, nDataValues, pDataOut);
-  case DT_Short:   return ConvertToDoubleTempl((const short*)pDataIn, nDataValues, pDataOut);
-  case DT_UShort:  return ConvertToDoubleTempl((const unsigned short*)pDataIn, nDataValues, pDataOut);
-  case DT_Int:     return ConvertToDoubleTempl((const int*)pDataIn, nDataValues, pDataOut);
-  case DT_UInt:    return ConvertToDoubleTempl((const unsigned int*)pDataIn, nDataValues, pDataOut);
-  case DT_Float:   return ConvertToDoubleTempl((const float*)pDataIn, nDataValues, pDataOut);
-  //case DT_Double:  no convert double to double
+ErrCode Lerc::ConvertToDouble(const void* pDataIn, DataType dt,
+                              size_t nDataValues, double* pDataOut) {
+  switch (dt) {
+    case DT_Char:
+      return ConvertToDoubleTempl((const signed char*)pDataIn, nDataValues,
+                                  pDataOut);
+    case DT_Byte:
+      return ConvertToDoubleTempl((const Byte*)pDataIn, nDataValues, pDataOut);
+    case DT_Short:
+      return ConvertToDoubleTempl((const short*)pDataIn, nDataValues, pDataOut);
+    case DT_UShort:
+      return ConvertToDoubleTempl((const unsigned short*)pDataIn, nDataValues,
+                                  pDataOut);
+    case DT_Int:
+      return ConvertToDoubleTempl((const int*)pDataIn, nDataValues, pDataOut);
+    case DT_UInt:
+      return ConvertToDoubleTempl((const unsigned int*)pDataIn, nDataValues,
+                                  pDataOut);
+    case DT_Float:
+      return ConvertToDoubleTempl((const float*)pDataIn, nDataValues, pDataOut);
+      // case DT_Double:  no convert double to double
 
-  default:
-    return ErrCode::WrongParam;
+    default:
+      return ErrCode::WrongParam;
   }
 }
 
 // -------------------------------------------------------------------------- ;
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-ErrCode Lerc::ComputeCompressedSizeTempl(const T* pData, int version, int nDepth, int nCols, int nRows,
-  int nBands, int nMasks, const Byte* pValidBytes, double maxZErr, unsigned int& numBytesNeeded,
-  const unsigned char* pUsesNoData, const double* noDataValues)
-{
+template <class T>
+ErrCode Lerc::ComputeCompressedSizeTempl(
+    const T* pData, int version, int nDepth, int nCols, int nRows, int nBands,
+    int nMasks, const Byte* pValidBytes, double maxZErr,
+    unsigned int& numBytesNeeded, const unsigned char* pUsesNoData,
+    const double* noDataValues) {
   numBytesNeeded = 0;
 
-  if (!pData || nDepth <= 0 || nCols <= 0 || nRows <= 0 || nBands <= 0 || maxZErr < 0)
+  if (!pData || nDepth <= 0 || nCols <= 0 || nRows <= 0 || nBands <= 0 ||
+      maxZErr < 0)
     return ErrCode::WrongParam;
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) || (nMasks > 0 && !pValidBytes))
+  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+      (nMasks > 0 && !pValidBytes))
     return ErrCode::WrongParam;
 
   if (!CheckDimensions(nDepth, nCols, nRows, sizeof(T)))
@@ -340,25 +406,22 @@ ErrCode Lerc::ComputeCompressedSizeTempl(const T* pData, int version, int nDepth
 
   unsigned int numBytesWritten = 0;
 
-  try
-  {
-    if (version >= 0 && version <= 5)
-    {
+  try {
+    if (version >= 0 && version <= 5) {
       if (pUsesNoData)
         for (int i = 0; i < nBands; i++)
-          if (pUsesNoData[i])
-            return ErrCode::WrongParam;
+          if (pUsesNoData[i]) return ErrCode::WrongParam;
 
-      return EncodeInternal_v5(pData, version, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr,
-        numBytesNeeded, nullptr, 0, numBytesWritten);
+      return EncodeInternal_v5(pData, version, nDepth, nCols, nRows, nBands,
+                               nMasks, pValidBytes, maxZErr, numBytesNeeded,
+                               nullptr, 0, numBytesWritten);
+    } else {
+      return EncodeInternal(pData, version, nDepth, nCols, nRows, nBands,
+                            nMasks, pValidBytes, maxZErr, numBytesNeeded,
+                            nullptr, 0, numBytesWritten, pUsesNoData,
+                            noDataValues);
     }
-    else
-    {
-      return EncodeInternal(pData, version, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr,
-        numBytesNeeded, nullptr, 0, numBytesWritten, pUsesNoData, noDataValues);
-    }
-  }
-  catch (...)  // catch any throw that might happen below here
+  } catch (...)  // catch any throw that might happen below here
   {
     return ErrCode::Failed;
   }
@@ -366,17 +429,22 @@ ErrCode Lerc::ComputeCompressedSizeTempl(const T* pData, int version, int nDepth
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-ErrCode Lerc::EncodeTempl(const T* pData, int version, int nDepth, int nCols, int nRows, int nBands,
-  int nMasks, const Byte* pValidBytes, double maxZErr, Byte* pBuffer, unsigned int numBytesBuffer,
-  unsigned int& numBytesWritten, const unsigned char* pUsesNoData, const double* noDataValues)
-{
+template <class T>
+ErrCode Lerc::EncodeTempl(const T* pData, int version, int nDepth, int nCols,
+                          int nRows, int nBands, int nMasks,
+                          const Byte* pValidBytes, double maxZErr,
+                          Byte* pBuffer, unsigned int numBytesBuffer,
+                          unsigned int& numBytesWritten,
+                          const unsigned char* pUsesNoData,
+                          const double* noDataValues) {
   numBytesWritten = 0;
 
-  if (!pData || nDepth <= 0 || nCols <= 0 || nRows <= 0 || nBands <= 0 || maxZErr < 0 || !pBuffer || !numBytesBuffer)
+  if (!pData || nDepth <= 0 || nCols <= 0 || nRows <= 0 || nBands <= 0 ||
+      maxZErr < 0 || !pBuffer || !numBytesBuffer)
     return ErrCode::WrongParam;
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) || (nMasks > 0 && !pValidBytes))
+  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+      (nMasks > 0 && !pValidBytes))
     return ErrCode::WrongParam;
 
   if (!CheckDimensions(nDepth, nCols, nRows, sizeof(T)))
@@ -386,25 +454,22 @@ ErrCode Lerc::EncodeTempl(const T* pData, int version, int nDepth, int nCols, in
 
   unsigned int numBytesNeeded = 0;
 
-  try
-  {
-    if (version >= 0 && version <= 5)
-    {
+  try {
+    if (version >= 0 && version <= 5) {
       if (pUsesNoData)
         for (int i = 0; i < nBands; i++)
-          if (pUsesNoData[i])
-            return ErrCode::WrongParam;
+          if (pUsesNoData[i]) return ErrCode::WrongParam;
 
-      return EncodeInternal_v5(pData, version, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr,
-        numBytesNeeded, pBuffer, numBytesBuffer, numBytesWritten);
+      return EncodeInternal_v5(pData, version, nDepth, nCols, nRows, nBands,
+                               nMasks, pValidBytes, maxZErr, numBytesNeeded,
+                               pBuffer, numBytesBuffer, numBytesWritten);
+    } else {
+      return EncodeInternal(pData, version, nDepth, nCols, nRows, nBands,
+                            nMasks, pValidBytes, maxZErr, numBytesNeeded,
+                            pBuffer, numBytesBuffer, numBytesWritten,
+                            pUsesNoData, noDataValues);
     }
-    else
-    {
-      return EncodeInternal(pData, version, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr,
-        numBytesNeeded, pBuffer, numBytesBuffer, numBytesWritten, pUsesNoData, noDataValues);
-    }
-  }
-  catch (...)  // catch any throw that might happen below here
+  } catch (...)  // catch any throw that might happen below here
   {
     return ErrCode::Failed;
   }
@@ -412,15 +477,17 @@ ErrCode Lerc::EncodeTempl(const T* pData, int version, int nDepth, int nCols, in
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob, unsigned int numBytesBlob,
-  int nDepth, int nCols, int nRows, int nBands, int nMasks, Byte* pValidBytes,
-  unsigned char* pUsesNoData, double* noDataValues)
-{
-  if (!pData || nDepth <= 0 || nCols <= 0 || nRows <= 0 || nBands <= 0 || !pLercBlob || !numBytesBlob)
+template <class T>
+ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob,
+                          unsigned int numBytesBlob, int nDepth, int nCols,
+                          int nRows, int nBands, int nMasks, Byte* pValidBytes,
+                          unsigned char* pUsesNoData, double* noDataValues) {
+  if (!pData || nDepth <= 0 || nCols <= 0 || nRows <= 0 || nBands <= 0 ||
+      !pLercBlob || !numBytesBlob)
     return ErrCode::WrongParam;
 
-  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) || (nMasks > 0 && !pValidBytes))
+  if (!(nMasks == 0 || nMasks == 1 || nMasks == nBands) ||
+      (nMasks > 0 && !pValidBytes))
     return ErrCode::WrongParam;
 
   if (!CheckDimensions(nDepth, nCols, nRows, sizeof(T)))
@@ -430,36 +497,33 @@ ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob, unsigned int numBytes
   Lerc2::HeaderInfo hdInfo;
   bool bHasMask = false;
 
-  try
-  {
-    if (Lerc2::GetHeaderInfo(pByte, numBytesBlob, hdInfo, bHasMask) && hdInfo.version >= 1)    // if Lerc2
+  try {
+    if (Lerc2::GetHeaderInfo(pByte, numBytesBlob, hdInfo, bHasMask) &&
+        hdInfo.version >= 1)  // if Lerc2
     {
       LercInfo lercInfo;
-      ErrCode errCode = GetLercInfo(pLercBlob, numBytesBlob, lercInfo);    // fast for Lerc2, does most checks
-      if (errCode != ErrCode::Ok)
-        return errCode;
+      ErrCode errCode =
+          GetLercInfo(pLercBlob, numBytesBlob,
+                      lercInfo);  // fast for Lerc2, does most checks
+      if (errCode != ErrCode::Ok) return errCode;
 
-      // caller must provide enough space for the masks that are there (e.g., if they differ between bands)
-      if (nMasks < lercInfo.nMasks)    // 0, 1, or nBands
+      // caller must provide enough space for the masks that are there (e.g., if
+      // they differ between bands)
+      if (nMasks < lercInfo.nMasks)  // 0, 1, or nBands
         return ErrCode::WrongParam;
 
       // caller cannot ask for more bands than are there
-      if (nBands > lercInfo.nBands)
-        return ErrCode::WrongParam;
+      if (nBands > lercInfo.nBands) return ErrCode::WrongParam;
 
-      // if Lerc blob has noData values not covered by the mask, caller must get it (make sure caller cannot miss it)
-      if (lercInfo.nUsesNoDataValue && nDepth > 1)
-      {
-        if (!pUsesNoData || !noDataValues)
-          return ErrCode::HasNoData;
+      // if Lerc blob has noData values not covered by the mask, caller must get
+      // it (make sure caller cannot miss it)
+      if (lercInfo.nUsesNoDataValue && nDepth > 1) {
+        if (!pUsesNoData || !noDataValues) return ErrCode::HasNoData;
 
-        try
-        {
+        try {
           memset(pUsesNoData, 0, nBands);
           memset(noDataValues, 0, nBands * sizeof(double));
-        }
-        catch (...)
-        {
+        } catch (...) {
           return ErrCode::HasNoData;
         }
       }
@@ -469,14 +533,15 @@ ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob, unsigned int numBytes
       BitMask bitMask;
       Lerc2::DataType dt0 = hdInfo.dt;
 
-      for (int iBand = 0; iBand < nBands; iBand++)
-      {
-        if (((size_t)(pByte - pLercBlob) < numBytesBlob) && Lerc2::GetHeaderInfo(pByte, nBytesRemaining, hdInfo, bHasMask))
-        {
-          if (hdInfo.nDepth != nDepth || hdInfo.nCols != nCols || hdInfo.nRows != nRows || hdInfo.dt != dt0 || hdInfo.blobSize < 0)
+      for (int iBand = 0; iBand < nBands; iBand++) {
+        if (((size_t)(pByte - pLercBlob) < numBytesBlob) &&
+            Lerc2::GetHeaderInfo(pByte, nBytesRemaining, hdInfo, bHasMask)) {
+          if (hdInfo.nDepth != nDepth || hdInfo.nCols != nCols ||
+              hdInfo.nRows != nRows || hdInfo.dt != dt0 || hdInfo.blobSize < 0)
             return ErrCode::Failed;
 
-          if ((pByte - pLercBlob) + (size_t)hdInfo.blobSize > numBytesBlob)  // corrupted blob
+          if ((pByte - pLercBlob) + (size_t)hdInfo.blobSize >
+              numBytesBlob)  // corrupted blob
             return ErrCode::Failed;
 
           size_t nPix = (size_t)iBand * nRows * nCols;
@@ -487,11 +552,11 @@ ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob, unsigned int numBytes
           if (bGetMask && !bitMask.SetSize(nCols, nRows))
             return ErrCode::Failed;
 
-          if (!lerc2.Decode(&pByte, nBytesRemaining, arr, bGetMask ? bitMask.Bits() : nullptr))
+          if (!lerc2.Decode(&pByte, nBytesRemaining, arr,
+                            bGetMask ? bitMask.Bits() : nullptr))
             return ErrCode::Failed;
 
-          if (lercInfo.nUsesNoDataValue && nDepth > 1)
-          {
+          if (lercInfo.nUsesNoDataValue && nDepth > 1) {
             pUsesNoData[iBand] = hdInfo.bPassNoDataValues ? 1 : 0;
             noDataValues[iBand] = hdInfo.noDataValOrig;
 
@@ -505,22 +570,26 @@ ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob, unsigned int numBytes
       }  // iBand
     }  // Lerc2
 
-    else    // might be old Lerc1
+    else  // might be old Lerc1
     {
 #ifdef HAVE_LERC1_DECODE
-      unsigned int numBytesHeaderBand0 = CntZImage::computeNumBytesNeededToReadHeader(false);
-      unsigned int numBytesHeaderBand1 = CntZImage::computeNumBytesNeededToReadHeader(true);
+      unsigned int numBytesHeaderBand0 =
+          CntZImage::computeNumBytesNeededToReadHeader(false);
+      unsigned int numBytesHeaderBand1 =
+          CntZImage::computeNumBytesNeededToReadHeader(true);
       const Byte* pByte1 = pLercBlob;
       CntZImage zImg;
 
-      for (int iBand = 0; iBand < nBands; iBand++)
-      {
-        unsigned int numBytesHeader = iBand == 0 ? numBytesHeaderBand0 : numBytesHeaderBand1;
-        if ((size_t)(pByte1 - pLercBlob) + numBytesHeader > numBytesBlob)  // corrupted blob or wrong nBands
+      for (int iBand = 0; iBand < nBands; iBand++) {
+        unsigned int numBytesHeader =
+            iBand == 0 ? numBytesHeaderBand0 : numBytesHeaderBand1;
+        if ((size_t)(pByte1 - pLercBlob) + numBytesHeader >
+            numBytesBlob)  // corrupted blob or wrong nBands
           return ErrCode::Failed;
 
         bool onlyZPart = iBand > 0;
-        if (!zImg.read(&pByte1, pLercBlob + numBytesBlob, 1e12, false, onlyZPart))
+        if (!zImg.read(&pByte1, pLercBlob + numBytesBlob, 1e12, false,
+                       onlyZPart))
           return ErrCode::Failed;
 
         if (zImg.getWidth() != nCols || zImg.getHeight() != nRows)
@@ -530,15 +599,13 @@ ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob, unsigned int numBytes
         T* arr = pData + nPix;
         Byte* pDst = iBand < nMasks ? pValidBytes + nPix : nullptr;
 
-        if (!Convert(zImg, arr, pDst, iBand == 0))
-          return ErrCode::Failed;
+        if (!Convert(zImg, arr, pDst, iBand == 0)) return ErrCode::Failed;
       }
 #else
       return ErrCode::Failed;
 #endif
     }
-  }
-  catch (...)  // catch any throw that might happen below here
+  } catch (...)  // catch any throw that might happen below here
   {
     return ErrCode::Failed;
   }
@@ -549,11 +616,13 @@ ErrCode Lerc::DecodeTempl(T* pData, const Byte* pLercBlob, unsigned int numBytes
 // -------------------------------------------------------------------------- ;
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-ErrCode Lerc::EncodeInternal_v5(const T* pData, int version, int nDepth, int nCols, int nRows, int nBands,
-  int nMasks, const Byte* pValidBytes, double maxZErr, unsigned int& numBytesNeeded,
-  Byte* pBuffer, unsigned int numBytesBuffer, unsigned int& numBytesWritten)
-{
+template <class T>
+ErrCode Lerc::EncodeInternal_v5(const T* pData, int version, int nDepth,
+                                int nCols, int nRows, int nBands, int nMasks,
+                                const Byte* pValidBytes, double maxZErr,
+                                unsigned int& numBytesNeeded, Byte* pBuffer,
+                                unsigned int numBytesBuffer,
+                                unsigned int& numBytesWritten) {
   numBytesNeeded = 0;
   numBytesWritten = 0;
 
@@ -572,25 +641,26 @@ ErrCode Lerc::EncodeInternal_v5(const T* pData, int version, int nDepth, int nCo
   BitMask bitMask;
 
   // loop over the bands
-  for (int iBand = 0; iBand < nBands; iBand++)
-  {
+  for (int iBand = 0; iBand < nBands; iBand++) {
     bool bEncMsk = (iBand == 0);
 
     // using the proper section of valid bytes, check this band for NaN
     const T* arr = pData + nElem * iBand;
-    const Byte* pByteMask = (nMasks > 0) ? (pValidBytes + ((nMasks > 1) ? nPix * iBand : 0)) : nullptr;
+    const Byte* pByteMask =
+        (nMasks > 0) ? (pValidBytes + ((nMasks > 1) ? nPix * iBand : 0))
+                     : nullptr;
 
     ErrCode errCode = CheckForNaN(arr, nDepth, nCols, nRows, pByteMask);
-    if (errCode != ErrCode::Ok && errCode != ErrCode::NaN)
-      return errCode;
+    if (errCode != ErrCode::Ok && errCode != ErrCode::NaN) return errCode;
 
-    if (errCode == ErrCode::NaN)    // found NaN values
+    if (errCode == ErrCode::NaN)  // found NaN values
     {
       if (!Resize(dataBuffer, nElem) || !Resize(maskBuffer, nPix))
         return ErrCode::Failed;
 
       memcpy(&dataBuffer[0], arr, nElem * sizeof(T));
-      pByteMask ? memcpy(&maskBuffer[0], pByteMask, nPix) : memset(&maskBuffer[0], 1, nPix);
+      pByteMask ? memcpy(&maskBuffer[0], pByteMask, nPix)
+                : memset(&maskBuffer[0], 1, nPix);
 
       if (!ReplaceNaNValues(dataBuffer, maskBuffer, nDepth, nCols, nRows))
         return ErrCode::Failed;
@@ -598,8 +668,7 @@ ErrCode Lerc::EncodeInternal_v5(const T* pData, int version, int nDepth, int nCo
       if (iBand > 0 && MasksDiffer(&maskBuffer[0], pPrevByteMask, nPix))
         bEncMsk = true;
 
-      if (iBand < nBands - 1)
-      {
+      if (iBand < nBands - 1) {
         // keep current mask as new previous band mask
         prevMaskBuffer = maskBuffer;
         pPrevByteMask = &prevMaskBuffer[0];
@@ -609,7 +678,7 @@ ErrCode Lerc::EncodeInternal_v5(const T* pData, int version, int nDepth, int nCo
       pByteMask = &maskBuffer[0];
     }
 
-    else    // no NaN in this band, the common case
+    else  // no NaN in this band, the common case
     {
       if (iBand > 0 && MasksDiffer(pByteMask, pPrevByteMask, nPix))
         bEncMsk = true;
@@ -617,31 +686,31 @@ ErrCode Lerc::EncodeInternal_v5(const T* pData, int version, int nDepth, int nCo
       pPrevByteMask = pByteMask;
     }
 
-    if (bEncMsk)
-    {
+    if (bEncMsk) {
       if (pByteMask && !Convert(pByteMask, nCols, nRows, bitMask))
         return ErrCode::Failed;
 
-      if (!lerc2.Set(nDepth, nCols, nRows, pByteMask ? bitMask.Bits() : nullptr))
+      if (!lerc2.Set(nDepth, nCols, nRows,
+                     pByteMask ? bitMask.Bits() : nullptr))
         return ErrCode::Failed;
     }
 
-    unsigned int nBytes = lerc2.ComputeNumBytesNeededToWrite(arr, maxZErr, bEncMsk);
-    if (nBytes <= 0)
-      return ErrCode::Failed;
+    unsigned int nBytes =
+        lerc2.ComputeNumBytesNeededToWrite(arr, maxZErr, bEncMsk);
+    if (nBytes <= 0) return ErrCode::Failed;
 
-    if ((size_t)numBytesNeeded + nBytes > (size_t)UINT_MAX)  // keep total blob size (over all bands) <= 4 GB
+    if ((size_t)numBytesNeeded + nBytes >
+        (size_t)UINT_MAX)  // keep total blob size (over all bands) <= 4 GB
       return ErrCode::DimensionsTooLarge;
 
     numBytesNeeded += nBytes;
 
-    if (pBuffer)
-    {
-      if ((size_t)(pDst - pBuffer) + nBytes > numBytesBuffer)    // check we have enough space left
+    if (pBuffer) {
+      if ((size_t)(pDst - pBuffer) + nBytes >
+          numBytesBuffer)  // check we have enough space left
         return ErrCode::BufferTooSmall;
 
-      if (!lerc2.Encode(arr, &pDst))
-        return ErrCode::Failed;
+      if (!lerc2.Encode(arr, &pDst)) return ErrCode::Failed;
     }
   }  // iBand
 
@@ -651,17 +720,19 @@ ErrCode Lerc::EncodeInternal_v5(const T* pData, int version, int nDepth, int nCo
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-ErrCode Lerc::EncodeInternal(const T* pData, int version, int nDepth, int nCols, int nRows, int nBands,
-  int nMasks, const Byte* pValidBytes, double maxZErr, unsigned int& numBytesNeeded,
-  Byte* pBuffer, unsigned int numBytesBuffer, unsigned int& numBytesWritten,
-  const unsigned char* pUsesNoData, const double* noDataValues)
-{
+template <class T>
+ErrCode Lerc::EncodeInternal(const T* pData, int version, int nDepth, int nCols,
+                             int nRows, int nBands, int nMasks,
+                             const Byte* pValidBytes, double maxZErr,
+                             unsigned int& numBytesNeeded, Byte* pBuffer,
+                             unsigned int numBytesBuffer,
+                             unsigned int& numBytesWritten,
+                             const unsigned char* pUsesNoData,
+                             const double* noDataValues) {
   numBytesNeeded = 0;
   numBytesWritten = 0;
 
-  if (version >= 0 && version <= 5)
-    return ErrCode::WrongParam;
+  if (version >= 0 && version <= 5) return ErrCode::WrongParam;
 
   Lerc2 lerc2;
 
@@ -674,8 +745,7 @@ ErrCode Lerc::EncodeInternal(const T* pData, int version, int nDepth, int nCols,
 
   if (pUsesNoData && !noDataValues)
     for (int i = 0; i < nBands; i++)
-      if (pUsesNoData[i])
-        return ErrCode::WrongParam;
+      if (pUsesNoData[i]) return ErrCode::WrongParam;
 
   Byte* pDst = pBuffer;
 
@@ -691,62 +761,74 @@ ErrCode Lerc::EncodeInternal(const T* pData, int version, int nDepth, int nCols,
   if (!Resize(dataBuffer, nElem) || !Resize(maskBuffer, nPix))
     return ErrCode::Failed;
 
-  bool bIsFltOrDbl = (typeid(T) == typeid(float) || typeid(T) == typeid(double));
+  bool bIsFltOrDbl =
+      (typeid(T) == typeid(float) || typeid(T) == typeid(double));
   bool bAnyMaskModified = false;
   ErrCode errCode = ErrCode::Ok;
 
   // loop over the bands
-  for (int iBand = 0; iBand < nBands; iBand++)
-  {
+  for (int iBand = 0; iBand < nBands; iBand++) {
     bool bEncMsk = (iBand == 0);
 
     // get the data and mask for this band
     const T* arrOrig = pData + nElem * iBand;
-    const Byte* pByteMaskOrig = (nMasks > 0) ? (pValidBytes + ((nMasks > 1) ? nPix * iBand : 0)) : nullptr;
+    const Byte* pByteMaskOrig =
+        (nMasks > 0) ? (pValidBytes + ((nMasks > 1) ? nPix * iBand : 0))
+                     : nullptr;
 
     // copy to buffer so we can modify it
     memcpy(&dataBuffer[0], arrOrig, nElem * sizeof(T));
-    pByteMaskOrig ? memcpy(&maskBuffer[0], pByteMaskOrig, nPix) : memset(&maskBuffer[0], 1, nPix);
+    pByteMaskOrig ? memcpy(&maskBuffer[0], pByteMaskOrig, nPix)
+                  : memset(&maskBuffer[0], 1, nPix);
 
-    double maxZErrL = maxZErr;    // maxZErrL can get modified in the filter functions below
+    double maxZErrL =
+        maxZErr;  // maxZErrL can get modified in the filter functions below
 
     bool bPassNoDataValue = (pUsesNoData && (pUsesNoData[iBand] > 0));
     const double noDataOrig = bPassNoDataValue ? noDataValues[iBand] : 0;
 
-    double noDataL = noDataOrig;    // noDataL can get modified in the filter functions below
+    double noDataL =
+        noDataOrig;  // noDataL can get modified in the filter functions below
 
-    bool bIsFltDblAllInt = false;    // are the flt numbers all integer really? Double can be used for int numbers beyond 32 bit range
-    bool bModifiedMask = false;    // can turn true if NaN or noData found at valid pixels
-    bool bNeedNoData = false;    // can only turn true for nDepth > 1, and mix of valid and invalid values at the same pixel (special case)
+    bool bIsFltDblAllInt =
+        false;  // are the flt numbers all integer really? Double can be used
+                // for int numbers beyond 32 bit range
+    bool bModifiedMask =
+        false;  // can turn true if NaN or noData found at valid pixels
+    bool bNeedNoData =
+        false;  // can only turn true for nDepth > 1, and mix of valid and
+                // invalid values at the same pixel (special case)
     errCode = ErrCode::Ok;
 
     double minVal(+1), maxVal(-1);
     lerc2.ClearMinMax();
 
-    if (bIsFltOrDbl)    // if flt type, filter out NaN and / or noData values and update the mask if possible
+    if (bIsFltOrDbl)  // if flt type, filter out NaN and / or noData values and
+                      // update the mask if possible
     {
-      errCode = FilterNoDataAndNaN(dataBuffer, maskBuffer, nDepth, nCols, nRows, maxZErrL, bPassNoDataValue, noDataL,
-        bModifiedMask, bNeedNoData, bIsFltDblAllInt, minVal, maxVal);
-    }
-    else if (bPassNoDataValue)    // if int type (no NaN), and no noData value specified, nothing to do
+      errCode =
+          FilterNoDataAndNaN(dataBuffer, maskBuffer, nDepth, nCols, nRows,
+                             maxZErrL, bPassNoDataValue, noDataL, bModifiedMask,
+                             bNeedNoData, bIsFltDblAllInt, minVal, maxVal);
+    } else if (bPassNoDataValue)  // if int type (no NaN), and no noData value
+                                  // specified, nothing to do
     {
-      errCode = FilterNoData(dataBuffer, maskBuffer, nDepth, nCols, nRows, maxZErrL, bPassNoDataValue, noDataL,
-        bModifiedMask, bNeedNoData, minVal, maxVal);
+      errCode = FilterNoData(dataBuffer, maskBuffer, nDepth, nCols, nRows,
+                             maxZErrL, bPassNoDataValue, noDataL, bModifiedMask,
+                             bNeedNoData, minVal, maxVal);
     }
 
-    if (errCode != ErrCode::Ok)
-      return errCode;
+    if (errCode != ErrCode::Ok) return errCode;
 
-    if (bModifiedMask)
-      bAnyMaskModified = true;
+    if (bModifiedMask) bAnyMaskModified = true;
 
     bool bCompareMasks = (nMasks > 1) || bAnyMaskModified;
 
-    if (bCompareMasks && (iBand > 0) && MasksDiffer(&maskBuffer[0], pPrevByteMask, nPix))
+    if (bCompareMasks && (iBand > 0) &&
+        MasksDiffer(&maskBuffer[0], pPrevByteMask, nPix))
       bEncMsk = true;
 
-    if (nBands > 1 && iBand < nBands - 1)
-    {
+    if (nBands > 1 && iBand < nBands - 1) {
       // keep current mask as new previous band mask
       prevMaskBuffer = maskBuffer;
       pPrevByteMask = &prevMaskBuffer[0];
@@ -755,58 +837,57 @@ ErrCode Lerc::EncodeInternal(const T* pData, int version, int nDepth, int nCols,
     const T* arrL = &dataBuffer[0];
     const Byte* pByteMaskL = &maskBuffer[0];
 
-    if (bEncMsk)
-    {
+    if (bEncMsk) {
       bool bAllValid = !memchr(pByteMaskL, 0, nPix);
 
       if (!bAllValid && !Convert(pByteMaskL, nCols, nRows, bitMask))
         return ErrCode::Failed;
 
-      if (!lerc2.Set(nDepth, nCols, nRows, !bAllValid ? bitMask.Bits() : nullptr))
+      if (!lerc2.Set(nDepth, nCols, nRows,
+                     !bAllValid ? bitMask.Bits() : nullptr))
         return ErrCode::Failed;
     }
 
     // set other flags
-    if ( !lerc2.SetNoDataValues(bNeedNoData, noDataL, noDataOrig)
-      || !lerc2.SetNumBlobsMoreToCome(nBands - 1 - iBand)
-      || !lerc2.SetIsAllInt(bIsFltDblAllInt))
+    if (!lerc2.SetNoDataValues(bNeedNoData, noDataL, noDataOrig) ||
+        !lerc2.SetNumBlobsMoreToCome(nBands - 1 - iBand) ||
+        !lerc2.SetIsAllInt(bIsFltDblAllInt))
       return ErrCode::Failed;
 
-    if (nDepth == 1 && (maxVal >= minVal)
-      && !lerc2.SetMinMax(nDepth, minVal, maxVal))
+    if (nDepth == 1 && (maxVal >= minVal) &&
+        !lerc2.SetMinMax(nDepth, minVal, maxVal))
       return ErrCode::Failed;
 
-    unsigned int nBytes = lerc2.ComputeNumBytesNeededToWrite(arrL, maxZErrL, bEncMsk);
-    if (nBytes <= 0)
-      return ErrCode::Failed;
+    unsigned int nBytes =
+        lerc2.ComputeNumBytesNeededToWrite(arrL, maxZErrL, bEncMsk);
+    if (nBytes <= 0) return ErrCode::Failed;
 
-    if ((size_t)numBytesNeeded + nBytes > (size_t)UINT_MAX)  // keep total blob size (over all bands) <= 4 GB
+    if ((size_t)numBytesNeeded + nBytes >
+        (size_t)UINT_MAX)  // keep total blob size (over all bands) <= 4 GB
       return ErrCode::DimensionsTooLarge;
 
     numBytesNeeded += nBytes;
 
-    if (pBuffer)
-    {
-      if ((size_t)(pDst - pBuffer) + nBytes > numBytesBuffer)    // check we have enough space left
+    if (pBuffer) {
+      if ((size_t)(pDst - pBuffer) + nBytes >
+          numBytesBuffer)  // check we have enough space left
         return ErrCode::BufferTooSmall;
 
 #ifdef ENCODE_VERIFY
       const Byte* pDst0 = pDst;
 #endif
 
-      if (!lerc2.Encode(arrL, &pDst))
-        return ErrCode::Failed;
+      if (!lerc2.Encode(arrL, &pDst)) return ErrCode::Failed;
 
 #ifdef ENCODE_VERIFY
       size_t blobSize = pDst - pDst0;
 
-      if (!DecodeAndCompareToInput(pDst0, blobSize, maxZErrL, lerc2Verify, arrL, pByteMaskL,
-        arrOrig, pByteMaskOrig, bPassNoDataValue, noDataOrig, bModifiedMask))
-      {
+      if (!DecodeAndCompareToInput(
+              pDst0, blobSize, maxZErrL, lerc2Verify, arrL, pByteMaskL, arrOrig,
+              pByteMaskOrig, bPassNoDataValue, noDataOrig, bModifiedMask)) {
         return ErrCode::Failed;
       }
 #endif
-
     }
   }  // iBand
 
@@ -817,13 +898,13 @@ ErrCode Lerc::EncodeInternal(const T* pData, int version, int nDepth, int nCols,
 // -------------------------------------------------------------------------- ;
 
 #ifdef HAVE_LERC1_DECODE
-template<class T>
-bool Lerc::Convert(const CntZImage& zImg, T* arr, Byte* pByteMask, bool bMustFillMask)
-{
-  if (!arr || !zImg.getSize())
-    return false;
+template <class T>
+bool Lerc::Convert(const CntZImage& zImg, T* arr, Byte* pByteMask,
+                   bool bMustFillMask) {
+  if (!arr || !zImg.getSize()) return false;
 
-  const bool fltPnt = (typeid(*arr) == typeid(double)) || (typeid(*arr) == typeid(float));
+  const bool fltPnt =
+      (typeid(*arr) == typeid(double)) || (typeid(*arr) == typeid(float));
 
   int h = zImg.getHeight();
   int w = zImg.getWidth();
@@ -832,14 +913,11 @@ bool Lerc::Convert(const CntZImage& zImg, T* arr, Byte* pByteMask, bool bMustFil
   T* dstPtr = arr;
   int num = w * h;
 
-  if (pByteMask)
-  {
+  if (pByteMask) {
     memset(pByteMask, 0, num);
 
-    for (int k = 0; k < num; k++)
-    {
-      if (srcPtr->cnt > 0)
-      {
+    for (int k = 0; k < num; k++) {
+      if (srcPtr->cnt > 0) {
         *dstPtr = fltPnt ? (T)srcPtr->z : (T)floor(srcPtr->z + 0.5);
         pByteMask[k] = 1;
       }
@@ -847,16 +925,11 @@ bool Lerc::Convert(const CntZImage& zImg, T* arr, Byte* pByteMask, bool bMustFil
       srcPtr++;
       dstPtr++;
     }
-  }
-  else
-  {
-    for (int k = 0; k < num; k++)
-    {
-      if (srcPtr->cnt > 0)
-      {
+  } else {
+    for (int k = 0; k < num; k++) {
+      if (srcPtr->cnt > 0) {
         *dstPtr = fltPnt ? (T)srcPtr->z : (T)floor(srcPtr->z + 0.5);
-      }
-      else if (bMustFillMask)
+      } else if (bMustFillMask)
         return false;
 
       srcPtr++;
@@ -870,53 +943,46 @@ bool Lerc::Convert(const CntZImage& zImg, T* arr, Byte* pByteMask, bool bMustFil
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-ErrCode Lerc::ConvertToDoubleTempl(const T* pDataIn, size_t nDataValues, double* pDataOut)
-{
-  if (!pDataIn || !nDataValues || !pDataOut)
-    return ErrCode::WrongParam;
+template <class T>
+ErrCode Lerc::ConvertToDoubleTempl(const T* pDataIn, size_t nDataValues,
+                                   double* pDataOut) {
+  if (!pDataIn || !nDataValues || !pDataOut) return ErrCode::WrongParam;
 
-  for (size_t k = 0; k < nDataValues; k++)
-    pDataOut[k] = pDataIn[k];
+  for (size_t k = 0; k < nDataValues; k++) pDataOut[k] = pDataIn[k];
 
   return ErrCode::Ok;
 }
 
 // -------------------------------------------------------------------------- ;
 
-template<class T> ErrCode Lerc::CheckForNaN(const T* arr, int nDepth, int nCols, int nRows, const Byte* pByteMask)
-{
+template <class T>
+ErrCode Lerc::CheckForNaN(const T* arr, int nDepth, int nCols, int nRows,
+                          const Byte* pByteMask) {
   if (!arr || nDepth <= 0 || nCols <= 0 || nRows <= 0)
     return ErrCode::WrongParam;
 
   if (typeid(T) != typeid(double) && typeid(T) != typeid(float))
     return ErrCode::Ok;
 
-  for (size_t k = 0, i = 0; i < (size_t)nRows; i++)
-  {
+  for (size_t k = 0, i = 0; i < (size_t)nRows; i++) {
     bool bFoundNaN = false;
     const T* rowArr = &(arr[i * nCols * nDepth]);
 
-    if (!pByteMask)    // all valid
+    if (!pByteMask)  // all valid
     {
       size_t num = (size_t)nCols * nDepth;
       for (size_t m = 0; m < num; m++)
-        if (std::isnan((double)rowArr[m]))
-          bFoundNaN = true;
-    }
-    else    // not all valid
+        if (std::isnan((double)rowArr[m])) bFoundNaN = true;
+    } else  // not all valid
     {
       for (size_t n = 0, j = 0; j < (size_t)nCols; j++, k++, n += nDepth)
-        if (pByteMask[k])
-        {
+        if (pByteMask[k]) {
           for (int m = 0; m < nDepth; m++)
-            if (std::isnan((double)rowArr[n + m]))
-              bFoundNaN = true;
+            if (std::isnan((double)rowArr[n + m])) bFoundNaN = true;
         }
     }
 
-    if (bFoundNaN)
-      return ErrCode::NaN;
+    if (bFoundNaN) return ErrCode::NaN;
   }
 
   return ErrCode::Ok;
@@ -924,39 +990,38 @@ template<class T> ErrCode Lerc::CheckForNaN(const T* arr, int nDepth, int nCols,
 
 // -------------------------------------------------------------------------- ;
 
-template<class T> bool Lerc::ReplaceNaNValues(std::vector<T>& dataBuffer, std::vector<Byte>& maskBuffer, int nDepth, int nCols, int nRows)
-{
-  if (nDepth <= 0 || nCols <= 0 || nRows <= 0 || dataBuffer.size() != (size_t)nDepth * nCols * nRows || maskBuffer.size() != (size_t)nCols * nRows)
+template <class T>
+bool Lerc::ReplaceNaNValues(std::vector<T>& dataBuffer,
+                            std::vector<Byte>& maskBuffer, int nDepth,
+                            int nCols, int nRows) {
+  if (nDepth <= 0 || nCols <= 0 || nRows <= 0 ||
+      dataBuffer.size() != (size_t)nDepth * nCols * nRows ||
+      maskBuffer.size() != (size_t)nCols * nRows)
     return false;
 
   T noDataValue = 0;
   {
-    #if defined _WIN32
-      #pragma warning(disable: 4756)    // would trigger build warning in linux
-    #endif
+#if defined _WIN32
+#pragma warning(disable : 4756)  // would trigger build warning in linux
+#endif
 
     noDataValue = (T)((typeid(T) == typeid(float)) ? -FLT_MAX : -DBL_MAX);
   }
 
-  for (size_t k = 0, i = 0; i < (size_t)nRows; i++)
-  {
+  for (size_t k = 0, i = 0; i < (size_t)nRows; i++) {
     T* rowArr = &(dataBuffer[i * nCols * nDepth]);
 
-    for (size_t n = 0, j = 0; j < (size_t)nCols; j++, k++, n += nDepth)
-    {
-      if (maskBuffer[k])
-      {
+    for (size_t n = 0, j = 0; j < (size_t)nCols; j++, k++, n += nDepth) {
+      if (maskBuffer[k]) {
         int cntNaN = 0;
 
         for (int m = 0; m < nDepth; m++)
-          if (std::isnan((double)rowArr[n + m]))
-          {
+          if (std::isnan((double)rowArr[n + m])) {
             cntNaN++;
             rowArr[n + m] = noDataValue;
           }
 
-        if (cntNaN == nDepth)
-          maskBuffer[k] = 0;
+        if (cntNaN == nDepth) maskBuffer[k] = 0;
       }
     }
   }
@@ -966,14 +1031,11 @@ template<class T> bool Lerc::ReplaceNaNValues(std::vector<T>& dataBuffer, std::v
 
 // -------------------------------------------------------------------------- ;
 
-template<class T> bool Lerc::Resize(std::vector<T>& buffer, size_t nElem)
-{
-  try
-  {
+template <class T>
+bool Lerc::Resize(std::vector<T>& buffer, size_t nElem) {
+  try {
     buffer.resize(nElem);
-  }
-  catch (...)
-  {
+  } catch (...) {
     return false;
   }
 
@@ -982,53 +1044,45 @@ template<class T> bool Lerc::Resize(std::vector<T>& buffer, size_t nElem)
 
 // -------------------------------------------------------------------------- ;
 
-bool Lerc::Convert(const Byte* pByteMask, int nCols, int nRows, BitMask& bitMask)
-{
-  if (!pByteMask || nCols <= 0 || nRows <= 0)
-    return false;
+bool Lerc::Convert(const Byte* pByteMask, int nCols, int nRows,
+                   BitMask& bitMask) {
+  if (!pByteMask || nCols <= 0 || nRows <= 0) return false;
 
-  if (!bitMask.SetSize(nCols, nRows))
-    return false;
+  if (!bitMask.SetSize(nCols, nRows)) return false;
 
   bitMask.SetAllValid();
 
   for (int k = 0, i = 0; i < nRows; i++)
     for (int j = 0; j < nCols; j++, k++)
-      if (!pByteMask[k])
-        bitMask.SetInvalid(k);
+      if (!pByteMask[k]) bitMask.SetInvalid(k);
 
   return true;
 }
 
 // -------------------------------------------------------------------------- ;
 
-bool Lerc::Convert(const BitMask& bitMask, Byte* pByteMask)
-{
+bool Lerc::Convert(const BitMask& bitMask, Byte* pByteMask) {
   int nCols = bitMask.GetWidth();
   int nRows = bitMask.GetHeight();
 
-  if (nCols <= 0 || nRows <= 0 || !pByteMask)
-    return false;
+  if (nCols <= 0 || nRows <= 0 || !pByteMask) return false;
 
   memset(pByteMask, 0, (size_t)nCols * nRows);
 
   for (int k = 0, i = 0; i < nRows; i++)
     for (int j = 0; j < nCols; j++, k++)
-      if (bitMask.IsValid(k))
-        pByteMask[k] = 1;
+      if (bitMask.IsValid(k)) pByteMask[k] = 1;
 
   return true;
 }
 
 // -------------------------------------------------------------------------- ;
 
-bool Lerc::MasksDiffer(const Byte* p0, const Byte* p1, size_t n)
-{
-  if (p0 == p1)
-    return false;
+bool Lerc::MasksDiffer(const Byte* p0, const Byte* p1, size_t n) {
+  if (p0 == p1) return false;
 
-  if (!p0)    // means all valid
-    return memchr(p1, 0, n);    // any invalid?
+  if (!p0)                    // means all valid
+    return memchr(p1, 0, n);  // any invalid?
   else if (!p1)
     return memchr(p0, 0, n);
   else
@@ -1037,30 +1091,30 @@ bool Lerc::MasksDiffer(const Byte* p0, const Byte* p1, size_t n)
 
 // -------------------------------------------------------------------------- ;
 
-ErrCode Lerc::GetRanges(const Byte* pLercBlob, unsigned int numBytesBlob, int iBand,
-  const struct Lerc2::HeaderInfo& lerc2Info, double* pMins, double* pMaxs, size_t nElem)
-{
+ErrCode Lerc::GetRanges(const Byte* pLercBlob, unsigned int numBytesBlob,
+                        int iBand, const struct Lerc2::HeaderInfo& lerc2Info,
+                        double* pMins, double* pMaxs, size_t nElem) {
   const int nDepth = lerc2Info.nDepth;
 
-  if (nDepth <= 0 || iBand < 0 || !pMins || !pMaxs)
-    return ErrCode::WrongParam;
+  if (nDepth <= 0 || iBand < 0 || !pMins || !pMaxs) return ErrCode::WrongParam;
 
   if (nElem < ((size_t)iBand + 1) * (size_t)nDepth)
     return ErrCode::BufferTooSmall;
 
-  if (nDepth == 1)
-  {
+  if (nDepth == 1) {
     pMins[iBand] = lerc2Info.zMin;
     pMaxs[iBand] = lerc2Info.zMax;
-  }
-  else
-  {
-    if (lerc2Info.bPassNoDataValues)    // for nDepth > 1, and mix of valid and invalid values at same pixel, better fail
-      return ErrCode::HasNoData;        // than return min or max values that contain noData (to be fixed in next codec version)
+  } else {
+    if (lerc2Info
+            .bPassNoDataValues)  // for nDepth > 1, and mix of valid and invalid
+                                 // values at same pixel, better fail
+      return ErrCode::HasNoData;  // than return min or max values that contain
+                                  // noData (to be fixed in next codec version)
 
     // read header, mask, ranges, and copy them out
     Lerc2 lerc2;
-    if (!lerc2.GetRanges(pLercBlob, numBytesBlob, &pMins[iBand * nDepth], &pMaxs[iBand * nDepth]))
+    if (!lerc2.GetRanges(pLercBlob, numBytesBlob, &pMins[iBand * nDepth],
+                         &pMaxs[iBand * nDepth]))
       return ErrCode::Failed;
   }
 
@@ -1069,32 +1123,29 @@ ErrCode Lerc::GetRanges(const Byte* pLercBlob, unsigned int numBytesBlob, int iB
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-bool Lerc::RemapNoData(T* data, const BitMask& bitMask, const struct Lerc2::HeaderInfo& lerc2Info)
-{
+template <class T>
+bool Lerc::RemapNoData(T* data, const BitMask& bitMask,
+                       const struct Lerc2::HeaderInfo& lerc2Info) {
   int nCols = lerc2Info.nCols;
   int nRows = lerc2Info.nRows;
   int nDepth = lerc2Info.nDepth;
 
-  if (!data || nCols <= 0 || nRows <= 0 || nDepth <= 0)
-    return false;
+  if (!data || nCols <= 0 || nRows <= 0 || nDepth <= 0) return false;
 
   const T noDataOld = (T)lerc2Info.noDataVal;
   const T noDataNew = (T)lerc2Info.noDataValOrig;
 
-  if (noDataNew != noDataOld)
-  {
-    bool bUseMask = (bitMask.GetWidth() == nCols) && (bitMask.GetHeight() == nRows);
+  if (noDataNew != noDataOld) {
+    bool bUseMask =
+        (bitMask.GetWidth() == nCols) && (bitMask.GetHeight() == nRows);
 
-    for (long k = 0, i = 0; i < nRows; i++)
-    {
+    for (long k = 0, i = 0; i < nRows; i++) {
       T* rowArr = &(data[i * nCols * nDepth]);
 
       for (long n = 0, j = 0; j < nCols; j++, k++, n += nDepth)
         if (!bUseMask || bitMask.IsValid(k))
           for (long m = 0; m < nDepth; m++)
-            if (rowArr[n + m] == noDataOld)
-              rowArr[n + m] = noDataNew;
+            if (rowArr[n + m] == noDataOld) rowArr[n + m] = noDataNew;
     }
   }
 
@@ -1103,13 +1154,15 @@ bool Lerc::RemapNoData(T* data, const BitMask& bitMask, const struct Lerc2::Head
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-bool Lerc::DecodeAndCompareToInput(const Byte* pLercBlob, size_t blobSize, double maxZErr, Lerc2& lerc2Verify,
-  const T* pData, const Byte* pByteMask, const T* pDataOrig, const Byte* pByteMaskOrig,
-  bool bInputHasNoData, double origNoDataA, bool bModifiedMask)
-{
-  if (!pLercBlob || !pData || !pDataOrig)
-    return false;
+template <class T>
+bool Lerc::DecodeAndCompareToInput(const Byte* pLercBlob, size_t blobSize,
+                                   double maxZErr, Lerc2& lerc2Verify,
+                                   const T* pData, const Byte* pByteMask,
+                                   const T* pDataOrig,
+                                   const Byte* pByteMaskOrig,
+                                   bool bInputHasNoData, double origNoDataA,
+                                   bool bModifiedMask) {
+  if (!pLercBlob || !pData || !pDataOrig) return false;
 
   const Byte* bytePtr = pLercBlob;
   size_t nBytesRemaining = blobSize;
@@ -1120,67 +1173,64 @@ bool Lerc::DecodeAndCompareToInput(const Byte* pLercBlob, size_t blobSize, doubl
     return false;
 
   std::vector<T> arrDec;
-  try
-  {
+  try {
     arrDec.assign(hd.nRows * hd.nCols * hd.nDepth, 0);
-  }
-  catch (...)
-  {
+  } catch (...) {
     return false;
   }
 
   BitMask bitMaskDec;
-  if (!bitMaskDec.SetSize(hd.nCols, hd.nRows))
-    return false;
+  if (!bitMaskDec.SetSize(hd.nCols, hd.nRows)) return false;
 
   bitMaskDec.SetAllInvalid();
 
-  if (!lerc2Verify.Decode(&bytePtr, nBytesRemaining, &arrDec[0], bitMaskDec.Bits()))
+  if (!lerc2Verify.Decode(&bytePtr, nBytesRemaining, &arrDec[0],
+                          bitMaskDec.Bits()))
     return false;
 
-  // compare decoded bit mask and data array against the input to lerc encode (as after that orig input had the noData value remapped, NaN removed, bit mask altered)
+  // compare decoded bit mask and data array against the input to lerc encode
+  // (as after that orig input had the noData value remapped, NaN removed, bit
+  // mask altered)
   {
     bool bHasMaskBug(false);
     double maxDelta = 0;
 
     for (int k = 0, i = 0; i < hd.nRows; i++)
       for (int j = 0; j < hd.nCols; j++, k++)
-        if (bitMaskDec.IsValid(k))
-        {
-          if (pByteMask && !pByteMask[k])
-            bHasMaskBug = true;
+        if (bitMaskDec.IsValid(k)) {
+          if (pByteMask && !pByteMask[k]) bHasMaskBug = true;
 
-          for (int n = k * hd.nDepth, m = 0; m < hd.nDepth; m++, n++)
-          {
+          for (int n = k * hd.nDepth, m = 0; m < hd.nDepth; m++, n++) {
             double d = fabs((double)arrDec[n] - (double)pData[n]);
-            if (d > maxDelta)
-              maxDelta = d;
+            if (d > maxDelta) maxDelta = d;
           }
-        }
-        else if (!pByteMask || pByteMask[k])
+        } else if (!pByteMask || pByteMask[k])
           bHasMaskBug = true;
 
-    if (bHasMaskBug || maxDelta > maxZErr * 1.1)    // consider float rounding errors
+    if (bHasMaskBug ||
+        maxDelta > maxZErr * 1.1)  // consider float rounding errors
       return false;
   }
 
-  if (!bInputHasNoData && !bModifiedMask)    // any NaN in the input means either modify the mask or replace it by noData value
+  if (!bInputHasNoData &&
+      !bModifiedMask)  // any NaN in the input means either modify the mask or
+                       // replace it by noData value
     return true;
 
-  const bool bIsFltOrDbl = (typeid(T) == typeid(double) || typeid(T) == typeid(float));
-  const bool bHaveNoDataVal = (hd.version >= 6 && hd.bPassNoDataValues && hd.nDepth > 1);
+  const bool bIsFltOrDbl =
+      (typeid(T) == typeid(double) || typeid(T) == typeid(float));
+  const bool bHaveNoDataVal =
+      (hd.version >= 6 && hd.bPassNoDataValues && hd.nDepth > 1);
 
-  if (bHaveNoDataVal && hd.noDataValOrig != origNoDataA)
-    return false;
+  if (bHaveNoDataVal && hd.noDataValOrig != origNoDataA) return false;
 
-  if (bHaveNoDataVal && hd.noDataVal != hd.noDataValOrig)
-  {
+  if (bHaveNoDataVal && hd.noDataVal != hd.noDataValOrig) {
     // remap the noData value from internal to orig
-    if (!RemapNoData(&arrDec[0], bitMaskDec, hd))
-      return false;
+    if (!RemapNoData(&arrDec[0], bitMaskDec, hd)) return false;
   }
 
-  // compare the final result to orig bit mask and data array as it was handed to the Compress() function
+  // compare the final result to orig bit mask and data array as it was handed
+  // to the Compress() function
   {
     T noDataOrig = (T)origNoDataA;
     double maxDelta = 0;
@@ -1188,48 +1238,43 @@ bool Lerc::DecodeAndCompareToInput(const Byte* pLercBlob, size_t blobSize, doubl
 
     for (int k = 0, i = 0; i < hd.nRows; i++)
       for (int j = 0; j < hd.nCols; j++, k++)
-        if (!pByteMaskOrig || pByteMaskOrig[k])
-        {
-          if (!bitMaskDec.IsValid(k))    // then the orig data values must be noData or NaN
+        if (!pByteMaskOrig || pByteMaskOrig[k]) {
+          if (!bitMaskDec.IsValid(
+                  k))  // then the orig data values must be noData or NaN
           {
-            for (int n = k * hd.nDepth, m = 0; m < hd.nDepth; m++, n++)
-            {
+            for (int n = k * hd.nDepth, m = 0; m < hd.nDepth; m++, n++) {
               T zOrig = pDataOrig[n];
-              bool bIsNoData = (bInputHasNoData && zOrig == noDataOrig) || (bIsFltOrDbl && std::isnan((double)zOrig));
+              bool bIsNoData = (bInputHasNoData && zOrig == noDataOrig) ||
+                               (bIsFltOrDbl && std::isnan((double)zOrig));
 
-              if (!bIsNoData)
-                bHasBug = true;
+              if (!bIsNoData) bHasBug = true;
             }
-          }
-          else    // valid pixel
+          } else  // valid pixel
           {
-            for (int n = k * hd.nDepth, m = 0; m < hd.nDepth; m++, n++)
-            {
+            for (int n = k * hd.nDepth, m = 0; m < hd.nDepth; m++, n++) {
               T zOrig = pDataOrig[n];
               T z = arrDec[n];
 
-              if (z == zOrig)    // valid value or noData
+              if (z == zOrig)  // valid value or noData
                 continue;
 
-              if (bIsFltOrDbl && std::isnan((double)zOrig))
-                zOrig = noDataOrig;
+              if (bIsFltOrDbl && std::isnan((double)zOrig)) zOrig = noDataOrig;
 
-              if (bInputHasNoData && (z == noDataOrig || zOrig == noDataOrig) && (z != zOrig))
+              if (bInputHasNoData && (z == noDataOrig || zOrig == noDataOrig) &&
+                  (z != zOrig))
                 bHasBug = true;
 
-              if (!bHaveNoDataVal || z != noDataOrig)    // is valid
+              if (!bHaveNoDataVal || z != noDataOrig)  // is valid
               {
                 double d = fabs((double)z - (double)zOrig);
-                if (d > maxDelta)
-                  maxDelta = d;
+                if (d > maxDelta) maxDelta = d;
               }
             }
           }
-        }
-        else if (bitMaskDec.IsValid(k))
+        } else if (bitMaskDec.IsValid(k))
           bHasBug = true;
 
-    if (bHasBug || maxDelta > maxZErr * 1.1)    // consider float rounding errors
+    if (bHasBug || maxDelta > maxZErr * 1.1)  // consider float rounding errors
       return false;
   }
 
@@ -1238,17 +1283,17 @@ bool Lerc::DecodeAndCompareToInput(const Byte* pLercBlob, size_t blobSize, doubl
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-bool Lerc::GetTypeRange(const T, std::pair<double, double>& range)
-{
+template <class T>
+bool Lerc::GetTypeRange(const T, std::pair<double, double>& range) {
   range.first = 0;
 
   if (typeid(T) == typeid(Byte))
     range.second = UCHAR_MAX;
   else if (typeid(T) == typeid(unsigned short))
     range.second = USHRT_MAX;
-  else if (typeid(T) == typeid(unsigned int) || typeid(T) == typeid(unsigned long))
-  range.second = UINT_MAX;
+  else if (typeid(T) == typeid(unsigned int) ||
+           typeid(T) == typeid(unsigned long))
+    range.second = UINT_MAX;
 
   else if (typeid(T) == typeid(signed char))
     range = std::pair<double, double>(CHAR_MIN, CHAR_MAX);
@@ -1264,26 +1309,28 @@ bool Lerc::GetTypeRange(const T, std::pair<double, double>& range)
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-ErrCode Lerc::FilterNoData(std::vector<T>& dataBuffer, std::vector<Byte>& maskBuffer, int nDepth, int nCols, int nRows,
-  double& maxZError, bool bPassNoDataValue, double& noDataValue, bool& bModifiedMask, bool& bNeedNoData,
-  double& minValA, double& maxValA)
-{
+template <class T>
+ErrCode Lerc::FilterNoData(std::vector<T>& dataBuffer,
+                           std::vector<Byte>& maskBuffer, int nDepth, int nCols,
+                           int nRows, double& maxZError, bool bPassNoDataValue,
+                           double& noDataValue, bool& bModifiedMask,
+                           bool& bNeedNoData, double& minValA,
+                           double& maxValA) {
   if (nDepth <= 0 || nCols <= 0 || nRows <= 0 || maxZError < 0)
     return ErrCode::WrongParam;
 
-  if ((dataBuffer.size() != (size_t)nDepth * nCols * nRows) || (maskBuffer.size() != (size_t)nCols * nRows))
+  if ((dataBuffer.size() != (size_t)nDepth * nCols * nRows) ||
+      (maskBuffer.size() != (size_t)nCols * nRows))
     return ErrCode::Failed;
 
   bModifiedMask = false;
   bNeedNoData = false;
 
-  if (!bPassNoDataValue)    // nothing to do
+  if (!bPassNoDataValue)  // nothing to do
     return ErrCode::Ok;
 
   std::pair<double, double> typeRange;
-  if (!GetTypeRange(dataBuffer[0], typeRange))
-    return ErrCode::Failed;
+  if (!GetTypeRange(dataBuffer[0], typeRange)) return ErrCode::Failed;
 
   if (noDataValue < typeRange.first || noDataValue > typeRange.second)
     return ErrCode::WrongParam;
@@ -1294,44 +1341,40 @@ ErrCode Lerc::FilterNoData(std::vector<T>& dataBuffer, std::vector<Byte>& maskBu
   double maxVal = -DBL_MAX;
 
   // check for noData in valid pixels
-  for (int k = 0, i = 0; i < nRows; i++)
-  {
+  for (int k = 0, i = 0; i < nRows; i++) {
     T* rowArr = &(dataBuffer[(size_t)i * nCols * nDepth]);
 
     for (int n = 0, j = 0; j < nCols; j++, k++, n += nDepth)
-      if (maskBuffer[k])
-      {
+      if (maskBuffer[k]) {
         int cntInvalid = 0;
 
-        for (int m = 0; m < nDepth; m++)
-        {
+        for (int m = 0; m < nDepth; m++) {
           T z = rowArr[n + m];
 
           if (z == origNoData)
             cntInvalid++;
-          else
-          {
-            if (z < minVal)
-              minVal = z;
-            if (z > maxVal)
-              maxVal = z;
+          else {
+            if (z < minVal) minVal = z;
+            if (z > maxVal) maxVal = z;
           }
         }
 
-        if (cntInvalid == nDepth)
-        {
+        if (cntInvalid == nDepth) {
           maskBuffer[k] = 0;
           bModifiedMask = true;
-        }
-        else if (cntInvalid > 0)    // found mix of valid and invalid values at the same pixel
+        } else if (cntInvalid > 0)  // found mix of valid and invalid values at
+                                    // the same pixel
           bNeedNoData = true;
       }
   }
 
-  double maxZErrL = (std::max)(0.5, floor(maxZError));    // same mapping for int types as in Lerc2.cpp
+  double maxZErrL =
+      (std::max)(0.5,
+                 floor(
+                     maxZError));  // same mapping for int types as in Lerc2.cpp
   double dist = floor(maxZErrL);
 
-  if (minVal == DBL_MAX && maxVal == -DBL_MAX)    // if the tile has no valid data
+  if (minVal == DBL_MAX && maxVal == -DBL_MAX)  // if the tile has no valid data
   {
     minValA = maxValA = 0;
     maxZError = 0.5;
@@ -1342,77 +1385,70 @@ ErrCode Lerc::FilterNoData(std::vector<T>& dataBuffer, std::vector<Byte>& maskBu
   maxValA = maxVal;
 
   // check the orig noData value is far enough away from the valid range
-  if ((origNoData >= minVal - dist) && (origNoData <= maxVal + dist))
-  {
-    maxZError = 0.5;    // fall back to int lossless
+  if ((origNoData >= minVal - dist) && (origNoData <= maxVal + dist)) {
+    maxZError = 0.5;  // fall back to int lossless
     return ErrCode::Ok;
   }
 
-  if (bNeedNoData)
-  {
+  if (bNeedNoData) {
     double minDist = floor(maxZErrL) + 1;
     double remapVal = minVal - minDist;
     T newNoData = origNoData;
 
-    if (remapVal >= typeRange.first)
-    {
+    if (remapVal >= typeRange.first) {
       newNoData = (T)remapVal;
-    }
-    else
-    {
-      maxZErrL = 0.5;    // repeat with int lossless
+    } else {
+      maxZErrL = 0.5;  // repeat with int lossless
       remapVal = minVal - 1;
 
-      if (remapVal >= typeRange.first)
-      {
+      if (remapVal >= typeRange.first) {
         newNoData = (T)remapVal;
-      }
-      else
-      {
-        remapVal = maxVal + 1;    // try to map closer to valid range from top
+      } else {
+        remapVal = maxVal + 1;  // try to map closer to valid range from top
 
         if ((remapVal <= typeRange.second) && (remapVal < origNoData))
           newNoData = (T)remapVal;
       }
     }
 
-    if (newNoData != origNoData)
-    {
-      for (int k = 0, i = 0; i < nRows; i++)
-      {
+    if (newNoData != origNoData) {
+      for (int k = 0, i = 0; i < nRows; i++) {
         T* rowArr = &(dataBuffer[(size_t)i * nCols * nDepth]);
 
         for (int n = 0, j = 0; j < nCols; j++, k++, n += nDepth)
           if (maskBuffer[k])
             for (int m = 0; m < nDepth; m++)
-              if (rowArr[n + m] == origNoData)
-                rowArr[n + m] = newNoData;
+              if (rowArr[n + m] == origNoData) rowArr[n + m] = newNoData;
       }
 
       noDataValue = newNoData;
     }
   }
 
-  if (maxZError != maxZErrL)
-    maxZError = maxZErrL;
+  if (maxZError != maxZErrL) maxZError = maxZErrL;
 
   return ErrCode::Ok;
 }
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-ErrCode Lerc::FilterNoDataAndNaN(std::vector<T>& dataBuffer, std::vector<Byte>& maskBuffer, int nDepth, int nCols, int nRows,
-  double& maxZError, bool bPassNoDataValue, double& noDataValue, bool& bModifiedMask, bool& bNeedNoData, bool& bIsFltDblAllInt,
-  double& minValA, double& maxValA)
-{
+template <class T>
+ErrCode Lerc::FilterNoDataAndNaN(std::vector<T>& dataBuffer,
+                                 std::vector<Byte>& maskBuffer, int nDepth,
+                                 int nCols, int nRows, double& maxZError,
+                                 bool bPassNoDataValue, double& noDataValue,
+                                 bool& bModifiedMask, bool& bNeedNoData,
+                                 bool& bIsFltDblAllInt, double& minValA,
+                                 double& maxValA) {
   if (nDepth <= 0 || nCols <= 0 || nRows <= 0 || maxZError < 0)
     return ErrCode::WrongParam;
 
-  if ((dataBuffer.size() != (size_t)nDepth * nCols * nRows) || (maskBuffer.size() != (size_t)nCols * nRows))
+  if ((dataBuffer.size() != (size_t)nDepth * nCols * nRows) ||
+      (maskBuffer.size() != (size_t)nCols * nRows))
     return ErrCode::Failed;
 
-  if (typeid(T) != typeid(double) && typeid(T) != typeid(float))    // only for float or double
+  if (typeid(T) != typeid(double) &&
+      typeid(T) != typeid(float))  // only for float or double
     return ErrCode::Failed;
 
   bModifiedMask = false;
@@ -1426,74 +1462,62 @@ ErrCode Lerc::FilterNoDataAndNaN(std::vector<T>& dataBuffer, std::vector<Byte>& 
 
   T origNoData(0);
 
-  if (bPassNoDataValue)
-  {
+  if (bPassNoDataValue) {
     if (bIsFloat4 && (noDataValue < -FLT_MAX || noDataValue > FLT_MAX))
       return ErrCode::WrongParam;
 
     origNoData = (T)noDataValue;
-  }
-  else
+  } else
     origNoData = (T)(bIsFloat4 ? -FLT_MAX : -DBL_MAX);
 
   // only treat int values as int's if within this range, incl orig noData
-  const double lowIntLimit = (double)(bIsFloat4 ? -((long)1 << 23) : -((int64_t)1 << 53));
-  const double highIntLimit = (double)(bIsFloat4 ? ((long)1 << 23) : ((int64_t)1 << 53));
+  const double lowIntLimit =
+      (double)(bIsFloat4 ? -((long)1 << 23) : -((int64_t)1 << 53));
+  const double highIntLimit =
+      (double)(bIsFloat4 ? ((long)1 << 23) : ((int64_t)1 << 53));
 
   double minVal = DBL_MAX;
   double maxVal = -DBL_MAX;
 
   // check for NaN or noData in valid pixels
-  for (int k = 0, i = 0; i < nRows; i++)
-  {
+  for (int k = 0, i = 0; i < nRows; i++) {
     T* rowArr = &(dataBuffer[(size_t)i * nCols * nDepth]);
 
     for (int n = 0, j = 0; j < nCols; j++, k++, n += nDepth)
-      if (maskBuffer[k])
-      {
+      if (maskBuffer[k]) {
         int cntInvalidValues = 0;
 
-        for (int m = 0; m < nDepth; m++)
-        {
+        for (int m = 0; m < nDepth; m++) {
           T& zVal = rowArr[n + m];
 
-          if (std::isnan((double)zVal))
-          {
+          if (std::isnan((double)zVal)) {
             bHasNaN = true;
             cntInvalidValues++;
 
             if (bPassNoDataValue && nDepth > 1)
-              zVal = origNoData;    // replace NaN
+              zVal = origNoData;  // replace NaN
             else if (nDepth == 1)
               zVal = 0;
-          }
-          else if (bPassNoDataValue && zVal == origNoData)
-          {
+          } else if (bPassNoDataValue && zVal == origNoData) {
             cntInvalidValues++;
-          }
-          else
-          {
-            if (zVal < minVal)
-              minVal = zVal;
-            if (zVal > maxVal)
-              maxVal = zVal;
+          } else {
+            if (zVal < minVal) minVal = zVal;
+            if (zVal > maxVal) maxVal = zVal;
 
-            if (bAllInt && !IsInt(zVal))
-              bAllInt = false;
+            if (bAllInt && !IsInt(zVal)) bAllInt = false;
           }
         }
 
-        if (cntInvalidValues == nDepth)
-        {
+        if (cntInvalidValues == nDepth) {
           maskBuffer[k] = 0;
           bModifiedMask = true;
-        }
-        else if (cntInvalidValues > 0)    // found mix of valid and invalid values at the same pixel
+        } else if (cntInvalidValues > 0)  // found mix of valid and invalid
+                                          // values at the same pixel
           bHasNoDataValuesLeft = true;
       }
   }
 
-  if (minVal == DBL_MAX && maxVal == -DBL_MAX)    // if the tile has no valid data
+  if (minVal == DBL_MAX && maxVal == -DBL_MAX)  // if the tile has no valid data
   {
     minValA = maxValA = 0;
     maxZError = 0;
@@ -1504,117 +1528,116 @@ ErrCode Lerc::FilterNoDataAndNaN(std::vector<T>& dataBuffer, std::vector<Byte>& 
   maxValA = maxVal;
   bNeedNoData = bHasNoDataValuesLeft;
 
-  if (bHasNaN && nDepth > 1 && bHasNoDataValuesLeft && !bPassNoDataValue)
-  {
-    return ErrCode::NaN;    // Lerc cannot handle this case, cannot pick a noData value on the tile level
+  if (bHasNaN && nDepth > 1 && bHasNoDataValuesLeft && !bPassNoDataValue) {
+    return ErrCode::NaN;  // Lerc cannot handle this case, cannot pick a noData
+                          // value on the tile level
   }
 
   // now NaN's are gone, either moved to the mask or replaced by noData value
 
   double maxZErrL = maxZError;
 
-  if (bAllInt)
-  {
-    bAllInt &= (minVal >= lowIntLimit) && (minVal <= highIntLimit)
-      && (maxVal >= lowIntLimit) && (maxVal <= highIntLimit);
+  if (bAllInt) {
+    bAllInt &= (minVal >= lowIntLimit) && (minVal <= highIntLimit) &&
+               (maxVal >= lowIntLimit) && (maxVal <= highIntLimit);
 
     if (bHasNoDataValuesLeft)
-      bAllInt &= IsInt(origNoData) && (origNoData >= lowIntLimit) && (origNoData <= highIntLimit);
+      bAllInt &= IsInt(origNoData) && (origNoData >= lowIntLimit) &&
+                 (origNoData <= highIntLimit);
 
     if (bAllInt)
-      maxZErrL = (std::max)(0.5, floor(maxZError));    // same mapping for int types as in Lerc2.cpp
+      maxZErrL = (std::max)(0.5, floor(maxZError));  // same mapping for int
+                                                     // types as in Lerc2.cpp
   }
 
   bIsFltDblAllInt = bAllInt;
 
-  if (maxZErrL == 0)    // if flt lossless, we are done
+  if (maxZErrL == 0)  // if flt lossless, we are done
     return ErrCode::Ok;
 
-  if (bPassNoDataValue)
-  {
+  if (bPassNoDataValue) {
     // check the orig noData value is far enough away from the valid range
     double dist = bAllInt ? floor(maxZErrL) : 2 * maxZErrL;
 
-    if ((origNoData >= minVal - dist) && (origNoData <= maxVal + dist))
-    {
-      maxZError = bAllInt ? 0.5 : 0;    // fall back to lossless
+    if ((origNoData >= minVal - dist) && (origNoData <= maxVal + dist)) {
+      maxZError = bAllInt ? 0.5 : 0;  // fall back to lossless
       return ErrCode::Ok;
     }
   }
 
-  if (bHasNoDataValuesLeft)    // try to remap noData to new noData just below the global minimum
+  if (bHasNoDataValuesLeft)  // try to remap noData to new noData just below the
+                             // global minimum
   {
     T remapVal = origNoData;
-    bool bRemapNoData = FindNewNoDataBelowValidMin(minVal, maxZErrL, bAllInt, lowIntLimit, remapVal);
+    bool bRemapNoData = FindNewNoDataBelowValidMin(minVal, maxZErrL, bAllInt,
+                                                   lowIntLimit, remapVal);
 
-    if (bRemapNoData)
-    {
-      if (remapVal != origNoData)
-      {
-        for (int k = 0, i = 0; i < nRows; i++)
-        {
+    if (bRemapNoData) {
+      if (remapVal != origNoData) {
+        for (int k = 0, i = 0; i < nRows; i++) {
           T* rowArr = &(dataBuffer[(size_t)i * nCols * nDepth]);
 
           for (int n = 0, j = 0; j < nCols; j++, k++, n += nDepth)
             if (maskBuffer[k])
               for (int m = 0; m < nDepth; m++)
-                if (rowArr[n + m] == origNoData)
-                  rowArr[n + m] = remapVal;
+                if (rowArr[n + m] == origNoData) rowArr[n + m] = remapVal;
         }
 
         noDataValue = remapVal;
       }
-    }
-    else if ((double)origNoData >= minVal)    // sufficient distance of origNoData to valid range has been checked above
+    } else if ((double)origNoData >=
+               minVal)  // sufficient distance of origNoData to valid range has
+                        // been checked above
     {
-      maxZErrL = bAllInt ? 0.5 : 0;    // need lossless if noData cannot be mapped below valid range
+      maxZErrL = bAllInt ? 0.5 : 0;  // need lossless if noData cannot be mapped
+                                     // below valid range
     }
   }
 
-  if (maxZError != maxZErrL)
-    maxZError = maxZErrL;
+  if (maxZError != maxZErrL) maxZError = maxZErrL;
 
   return ErrCode::Ok;
 }
 
 // -------------------------------------------------------------------------- ;
 
-template<class T>
-bool Lerc::FindNewNoDataBelowValidMin(double minVal, double maxZErr, bool bAllInt, double lowIntLimit, T& newNoDataVal)
-{
-  if (bAllInt)
-  {
+template <class T>
+bool Lerc::FindNewNoDataBelowValidMin(double minVal, double maxZErr,
+                                      bool bAllInt, double lowIntLimit,
+                                      T& newNoDataVal) {
+  if (bAllInt) {
     std::vector<T> noDataCandVec;
 
-    { // collect dist candidates
-      std::vector<double> distCandVec = { 4 * maxZErr, 1, 10, 100, 1000, 10000 };    // only int candidates
+    {  // collect dist candidates
+      std::vector<double> distCandVec = {
+          4 * maxZErr, 1, 10, 100, 1000, 10000};  // only int candidates
 
       for (double dist : distCandVec)
         noDataCandVec.push_back((T)(minVal - dist));
 
-      double candForLargeMinVal = (minVal > 0 ? floor(minVal / 2) : minVal * 2);    // also int
+      double candForLargeMinVal =
+          (minVal > 0 ? floor(minVal / 2) : minVal * 2);  // also int
       noDataCandVec.push_back((T)candForLargeMinVal);
     }
 
     // sort them in descending order
-    std::sort(noDataCandVec.begin(), noDataCandVec.end(), std::greater<double>());
+    std::sort(noDataCandVec.begin(), noDataCandVec.end(),
+              std::greater<double>());
 
     // take the first one that satisfies the condition
-    for (T noDataVal : noDataCandVec)
-    {
-      if ((noDataVal > (T)lowIntLimit) && (noDataVal < (T)(minVal - 2 * maxZErr)) && IsInt(noDataVal))
-      {
+    for (T noDataVal : noDataCandVec) {
+      if ((noDataVal > (T)lowIntLimit) &&
+          (noDataVal < (T)(minVal - 2 * maxZErr)) && IsInt(noDataVal)) {
         newNoDataVal = noDataVal;
         return true;
       }
     }
-  }
-  else
-  {
+  } else {
     std::vector<T> noDataCandVec;
 
-    { // dist candidates
-      std::vector<double> distCandVec = { 4 * maxZErr, 0.0001, 0.001, 0.01, 0.1, 1, 10, 100, 1000, 10000 };
+    {  // dist candidates
+      std::vector<double> distCandVec = {
+          4 * maxZErr, 0.0001, 0.001, 0.01, 0.1, 1, 10, 100, 1000, 10000};
 
       for (double dist : distCandVec)
         noDataCandVec.push_back((T)(minVal - dist));
@@ -1624,16 +1647,15 @@ bool Lerc::FindNewNoDataBelowValidMin(double minVal, double maxZErr, bool bAllIn
     }
 
     // sort them in descending order
-    std::sort(noDataCandVec.begin(), noDataCandVec.end(), std::greater<double>());
+    std::sort(noDataCandVec.begin(), noDataCandVec.end(),
+              std::greater<double>());
 
     bool bIsFloat4 = (typeid(T) == typeid(float));
     T lowestVal = (T)(bIsFloat4 ? -FLT_MAX : -DBL_MAX);
 
     // take the first one that satisfies the condition
-    for (T noDataVal : noDataCandVec)
-    {
-      if ((noDataVal > lowestVal) && (noDataVal < (T)(minVal - 2 * maxZErr)))
-      {
+    for (T noDataVal : noDataCandVec) {
+      if ((noDataVal > lowestVal) && (noDataVal < (T)(minVal - 2 * maxZErr))) {
         newNoDataVal = noDataVal;
         return true;
       }
@@ -1645,20 +1667,22 @@ bool Lerc::FindNewNoDataBelowValidMin(double minVal, double maxZErr, bool bAllIn
 
 // -------------------------------------------------------------------------- ;
 
-bool Lerc::CheckDimensions(int nDepth, int nCols, int nRows, size_t sizeOfDataElement)
-{
-  // here we guard against too large input dimensions that might cause a possible int32 overflow later;
-  // we limit the size of input data per band to 2 GB, so any product [height * width * depth * sizeof(data element)] <= INT_MAX;
-  // (see the corresponding size and dimension checks in Lerc2::ReadHeader(...));
+bool Lerc::CheckDimensions(int nDepth, int nCols, int nRows,
+                           size_t sizeOfDataElement) {
+  // here we guard against too large input dimensions that might cause a
+  // possible int32 overflow later; we limit the size of input data per band to
+  // 2 GB, so any product [height * width * depth * sizeof(data element)] <=
+  // INT_MAX; (see the corresponding size and dimension checks in
+  // Lerc2::ReadHeader(...));
 
-  if (nDepth <= 0 || nCols <= 0 || nRows <= 0)
-    return false;
+  if (nDepth <= 0 || nCols <= 0 || nRows <= 0) return false;
 
   const uint64_t numPixel = (uint64_t)nRows * nCols;
   const uint64_t maxint32 = (uint64_t)INT_MAX;
   const uint64_t nbpp = sizeOfDataElement;
 
-  if (numPixel > maxint32 || nbpp > maxint32 || nbpp * nDepth > maxint32 || nbpp * nDepth * numPixel > maxint32)
+  if (numPixel > maxint32 || nbpp > maxint32 || nbpp * nDepth > maxint32 ||
+      nbpp * nDepth * numPixel > maxint32)
     return false;
 
   return true;

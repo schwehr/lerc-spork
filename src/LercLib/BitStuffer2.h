@@ -24,10 +24,11 @@ Contributors:  Thomas Maurer
 #ifndef BITSTUFFER2_H
 #define BITSTUFFER2_H
 
-#include <vector>
-#include <cstring>
 #include <cstdint>
+#include <cstring>
 #include <utility>
+#include <vector>
+
 #include "Defines.h"
 
 NAMESPACE_LERC_START
@@ -36,58 +37,75 @@ NAMESPACE_LERC_START
  *
  */
 
-class BitStuffer2
-{
-public:
-  BitStuffer2()  {}
-  ~BitStuffer2()  {}
+class BitStuffer2 {
+ public:
+  BitStuffer2() {}
+  ~BitStuffer2() {}
 
   // dst buffer is already allocated. byte ptr is moved like a file pointer.
-  bool EncodeSimple(Byte** ppByte, const std::vector<unsigned int>& dataVec, int lerc2Version) const;
-  bool EncodeLut(Byte** ppByte, const std::vector<std::pair<unsigned int, unsigned int> >& sortedDataVec, int lerc2Version) const;
-  bool Decode(const Byte** ppByte, size_t& nBytesRemaining, std::vector<unsigned int>& dataVec, size_t maxElementCount, int lerc2Version) const;
+  bool EncodeSimple(Byte** ppByte, const std::vector<unsigned int>& dataVec,
+                    int lerc2Version) const;
+  bool EncodeLut(
+      Byte** ppByte,
+      const std::vector<std::pair<unsigned int, unsigned int> >& sortedDataVec,
+      int lerc2Version) const;
+  bool Decode(const Byte** ppByte, size_t& nBytesRemaining,
+              std::vector<unsigned int>& dataVec, size_t maxElementCount,
+              int lerc2Version) const;
 
-  static unsigned int ComputeNumBytesNeededSimple(unsigned int numElem, unsigned int maxElem);
-  static unsigned int ComputeNumBytesNeededLut(const std::vector<std::pair<unsigned int, unsigned int> >& sortedDataVec, bool& doLut);
+  static unsigned int ComputeNumBytesNeededSimple(unsigned int numElem,
+                                                  unsigned int maxElem);
+  static unsigned int ComputeNumBytesNeededLut(
+      const std::vector<std::pair<unsigned int, unsigned int> >& sortedDataVec,
+      bool& doLut);
 
-private:
-  mutable std::vector<unsigned int>  m_tmpLutVec, m_tmpIndexVec, m_tmpBitStuffVec;
+ private:
+  mutable std::vector<unsigned int> m_tmpLutVec, m_tmpIndexVec,
+      m_tmpBitStuffVec;
 
-  static void BitStuff_Before_Lerc2v3(Byte** ppByte, const std::vector<unsigned int>& dataVec, int numBits);
-  bool BitUnStuff_Before_Lerc2v3(const Byte** ppByte, size_t& nBytesRemaining, std::vector<unsigned int>& dataVec, unsigned int numElements, int numBits) const;
-  void BitStuff(Byte** ppByte, const std::vector<unsigned int>& dataVec, int numBits) const;
-  bool BitUnStuff(const Byte** ppByte, size_t& nBytesRemaining, std::vector<unsigned int>& dataVec, unsigned int numElements, int numBits) const;
+  static void BitStuff_Before_Lerc2v3(Byte** ppByte,
+                                      const std::vector<unsigned int>& dataVec,
+                                      int numBits);
+  bool BitUnStuff_Before_Lerc2v3(const Byte** ppByte, size_t& nBytesRemaining,
+                                 std::vector<unsigned int>& dataVec,
+                                 unsigned int numElements, int numBits) const;
+  void BitStuff(Byte** ppByte, const std::vector<unsigned int>& dataVec,
+                int numBits) const;
+  bool BitUnStuff(const Byte** ppByte, size_t& nBytesRemaining,
+                  std::vector<unsigned int>& dataVec, unsigned int numElements,
+                  int numBits) const;
 
-  static bool EncodeUInt(Byte** ppByte, unsigned int k, int numBytes);     // numBytes = 1, 2, or 4
-  static bool DecodeUInt(const Byte** ppByte, size_t& nBytesRemaining, unsigned int& k, int numBytes);
-  static int NumBytesUInt(unsigned int k)  { return (k < 256) ? 1 : (k < (1 << 16)) ? 2 : 4; }
+  static bool EncodeUInt(Byte** ppByte, unsigned int k,
+                         int numBytes);  // numBytes = 1, 2, or 4
+  static bool DecodeUInt(const Byte** ppByte, size_t& nBytesRemaining,
+                         unsigned int& k, int numBytes);
+  static int NumBytesUInt(unsigned int k) {
+    return (k < 256) ? 1 : (k < (1 << 16)) ? 2 : 4;
+  }
   static unsigned int NumTailBytesNotNeeded(unsigned int numElem, int numBits);
 };
 
 // -------------------------------------------------------------------------- ;
 
-inline unsigned int BitStuffer2::ComputeNumBytesNeededSimple(unsigned int numElem, unsigned int maxElem)
-{
+inline unsigned int BitStuffer2::ComputeNumBytesNeededSimple(
+    unsigned int numElem, unsigned int maxElem) {
   int numBits = 0;
-  while ((numBits < 32) && (maxElem >> numBits))
-    numBits++;
+  while ((numBits < 32) && (maxElem >> numBits)) numBits++;
   return 1 + NumBytesUInt(numElem) + ((numElem * numBits + 7) >> 3);
 }
 
 // -------------------------------------------------------------------------- ;
 
-inline bool BitStuffer2::EncodeUInt(Byte** ppByte, unsigned int k, int numBytes)
-{
+inline bool BitStuffer2::EncodeUInt(Byte** ppByte, unsigned int k,
+                                    int numBytes) {
   Byte* ptr = *ppByte;
 
   if (numBytes == 1)
     *ptr = (Byte)k;
-  else if (numBytes == 2)
-  {
+  else if (numBytes == 2) {
     unsigned short kShort = (unsigned short)k;
     memcpy(ptr, &kShort, sizeof(unsigned short));
-  }
-  else if (numBytes == 4)
+  } else if (numBytes == 4)
     memcpy(ptr, &k, sizeof(unsigned int));
   else
     return false;
@@ -98,22 +116,20 @@ inline bool BitStuffer2::EncodeUInt(Byte** ppByte, unsigned int k, int numBytes)
 
 // -------------------------------------------------------------------------- ;
 
-inline bool BitStuffer2::DecodeUInt(const Byte** ppByte, size_t& nBytesRemaining, unsigned int& k, int numBytes)
-{
-  if (numBytes <= 0 || nBytesRemaining < (size_t)numBytes)
-    return false;
+inline bool BitStuffer2::DecodeUInt(const Byte** ppByte,
+                                    size_t& nBytesRemaining, unsigned int& k,
+                                    int numBytes) {
+  if (numBytes <= 0 || nBytesRemaining < (size_t)numBytes) return false;
 
   const Byte* ptr = *ppByte;
 
   if (numBytes == 1)
     k = *ptr;
-  else if (numBytes == 2)
-  {
+  else if (numBytes == 2) {
     unsigned short s;
     memcpy(&s, ptr, sizeof(unsigned short));
     k = s;
-  }
-  else if (numBytes == 4)
+  } else if (numBytes == 4)
     memcpy(&k, ptr, sizeof(unsigned int));
   else
     return false;
@@ -125,8 +141,8 @@ inline bool BitStuffer2::DecodeUInt(const Byte** ppByte, size_t& nBytesRemaining
 
 // -------------------------------------------------------------------------- ;
 
-inline unsigned int BitStuffer2::NumTailBytesNotNeeded(unsigned int numElem, int numBits)
-{
+inline unsigned int BitStuffer2::NumTailBytesNotNeeded(unsigned int numElem,
+                                                       int numBits) {
   int numBitsTail = ((uint64_t)numElem * numBits) & 31;  // numBits in [0..31]
   int numBytesTail = (numBitsTail + 7) >> 3;
   return (numBytesTail > 0) ? 4 - numBytesTail : 0;

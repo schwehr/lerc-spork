@@ -24,6 +24,8 @@
 
 #include "Lerc1Decode/CntZImage.h"
 
+#include <gtest/gtest.h>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -32,7 +34,6 @@
 #include <utility>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include "BitMask.h"
 #include "Defines.h"
 #include "Lerc1Decode/Image.h"

@@ -20,9 +20,10 @@
 
 #include "BitMask.h"
 
+#include <gtest/gtest.h>
+
 #include <cstdint>
 
-#include <gtest/gtest.h>
 #include "Defines.h"
 
 namespace lerc {

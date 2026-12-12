@@ -21,19 +21,19 @@ http://github.com/Esri/lerc/
 Contributors:  Thomas Maurer
 */
 
-#include "Defines.h"
 #include "RLE.h"
+
 #include <cstring>
 #include <new>
+
+#include "Defines.h"
 
 USING_NAMESPACE_LERC
 
 // -------------------------------------------------------------------------- ;
 
-size_t RLE::computeNumBytesRLE(const Byte* arr, size_t numBytes) const
-{
-  if (arr == nullptr || numBytes == 0)
-    return 0;
+size_t RLE::computeNumBytesRLE(const Byte* arr, size_t numBytes) const {
+  if (arr == nullptr || numBytes == 0) return 0;
 
   const Byte* ptr = arr;
   size_t sum = 0;
@@ -42,47 +42,35 @@ size_t RLE::computeNumBytesRLE(const Byte* arr, size_t numBytes) const
   size_t cntTotal = 0;
   bool bOdd = true;
 
-  while (cntTotal < numBytes - 1)
-  {
-    if (*ptr != *(ptr + 1))
-    {
-      if (bOdd)
-      {
+  while (cntTotal < numBytes - 1) {
+    if (*ptr != *(ptr + 1)) {
+      if (bOdd) {
         cntOdd++;
-      }
-      else    // switch to odd mode
+      } else  // switch to odd mode
       {
         sum += 2 + 1;
         bOdd = true;
         cntOdd = 0;
         cntEven = 0;
       }
-    }
-    else
-    {
-      if (!bOdd)
-      {
+    } else {
+      if (!bOdd) {
         cntEven++;
-      }
-      else
-      {
+      } else {
         // count if we have enough equal bytes so it is worth switching to even
         bool foundEnough = false;
-        if (cntTotal + m_minNumEven < numBytes)
-        {
+        if (cntTotal + m_minNumEven < numBytes) {
           int i = 1;
           while (i < m_minNumEven && ptr[i] == ptr[0]) i++;
           foundEnough = i < m_minNumEven ? false : true;
         }
 
-        if (!foundEnough)    // stay in odd mode
+        if (!foundEnough)  // stay in odd mode
         {
           cntOdd++;
-        }
-        else    // switch to even mode
+        } else  // switch to even mode
         {
-          if (cntOdd > 0)
-            sum += 2 + cntOdd;
+          if (cntOdd > 0) sum += 2 + cntOdd;
           bOdd = false;
           cntOdd = 0;
           cntEven = 0;
@@ -93,104 +81,85 @@ size_t RLE::computeNumBytesRLE(const Byte* arr, size_t numBytes) const
     ptr++;
     cntTotal++;
 
-    if (cntOdd == 32767)    // prevent short counters from overflow
+    if (cntOdd == 32767)  // prevent short counters from overflow
     {
       sum += 2 + 32767;
       cntOdd = 0;
     }
-    if (cntEven == 32767)
-    {
+    if (cntEven == 32767) {
       sum += 2 + 1;
       cntEven = 0;
     }
   }
 
   // don't forget the last byte
-  if (bOdd)
-  {
+  if (bOdd) {
     cntOdd++;
     sum += 2 + cntOdd;
-  }
-  else
-  {
+  } else {
     sum += 2 + 1;
   }
 
-  return sum + 2;    // EOF short
+  return sum + 2;  // EOF short
 }
 
 // -------------------------------------------------------------------------- ;
 
-bool RLE::compress(const Byte* arr, size_t numBytes,
-                   Byte** arrRLE, size_t& numBytesRLE, bool verify) const noexcept
-{
-  if (arr == nullptr || numBytes == 0)
-    return false;
+bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
+                   size_t& numBytesRLE, bool verify) const noexcept {
+  if (arr == nullptr || numBytes == 0) return false;
 
   numBytesRLE = computeNumBytesRLE(arr, numBytes);
 
-  *arrRLE = new(std::nothrow) Byte[numBytesRLE];
-  if (!*arrRLE)
-    return false;
+  *arrRLE = new (std::nothrow) Byte[numBytesRLE];
+  if (!*arrRLE) return false;
 
   std::memset(*arrRLE, 0, numBytesRLE);
 
   const Byte* srcPtr = arr;
   Byte* cntPtr = *arrRLE;
   Byte* dstPtr = cntPtr + 2;
-  //size_t sum = 0;
+  // size_t sum = 0;
   size_t cntOdd = 0;
   size_t cntEven = 0;
   size_t cntTotal = 0;
   bool bOdd = true;
 
-  while (cntTotal < numBytes - 1)
-  {
-    if (*srcPtr != *(srcPtr + 1))
-    {
+  while (cntTotal < numBytes - 1) {
+    if (*srcPtr != *(srcPtr + 1)) {
       *dstPtr++ = *srcPtr;
-      if (bOdd)
-      {
+      if (bOdd) {
         cntOdd++;
-      }
-      else    // switch to odd mode
+      } else  // switch to odd mode
       {
         cntEven++;
-        writeCount(-(short)cntEven, &cntPtr, &dstPtr);    // - sign for even cnts
-        //sum += 2 + 1;
+        writeCount(-(short)cntEven, &cntPtr, &dstPtr);  // - sign for even cnts
+        // sum += 2 + 1;
         bOdd = true;
         cntOdd = 0;
         cntEven = 0;
       }
-    }
-    else
-    {
-      if (!bOdd)
-      {
+    } else {
+      if (!bOdd) {
         cntEven++;
-      }
-      else
-      {
+      } else {
         // count if we have enough equal bytes so it is worth switching to even
         bool foundEnough = false;
-        if (cntTotal + m_minNumEven < numBytes)
-        {
+        if (cntTotal + m_minNumEven < numBytes) {
           int i = 1;
           while (i < m_minNumEven && srcPtr[i] == srcPtr[0]) i++;
           foundEnough = i < m_minNumEven ? false : true;
         }
 
-        if (!foundEnough)    // stay in odd mode
+        if (!foundEnough)  // stay in odd mode
         {
           *dstPtr++ = *srcPtr;
           cntOdd++;
-        }
-        else    // switch to even mode
+        } else  // switch to even mode
         {
-          if (cntOdd > 0)
-          {
-            writeCount((short)cntOdd, &cntPtr, &dstPtr);    // + sign for odd cnts
-            //sum += 2 + cntOdd;
+          if (cntOdd > 0) {
+            writeCount((short)cntOdd, &cntPtr, &dstPtr);  // + sign for odd cnts
+            // sum += 2 + cntOdd;
           }
           bOdd = false;
           cntOdd = 0;
@@ -200,17 +169,16 @@ bool RLE::compress(const Byte* arr, size_t numBytes,
       }
     }
 
-    if (cntOdd == 32767)    // prevent short counters from overflow
+    if (cntOdd == 32767)  // prevent short counters from overflow
     {
       writeCount((short)cntOdd, &cntPtr, &dstPtr);
-      //sum += 2 + 32767;
+      // sum += 2 + 32767;
       cntOdd = 0;
     }
-    if (cntEven == 32767)
-    {
+    if (cntEven == 32767) {
       *dstPtr++ = *srcPtr;
       writeCount(-(short)cntEven, &cntPtr, &dstPtr);
-      //sum += 2 + 1;
+      // sum += 2 + 1;
       cntEven = 0;
     }
 
@@ -220,35 +188,30 @@ bool RLE::compress(const Byte* arr, size_t numBytes,
 
   // don't forget the last byte
   *dstPtr++ = *srcPtr;
-  if (bOdd)
-  {
+  if (bOdd) {
     cntOdd++;
     writeCount((short)cntOdd, &cntPtr, &dstPtr);
-    //sum += 2 + cntOdd;
-  }
-  else
-  {
+    // sum += 2 + cntOdd;
+  } else {
     cntEven++;
     writeCount(-(short)cntEven, &cntPtr, &dstPtr);
-    //sum += 2 + 1;
+    // sum += 2 + 1;
   }
 
-  writeCount(-32768, &cntPtr, &dstPtr);    // write end of stream symbol
-  //sum += 2;
+  writeCount(-32768, &cntPtr, &dstPtr);  // write end of stream symbol
+  // sum += 2;
 
-  if (verify)
-  {
+  if (verify) {
     Byte* arr2 = nullptr;
     size_t numBytes2 = 0;
-    if (!decompress(*arrRLE, numBytesRLE, &arr2, numBytes2) || numBytes2 != numBytes)
-    {
+    if (!decompress(*arrRLE, numBytesRLE, &arr2, numBytes2) ||
+        numBytes2 != numBytes) {
       delete[] arr2;
       return false;
     }
     int nCheck = memcmp(arr, arr2, numBytes);
     delete[] arr2;
-    if (nCheck != 0)
-      return false;
+    if (nCheck != 0) return false;
   }
 
   return true;
@@ -256,10 +219,9 @@ bool RLE::compress(const Byte* arr, size_t numBytes,
 
 // -------------------------------------------------------------------------- ;
 
-bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemainingIn, Byte** arr, size_t& numBytes) noexcept
-{
-  if (!arrRLE || nBytesRemainingIn < 2)
-    return false;
+bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemainingIn, Byte** arr,
+                     size_t& numBytes) noexcept {
+  if (!arrRLE || nBytesRemainingIn < 2) return false;
 
   // first count the encoded bytes
   const Byte* srcPtr = arrRLE;
@@ -267,13 +229,11 @@ bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemainingIn, Byte** arr, s
   size_t sum = 0;
 
   short cnt = readCount(&srcPtr);
-  while (cnt != -32768)
-  {
+  while (cnt != -32768) {
     sum += cnt < 0 ? -cnt : cnt;
     size_t n = cnt > 0 ? cnt : 1;
 
-    if (nBytesRemaining < n + 2)
-      return false;
+    if (nBytesRemaining < n + 2) return false;
 
     srcPtr += n;
     cnt = readCount(&srcPtr);
@@ -283,15 +243,13 @@ bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemainingIn, Byte** arr, s
 
   numBytes = sum;
 
-  if (numBytes == 0)
-  {
+  if (numBytes == 0) {
     *arr = nullptr;
     return false;
   }
 
-  *arr = new(std::nothrow) Byte[numBytes];
-  if (!*arr)
-    return false;
+  *arr = new (std::nothrow) Byte[numBytes];
+  if (!*arr) return false;
 
   memset(*arr, 0, numBytes);
 
@@ -300,30 +258,24 @@ bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemainingIn, Byte** arr, s
 
 // -------------------------------------------------------------------------- ;
 
-bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte* arr, size_t arrSize)
-{
-  if (!arrRLE || !arr || nBytesRemaining < 2)
-    return false;
+bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte* arr,
+                     size_t arrSize) {
+  if (!arrRLE || !arr || nBytesRemaining < 2) return false;
 
   const Byte* srcPtr = arrRLE;
   size_t arrIdx = 0;
   nBytesRemaining -= 2;
 
   short cnt = readCount(&srcPtr);
-  while (cnt != -32768)
-  {
+  while (cnt != -32768) {
     int i = (cnt <= 0) ? -cnt : cnt;
     size_t m = (cnt <= 0) ? 1 : (size_t)i;
 
-    if (nBytesRemaining < m + 2 || arrIdx + i > arrSize)
-      return false;
+    if (nBytesRemaining < m + 2 || arrIdx + i > arrSize) return false;
 
-    if (cnt > 0)
-    {
+    if (cnt > 0) {
       while (i--) arr[arrIdx++] = *srcPtr++;
-    }
-    else
-    {
+    } else {
       Byte b = *srcPtr++;
       while (i--) arr[arrIdx++] = b;
     }
@@ -337,9 +289,8 @@ bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte* arr, size
 
 // -------------------------------------------------------------------------- ;
 
-void RLE::writeCount(short cnt, Byte** ppCnt, Byte** ppDst)
-{
-  SWAP_2(cnt);    // write short's in little endian byte order, always
+void RLE::writeCount(short cnt, Byte** ppCnt, Byte** ppDst) {
+  SWAP_2(cnt);  // write short's in little endian byte order, always
   memcpy(*ppCnt, &cnt, sizeof(short));
   *ppCnt = *ppDst;
   *ppDst += 2;
@@ -347,8 +298,7 @@ void RLE::writeCount(short cnt, Byte** ppCnt, Byte** ppDst)
 
 // -------------------------------------------------------------------------- ;
 
-short RLE::readCount(const Byte** ppCnt)
-{
+short RLE::readCount(const Byte** ppCnt) {
   short cnt;
   memcpy(&cnt, *ppCnt, sizeof(short));
   SWAP_2(cnt);
@@ -357,4 +307,3 @@ short RLE::readCount(const Byte** ppCnt)
 }
 
 // -------------------------------------------------------------------------- ;
-

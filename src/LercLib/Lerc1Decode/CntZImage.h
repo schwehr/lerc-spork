@@ -25,6 +25,7 @@ Contributors:  Thomas Maurer
 #define CNTZIMAGE_H
 
 #include <vector>
+
 #include "TImage.hpp"
 
 NAMESPACE_LERC_START
@@ -35,24 +36,22 @@ NAMESPACE_LERC_START
  *	z can be elevation or intensity;
  */
 
-class CntZImage : public TImage< CntZ >
-{
-public:
+class CntZImage : public TImage<CntZ> {
+ public:
   CntZImage();
-  virtual ~CntZImage()  {};
-  std::string getTypeString() const  { return "CntZImage "; }
+  virtual ~CntZImage() {};
+  std::string getTypeString() const { return "CntZImage "; }
 
   bool resizeFill0(int width, int height);
 
   static unsigned int computeNumBytesNeededToReadHeader(bool onlyZPart);
 
   /// read succeeds only if maxZError on file <= maxZError requested
-  bool read(const Byte** ppByte, const Byte* bArr_end, double maxZError, bool onlyHeader = false, bool onlyZPart = false);
+  bool read(const Byte** ppByte, const Byte* bArr_end, double maxZError,
+            bool onlyHeader = false, bool onlyZPart = false);
 
-protected:
-
-  struct InfoFromComputeNumBytes
-  {
+ protected:
+  struct InfoFromComputeNumBytes {
     double maxZError;
     bool cntsNoInt;
     int numTilesVertCnt;
@@ -65,20 +64,22 @@ protected:
     float maxZInImg;
   };
 
-  bool readTiles(bool zPart, double maxZErrorInFile, int numTilesVert, int numTilesHori, float maxValInImg,
-    const Byte* bArr, size_t& nBytesRemaining);
+  bool readTiles(bool zPart, double maxZErrorInFile, int numTilesVert,
+                 int numTilesHori, float maxValInImg, const Byte* bArr,
+                 size_t& nBytesRemaining);
 
-  bool readCntTile(const Byte** ppByte, size_t& nBytesRemaining, int i0, int i1, int j0, int j1);
-  bool readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0, int i1, int j0, int j1, double maxZErrorInFile, float maxZInImg);
+  bool readCntTile(const Byte** ppByte, size_t& nBytesRemaining, int i0, int i1,
+                   int j0, int j1);
+  bool readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0, int i1,
+                 int j0, int j1, double maxZErrorInFile, float maxZInImg);
 
-  static int numBytesFlt(float z);    // returns 1, 2, or 4
+  static int numBytesFlt(float z);  // returns 1, 2, or 4
   static bool readFlt(const Byte** ppByte, float& z, int numBytes);
 
-protected:
-
-  InfoFromComputeNumBytes    m_infoFromComputeNumBytes;
-  std::vector<unsigned int>  m_tmpDataVec;             // used in read fcts
-  bool                       m_bDecoderCanIgnoreMask;  // "
+ protected:
+  InfoFromComputeNumBytes m_infoFromComputeNumBytes;
+  std::vector<unsigned int> m_tmpDataVec;  // used in read fcts
+  bool m_bDecoderCanIgnoreMask;            // "
 };
 
 NAMESPACE_LERC_END
