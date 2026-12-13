@@ -692,9 +692,9 @@ int main() {
   // fnVec.clear();
   // fnVec.push_back("ShortBlob/broken_l2v2.lerc22");
 
-  for (size_t n = 0; n < fnVec.size(); n++) {
+  for (const string& relFn : fnVec) {
     string fn = path;
-    fn += fnVec[n];
+    fn += relFn;
 
     size_t fileSize = 0;
     if (!ReadFile(fn, pLercBuffer, lercBufferSize, fileSize)) {
@@ -758,10 +758,10 @@ int main() {
           "= %4d ms,  %s :  %s\n",
           codecVersion, nDepth, w, h, nBands, nMasks, nUsesNoData ? 1 : 0, dt,
           zMin, zMax, static_cast<int>(duration), resultMsg.c_str(),
-          fnVec[n].c_str());
+          relFn.c_str());
 
       string fnDec = pathDecoded;
-      string s = fnVec[n];
+      string s = relFn;
       replace(s.begin(), s.end(), '/', '_');
       fnDec += s;
 
@@ -787,7 +787,7 @@ int main() {
       if (!CompareTwoTiles(nMasks, pValidBytes, nDepth, w, h, nBands, bpp[dt],
                            pDstArr, nMasks2, pValidBytes2, nDepth2, w2, h2,
                            nBands2, bpp2, pDstArr2, dt)) {
-        printf("Compare two Lerc tiles failed for %s vs %s\n", fnVec[n].c_str(),
+        printf("Compare two Lerc tiles failed for %s vs %s\n", relFn.c_str(),
                fnDec.c_str());
         cntFailures++;
       }

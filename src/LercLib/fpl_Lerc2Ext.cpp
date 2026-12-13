@@ -165,9 +165,7 @@ static size_t testBlocksSize(std::vector<TestBlock>& blocks,
 
   const size_t unit_size = UnitTypes::size(unit_type);
 
-  for (size_t blk = 0; blk < blocks.size(); blk++) {
-    TestBlock& tb = blocks[blk];
-
+  for (const TestBlock& tb : blocks) {
     size_t start = unit_size * tb.top * raster_width;
     size_t length = tb.height * raster_width;
 
@@ -262,9 +260,9 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
 
   for (int l = 0; l <= max_delta_order; l++) {
     if (l > 0) {
-      for (size_t s = 0; s < snippets.size(); s++) {
-        size_t start = snippets[s].first;
-        int len = snippets[s].second;
+      for (const auto& snippet : snippets) {
+        size_t start = snippet.first;
+        int len = snippet.second;
 
         for (int i = static_cast<int>(start) + len - 1;
              i >= static_cast<int>(start) + l; i--) {
@@ -275,9 +273,9 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
 
     size_t comp = 0;
 
-    for (size_t i = 0; i < snippets.size(); i++) {
-      size_t start = snippets[i].first;
-      int len = snippets[i].second;
+    for (const auto& snippet : snippets) {
+      size_t start = snippet.first;
+      int len = snippet.second;
 
       comp += fpl_Compression::compress_buffer(
           reinterpret_cast<const signed char*>(copy) + start, len, nullptr,
@@ -797,8 +795,7 @@ bool LosslessFPCompression::DecodeHuffmanFltSlice(const unsigned char** ppByte,
                              unit_type, &output_block_data);
   }
 
-  for (size_t i = 0; i < output_buffers.size(); i++)
-    free(output_buffers[i].second);
+  for (const auto& output_buffer : output_buffers) free(output_buffer.second);
 
   output_buffers.clear();
 

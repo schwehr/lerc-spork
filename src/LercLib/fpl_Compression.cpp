@@ -95,14 +95,14 @@ long fpl_Compression::getEntropySize(const unsigned char* ptr,
 
   double total_bits = 0;
 
-  for (size_t i = 0; i < 256; i++) {
-    if (table[i] == 0) continue;
+  for (unsigned long count : table) {
+    if (count == 0) continue;
 
-    double p = static_cast<double>(total_count) / table[i];
+    double p = static_cast<double>(total_count) / count;
 
     double bits = log2(p);
 
-    total_bits += (bits * table[i]);
+    total_bits += (bits * count);
   }
 
   return static_cast<long>((total_bits + 7) / 8);
