@@ -25,15 +25,14 @@ Original coding 2021 Yuriy Yakimenko
 #ifndef FPL_UNIT_TYPES_H
 #define FPL_UNIT_TYPES_H
 
-#include <stdint.h>
-
 #include <cstddef>
+#include <cstdint>
 
 #include "Defines.h"
 
 NAMESPACE_LERC_START
 
-enum UnitType {
+enum UnitType : std::uint8_t {
   UNIT_TYPE_UNKNOWN = 0,
   UNIT_TYPE_BYTE = 1,
   UNIT_TYPE_SHORT = 2,

@@ -297,8 +297,7 @@ lerc_status lerc_decodeToDouble_4D(const unsigned char* pLercBlob,
     return static_cast<lerc_status>(errCode);
 
   Lerc::DataType dt = lercInfo.dt;
-  if (dt < 0 || dt > Lerc::DT_Double)
-    return static_cast<lerc_status>(ErrCode::Failed);
+  if (dt > Lerc::DT_Double) return static_cast<lerc_status>(ErrCode::Failed);
 
   if (lercInfo.nDepth != nDepth || lercInfo.nCols != nCols ||
       lercInfo.nRows != nRows || lercInfo.nBands != nBands)

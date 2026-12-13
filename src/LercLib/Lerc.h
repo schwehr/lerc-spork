@@ -24,6 +24,7 @@ Contributors:  Thomas Maurer
 #ifndef LERC_H
 #define LERC_H
 
+#include <cstdint>
 #include <cstring>
 #include <vector>
 
@@ -43,7 +44,7 @@ class Lerc {
   ~Lerc() {}
 
   // data types supported by Lerc
-  enum DataType {
+  enum DataType : std::uint8_t {
     DT_Char,
     DT_Byte,
     DT_Short,

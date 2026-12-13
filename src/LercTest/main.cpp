@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -26,7 +27,7 @@ using namespace std::chrono;
 
 typedef unsigned char Byte;  // convenience
 typedef unsigned int uint32;
-enum lerc_DataType {
+enum lerc_DataType : std::uint8_t {
   dt_char = 0,
   dt_uchar,
   dt_short,

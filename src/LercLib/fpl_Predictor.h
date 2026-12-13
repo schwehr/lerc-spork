@@ -25,13 +25,15 @@ Original coding 2021 Yuriy Yakimenko
 #ifndef FPL_PREDICTOR_H
 #define FPL_PREDICTOR_H
 
+#include <cstdint>
+
 #include "Defines.h"
 
 NAMESPACE_LERC_START
 
 #define MAX_DELTA 5
 
-enum PredictorType {
+enum PredictorType : std::int8_t {
   PREDICTOR_UNKNOWN = -1,
   PREDICTOR_NONE = 0,
   PREDICTOR_DELTA1 = 1,

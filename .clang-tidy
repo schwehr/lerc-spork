@@ -17,7 +17,7 @@ Checks:
   - 'portability-*'
   - 'readability-*'
 
-  # --- Existing failure suppressions for src/LercLib/ (76 checks) ---
+  # --- Existing failure suppressions for src/LercLib/ (75 checks) ---
   # Bugprone & Static Analyzer (11)
   - '-bugprone-assignment-in-if-condition'                   # lib: 5, test: 7
   - '-bugprone-branch-clone'                               # lib: 8, test: 0
@@ -83,9 +83,6 @@ Checks:
   - '-modernize-use-transparent-functors'                  # lib: 1, test: 0
   - '-modernize-use-using'                                 # lib: 2, test: 2
 
-  # Performance (1)
-  - '-performance-enum-size'                               # lib: 13, test: 1
-
   # Readability (18)
   - '-readability-avoid-const-params-in-decls'             # lib: 40, test: 0
   - '-readability-avoid-nested-conditional-operator'       # lib: 11, test: 6
@@ -109,4 +106,8 @@ Checks:
 WarningsAsErrors: '*'
 HeaderFilterRegex: '(^|[/\\])src[/\\](LercLib|LercTest)[/\\]'
 FormatStyle: file
+CheckOptions:
+  # Preserve ': int' underlying type on public ABI enums in
+  # src/LercLib/include/Lerc_types.h.
+  performance-enum-size.EnumIgnoreList: '^LercNS::(ErrCode|DataType|InfoArrOrder|DataRangeArrOrder)$'
 ...

@@ -28,6 +28,7 @@ Contributors:  Thomas Maurer
 #include <cfloat>
 #include <climits>
 #include <cmath>
+#include <cstdint>
 #include <string>
 
 #include "BitMask.h"
@@ -114,7 +115,7 @@ class Lerc2 {
   bool Encode(const T* arr, Byte** ppByte);
 
   // data types supported by Lerc2
-  enum DataType {
+  enum DataType : std::uint8_t {
     DT_Char = 0,
     DT_Byte,
     DT_Short,
@@ -173,13 +174,13 @@ class Lerc2 {
                              // (even if all valid or same as previous)
 
  private:
-  enum ImageEncodeMode {
+  enum ImageEncodeMode : std::uint8_t {
     IEM_Tiling = 0,
     IEM_DeltaHuffman,
     IEM_Huffman,
     IEM_DeltaDeltaHuffman
   };
-  enum BlockEncodeMode {
+  enum BlockEncodeMode : std::uint8_t {
     BEM_RawBinary = 0,
     BEM_BitStuffSimple,
     BEM_BitStuffLUT

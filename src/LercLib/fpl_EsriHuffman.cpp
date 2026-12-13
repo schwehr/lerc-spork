@@ -25,10 +25,10 @@ Original coding 2021 Yuriy Yakimenko
 #include "fpl_EsriHuffman.h"
 
 #include <assert.h>
-#include <stdint.h>
 
 #include <algorithm>
 #include <climits>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
@@ -200,9 +200,12 @@ long getPackBitsSize(const unsigned char* ptr, const size_t size, long* limit) {
   return curr;
 }
 
-enum HuffmanErrorCodes { MEMORY_ALLOC_FAIL = -1, HUFF_UNEXPECTED = -2 };
+enum HuffmanErrorCodes : std::int8_t {
+  MEMORY_ALLOC_FAIL = -1,
+  HUFF_UNEXPECTED = -2
+};
 
-enum HuffmanFirstByte {
+enum HuffmanFirstByte : std::uint8_t {
   HUFFMAN_NORMAL = 0,
   HUFFMAN_RLE = 1,
   HUFFMAN_NO_ENCODING = 2,

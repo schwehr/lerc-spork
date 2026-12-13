@@ -24,6 +24,7 @@ Contributors:  Thomas Maurer
 #ifndef IMAGE_H
 #define IMAGE_H
 
+#include <cstdint>
 #include <string>
 
 #include "../Defines.h"
@@ -34,7 +35,7 @@ class Image {
  public:
   virtual ~Image() {};
 
-  enum Type {
+  enum Type : std::uint8_t {
     BYTE,
     RGB,
     SHORT,
