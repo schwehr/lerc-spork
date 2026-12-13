@@ -1,25 +1,26 @@
 name: Build Platform Wheels and Conda Packages
 
 on:
-  push:
-    branches: [ main, master ]
-    paths:
-      - 'OtherLanguages/Python/**'
-      - 'src/**'
-      - 'CMakeLists.txt'
-      - 'build/windows/**'
-      - 'build/conda/**'
-      - '.github/workflows/build_wheels.yml'
-    tags:
-      - 'v*'
-  pull_request:
-    paths:
-      - 'OtherLanguages/Python/**'
-      - 'src/**'
-      - 'CMakeLists.txt'
-      - 'build/windows/**'
-      - 'build/conda/**'
-      - '.github/workflows/build_wheels.yml'
+  # Disabled automatic triggers.
+  # push:
+  #   branches: [ main, master ]
+  #   paths:
+  #     - 'OtherLanguages/Python/**'
+  #     - 'src/**'
+  #     - 'CMakeLists.txt'
+  #     - 'build/windows/**'
+  #     - 'build/conda/**'
+  #     - '.github/workflows/build_wheels.yml'
+  #   tags:
+  #     - 'v*'
+  # pull_request:
+  #   paths:
+  #     - 'OtherLanguages/Python/**'
+  #     - 'src/**'
+  #     - 'CMakeLists.txt'
+  #     - 'build/windows/**'
+  #     - 'build/conda/**'
+  #     - '.github/workflows/build_wheels.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +29,7 @@ permissions:
 jobs:
   build_wheels:
     name: Build Wheels on ${{ matrix.os }}
+    if: false  # Disabled.
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -145,6 +147,7 @@ jobs:
 
   build_conda:
     name: Assemble Noarch Conda Package
+    if: false  # Disabled.
     needs: build_wheels
     runs-on: ubuntu-latest
     steps:

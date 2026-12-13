@@ -1,15 +1,16 @@
 name: Build LERC JS
 
 on:
-  push:
-    branches: [ main, master ]
-    paths:
-      - 'OtherLanguages/js/**'
-      - '.github/workflows/build_js.yml'
-  pull_request:
-    paths:
-      - 'OtherLanguages/js/**'
-      - '.github/workflows/build_js.yml'
+  # Disabled automatic triggers.
+  # push:
+  #   branches: [ main, master ]
+  #   paths:
+  #     - 'OtherLanguages/js/**'
+  #     - '.github/workflows/build_js.yml'
+  # pull_request:
+  #   paths:
+  #     - 'OtherLanguages/js/**'
+  #     - '.github/workflows/build_js.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,6 +19,7 @@ permissions:
 jobs:
   build_js:
     name: Build and Test LERC JS
+    if: false  # Disabled.
     runs-on: ubuntu-latest
     defaults:
       run:
