@@ -136,8 +136,9 @@ TEST(RleTest, MixedOddEvenAndShortRepeatRunsRoundTripWithVerify) {
   EXPECT_EQ(
       std::vector<Byte>(prealloc.begin(), prealloc.begin() + input.size()),
       input);
-  for (const auto& v :
-       std::vector<Byte>(prealloc.begin() + input.size(), prealloc.end())) {
+  for (const auto& v : std::vector<Byte>(
+           prealloc.begin() + static_cast<std::ptrdiff_t>(input.size()),
+           prealloc.end())) {
     EXPECT_EQ(0xCC, v);
   };
 }

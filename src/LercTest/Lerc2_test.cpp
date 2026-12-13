@@ -45,7 +45,8 @@ using ::LercNS::RLE;
 
 std::vector<Byte> PatchedTruncateBlob(std::span<const Byte> src,
                                       std::size_t new_size) {
-  std::vector<Byte> out(src.begin(), src.begin() + new_size);
+  std::vector<Byte> out(src.begin(),
+                        src.begin() + static_cast<std::ptrdiff_t>(new_size));
   if (out.size() >= kLerc2DataTypeOffset) {
     WritePodAt(out, kLerc2BlobSizeOffset, static_cast<int>(out.size()));
     EXPECT_TRUE(RecomputeChecksum(out));

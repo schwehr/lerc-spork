@@ -111,7 +111,8 @@ TEST(FplUnitTypesTest, FloatDerivativeBlockAndCrossRoundTripsAreBitExact) {
   for (std::size_t r = 0; r < kRows; ++r) {
     for (std::size_t c = 0; c < kCols; ++c) {
       const float val = (r % 2 == 0 ? 1.0F : -1.0F) *
-                        static_cast<float>(((r + 1) * 3.25) + (c * 0.5));
+                        static_cast<float>((static_cast<double>(r + 1) * 3.25) +
+                                           (static_cast<double>(c) * 0.5));
       original[(r * kCols) + c] = std::bit_cast<uint32_t>(val);
     }
   }
@@ -204,7 +205,8 @@ TEST(FplUnitTypesTest, DoubleDerivativeBlockAndCrossRoundTripsAreBitExact) {
   std::vector<uint64_t> original(kCols * kRows);
   for (std::size_t r = 0; r < kRows; ++r) {
     for (std::size_t c = 0; c < kCols; ++c) {
-      const double val = ((r + 1) * 100.125) - (c * 0.0625);
+      const double val = (static_cast<double>(r + 1) * 100.125) -
+                         (static_cast<double>(c) * 0.0625);
       original[(r * kCols) + c] = std::bit_cast<uint64_t>(val);
     }
   }

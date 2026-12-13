@@ -161,7 +161,7 @@ inline bool Huffman::DecodeOneValue(const Byte** ppSrc, size_t& nBytesRemaining,
   // first get the next (up to) 12 bits as a copy
   unsigned int temp(0);
   memcpy(&temp, *ppSrc, s4);
-  int valTmp = (temp << bitPos) >> (32 - numBitsLUT);
+  unsigned int valTmp = (temp << bitPos) >> (32 - numBitsLUT);
 
   if (32 - bitPos < numBitsLUT) {
     if (nBytesRemaining < 2 * s4) return false;
@@ -198,7 +198,7 @@ inline bool Huffman::DecodeOneValue(const Byte** ppSrc, size_t& nBytesRemaining,
   value = -1;
   while (value < 0 && nBytesRemaining >= s4) {
     memcpy(&temp, *ppSrc, s4);
-    const int bit = (temp << bitPos) >> 31;
+    const unsigned int bit = (temp << bitPos) >> 31;
     bitPos++;
     if (bitPos == 32) {
       bitPos = 0;

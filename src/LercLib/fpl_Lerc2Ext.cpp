@@ -88,12 +88,12 @@ static void generateListOfTestBlocks(const int width, const int height,
   const float top_margin =
       static_cast<float>((height - (count * block_height)) / (2.0 * count));
 
-  const float delta = (2.0F * top_margin) + block_height;
+  const float delta = (2.0F * top_margin) + static_cast<float>(block_height);
 
   for (int i = 0; i < count; i++) {
     TestBlock tb;
 
-    tb.top = static_cast<long>(top_margin + (delta * i));
+    tb.top = static_cast<long>(top_margin + (delta * static_cast<float>(i)));
     tb.height = block_height;
     tb.top = std::max(tb.top, 0L);
     if (tb.top + tb.height > height) tb.height = height - tb.top;
@@ -236,12 +236,13 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
   const float delta = (2.0F * top_margin) + targetSampleSize;
 
   for (int i = 0; i < count; i++) {
-    long start = static_cast<long>(top_margin + (delta * i));
+    long start =
+        static_cast<long>(top_margin + (delta * static_cast<float>(i)));
     int len = targetSampleSize;
 
     start = std::max(start, 0L);
     if (start + len > static_cast<int>(size))
-      len = static_cast<int>(size) - start;
+      len = static_cast<int>(static_cast<int>(size) - start);
 
     assert(len > 0);
 
@@ -367,7 +368,7 @@ int LosslessFPCompression::compressedLength() const {
   int ret = 1;  // predictor code
 
   for (auto b : m_data_slice->m_buffers) {
-    ret += b->compressed_size;
+    ret += static_cast<int>(b->compressed_size);
     ret += 6;  // 2 bytes plus compr. size. We can use 1 byte in place of 2 by
                // packing level and byte index.
   }
@@ -780,7 +781,8 @@ bool LosslessFPCompression::DecodeHuffmanFltSlice(const unsigned char** ppByte,
 
   *ppByte = ptr;
 
-  const PredictorType predictor = Predictor::getType(pred_code);
+  const PredictorType predictor =
+      Predictor::getType(static_cast<signed char>(pred_code));
 
   const bool use_cross_delta = (predictor == PREDICTOR_ROWS_COLS);
 

@@ -216,11 +216,11 @@ unsigned int Lerc2::ComputeNumBytesNeededToWrite(const T* arr, double maxZError,
   m_headerInfo.zMin = 0;
   m_headerInfo.zMax = 0;
   m_headerInfo.microBlockSize = m_microBlockSize;
-  m_headerInfo.blobSize = nBytesHeaderMask;
+  m_headerInfo.blobSize = static_cast<int>(nBytesHeaderMask);
 
   if (numValid == 0) return nBytesHeaderMask;
 
-  m_maxValToQuantize = GetMaxValToQuantize(m_headerInfo.dt);
+  m_maxValToQuantize = static_cast<int>(GetMaxValToQuantize(m_headerInfo.dt));
 
   Byte* ptr =
       nullptr;  // only emulate the writing and just count the bytes needed
@@ -307,8 +307,8 @@ unsigned int Lerc2::ComputeNumBytesNeededToWrite(const T* arr, double maxZError,
 
   {
     // try with double block size to reduce block header overhead, if
-    if ((static_cast<size_t>(nBytesTiling) * 8 <
-         static_cast<size_t>(numTotal) * nDepth *
+    if ((static_cast<double>(static_cast<size_t>(nBytesTiling) * 8) <
+         static_cast<double>(static_cast<size_t>(numTotal) * nDepth) *
              1.5)  // resulting bit rate < x (2 bpp)
         && (static_cast<size_t>(nBytesTiling) <
             4 * nBytesDataOneSweep)  // bit stuffing is effective
@@ -1046,7 +1046,7 @@ bool Lerc2::TryBitPlaneCompression(const T* data, double eps,
 
   const HeaderInfo& hd = m_headerInfo;
   const int nDepth = hd.nDepth;
-  const int maxShift = 8 * GetDataTypeSize(hd.dt);
+  const int maxShift = static_cast<int>(8 * GetDataTypeSize(hd.dt));
   const int minCnt = 5000;
 
   if (hd.numValidPixel < minCnt)  // not enough data for good stats

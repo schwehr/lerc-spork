@@ -361,8 +361,9 @@ class Lerc2 {
 // -------------------------------------------------------------------------- ;
 
 inline void Lerc2::AddUIntToCounts(int* pCounts, unsigned int val, int nBits) {
-  pCounts[0] += val & 1;
-  for (int i = 1; i < nBits; i++) pCounts[i] += (val >>= 1) & 1;
+  pCounts[0] += static_cast<int>(val & 1);
+  for (int i = 1; i < nBits; i++)
+    pCounts[i] += static_cast<int>((val >>= 1) & 1);
 }
 
 // -------------------------------------------------------------------------- ;
@@ -502,14 +503,14 @@ inline int Lerc2::NumBytesTile(
 
   DataType dtReduced;
   ReduceDataType(zMin, dtZ, dtReduced);
-  int nBytes = 1 + GetDataTypeSize(dtReduced);
+  int nBytes = static_cast<int>(1 + GetDataTypeSize(dtReduced));
 
   const unsigned int maxElem = static_cast<unsigned int>(maxVal + 0.5);
   if (maxElem > 0) {
-    nBytes +=
+    nBytes += static_cast<int>(
         (!tryLut)
             ? BitStuffer2::ComputeNumBytesNeededSimple(numValidPixel, maxElem)
-            : BitStuffer2::ComputeNumBytesNeededLut(sortedQuantVec, tryLut);
+            : BitStuffer2::ComputeNumBytesNeededLut(sortedQuantVec, tryLut));
   }
 
   if (nBytes < nBytesRaw)

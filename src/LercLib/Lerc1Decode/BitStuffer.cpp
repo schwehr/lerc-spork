@@ -166,7 +166,7 @@ bool BitStuffer::readUInt(const Byte** ppByte, size_t& nBytesRemaining,
 
 unsigned int BitStuffer::numTailBytesNotNeeded(unsigned int numElem,
                                                int numBits) {
-  const int numBitsTail = (numElem * numBits) & 31;
+  const int numBitsTail = static_cast<int>((numElem * numBits) & 31);
   const int numBytesTail = (numBitsTail + 7) >> 3;
   return (numBytesTail > 0) ? 4 - numBytesTail : 0;
 }

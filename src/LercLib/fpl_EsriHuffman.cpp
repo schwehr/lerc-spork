@@ -147,7 +147,7 @@ long getPackBitsSize(const unsigned char* ptr, const size_t size, long* limit) {
 
   long curr = 0;
 
-  int literal_len_pos = -1;
+  long literal_len_pos = -1;
 
   const long m_limit = *limit ? *limit : INT_MAX;
 
@@ -336,7 +336,7 @@ int fpl_EsriHuffman::EncodeHuffman(const signed char* input, size_t input_len,
       encodePackBits(reinterpret_cast<const unsigned char*>(input), input_len,
                      &packed);
 
-      return rle_len + 1;
+      return static_cast<int>(rle_len) + 1;
     }
   }
 

@@ -103,7 +103,8 @@ int main() {
       for (int j = 0; j < w; j++, k++) {
         zImg[k] =
             sqrt(static_cast<float>((i * i) + (j * j)));  // smooth surface
-        zImg[k] += rand() % 20;  // add some small amplitude noise
+        zImg[k] +=
+            static_cast<float>(rand() % 20);  // add some small amplitude noise
 
         // if (i == 99 && j == 99)    // to test presence of NaN
         //   zImg[k] = NAN;
@@ -340,7 +341,8 @@ int main() {
         for (int j = 0; j < w; j++, k++) {
           arr[k] =
               sqrt(static_cast<float>((i * i) + (j * j)));  // smooth surface
-          arr[k] += rand() % 20;  // add some small amplitude noise
+          arr[k] += static_cast<float>(rand() %
+                                       20);  // add some small amplitude noise
 
           if (iBand != 2 &&
               rand() > 0.5 * RAND_MAX)  // set some NaN's but not for band 2
@@ -412,9 +414,9 @@ int main() {
 
     t0 = high_resolution_clock::now();
 
-    const int nMasks = infoArr[static_cast<int>(
-        LercNS::InfoArrOrder::nMasks)];  // get the number of valid / invalid
-                                         // byte masks from infoArr
+    const int nMasks = static_cast<int>(infoArr[static_cast<int>(
+        LercNS::InfoArrOrder::nMasks)]);  // get the number of valid / invalid
+                                          // byte masks from infoArr
 
     Byte* maskByteImg2 = nullptr;
 
@@ -498,7 +500,8 @@ int main() {
           const int m = k * nDepth;
           arr[m] =
               sqrt(static_cast<float>((i * i) + (j * j)));  // smooth surface
-          arr[m] += rand() % 20;  // add some small amplitude noise
+          arr[m] += static_cast<float>(rand() %
+                                       20);  // add some small amplitude noise
 
           arr[m + 1] = arr[m];
 
@@ -579,14 +582,15 @@ int main() {
     t0 = high_resolution_clock::now();
 
     // Lerc converts noData values to byte mask wherever possible
-    const int nMasks = infoArr[static_cast<int>(
-        LercNS::InfoArrOrder::nMasks)];  // get the number of valid / invalid
-                                         // byte masks from infoArr
-    [[maybe_unused]] const int nUsesNoData = infoArr[static_cast<int>(
-        LercNS::InfoArrOrder::nUsesNoDataValue)];  // 0 - noData value is not
-                                                   // used, nBands - noData
-                                                   // value used in one or
-                                                   // more bands
+    const int nMasks = static_cast<int>(infoArr[static_cast<int>(
+        LercNS::InfoArrOrder::nMasks)]);  // get the number of valid / invalid
+                                          // byte masks from infoArr
+    [[maybe_unused]] const int nUsesNoData =
+        static_cast<int>(infoArr[static_cast<int>(
+            LercNS::InfoArrOrder::nUsesNoDataValue)]);  // 0 - noData value is
+                                                        // not used, nBands -
+                                                        // noData value used in
+                                                        // one or more bands
 
     Byte* maskByteImg2 = nullptr;
 
@@ -710,21 +714,21 @@ int main() {
       Failed("lerc_getBlobInfo(...)", cntFailures);
 
     {
-      const int codecVersion = infoArr[0];
+      const int codecVersion = static_cast<int>(infoArr[0]);
       const uint32 dt = infoArr[1];
-      const int nDepth = infoArr[2];
-      const int w = infoArr[3];
-      const int h = infoArr[4];
-      const int nBands = infoArr[5];
+      const int nDepth = static_cast<int>(infoArr[2]);
+      const int w = static_cast<int>(infoArr[3]);
+      const int h = static_cast<int>(infoArr[4]);
+      const int nBands = static_cast<int>(infoArr[5]);
 
-      const int nMasks = infoArr[static_cast<int>(
-          LercNS::InfoArrOrder::nMasks)];  // get the number of valid /
-                                           // invalid byte masks from infoArr
-      const int nUsesNoData = infoArr[static_cast<int>(
-          LercNS::InfoArrOrder::nUsesNoDataValue)];  // if > 0, noData value
-                                                     // must be honored in
-                                                     // addition to the byte
-                                                     // mask
+      const int nMasks = static_cast<int>(infoArr[static_cast<int>(
+          LercNS::InfoArrOrder::nMasks)]);  // get the number of valid /
+                                            // invalid byte masks from infoArr
+      const int nUsesNoData = static_cast<int>(infoArr[static_cast<int>(
+          LercNS::InfoArrOrder::nUsesNoDataValue)]);  // if > 0, noData value
+                                                      // must be honored in
+                                                      // addition to the byte
+                                                      // mask
 
       const double zMin = dataRangeArr[0];
       const double zMax = dataRangeArr[1];
@@ -752,7 +756,7 @@ int main() {
 
       t1 = high_resolution_clock::now();
       auto duration = duration_cast<milliseconds>(t1 - t0).count();
-      totalDecodeTime += duration;
+      totalDecodeTime += static_cast<double>(duration);
 
       printf(
           "codec = %1d, nDepth = %1d, w = %4d, h = %4d, nBands = %1d, nMasks = "
@@ -788,7 +792,7 @@ int main() {
 
       if (!CompareTwoTiles(nMasks, pValidBytes, nDepth, w, h, nBands, bpp[dt],
                            pDstArr, nMasks2, pValidBytes2, nDepth2, w2, h2,
-                           nBands2, bpp2, pDstArr2, dt)) {
+                           nBands2, bpp2, pDstArr2, static_cast<int>(dt))) {
         printf("Compare two Lerc tiles failed for %s vs %s\n", relFn.c_str(),
                fnDec.c_str());
         cntFailures++;
@@ -878,7 +882,7 @@ bool ReadFile(const string& fn, Byte* pBuffer, size_t bufferSize,
   }
 
   fseek(fp, 0, SEEK_END);
-  const int rv = ftell(fp);  // get the file size
+  const long rv = ftell(fp);  // get the file size
   if (rv <= 0) {
     fclose(fp);
     return false;

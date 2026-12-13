@@ -133,7 +133,7 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
       } else  // switch to odd mode
       {
         cntEven++;
-        writeCount(-static_cast<short>(cntEven), &cntPtr,
+        writeCount(static_cast<short>(-cntEven), &cntPtr,
                    &dstPtr);  // - sign for even cnts
         // sum += 2 + 1;
         bOdd = true;
@@ -179,7 +179,7 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
     }
     if (cntEven == 32767) {
       *dstPtr++ = *srcPtr;
-      writeCount(-static_cast<short>(cntEven), &cntPtr, &dstPtr);
+      writeCount(static_cast<short>(-cntEven), &cntPtr, &dstPtr);
       // sum += 2 + 1;
       cntEven = 0;
     }
@@ -196,7 +196,7 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
     // sum += 2 + cntOdd;
   } else {
     cntEven++;
-    writeCount(-static_cast<short>(cntEven), &cntPtr, &dstPtr);
+    writeCount(static_cast<short>(-cntEven), &cntPtr, &dstPtr);
     // sum += 2 + 1;
   }
 

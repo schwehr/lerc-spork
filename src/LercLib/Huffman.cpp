@@ -114,7 +114,7 @@ bool Huffman::ComputeCompressedSize(const std::vector<int>& histo,
   if (nBytes > static_cast<int64_t>(INT_MAX)) return false;
 
   numBytes = static_cast<int>(nBytes);
-  avgBpp = 8 * nBytes / static_cast<double>(numElem);
+  avgBpp = static_cast<double>(8 * nBytes) / static_cast<double>(numElem);
 
   return true;
 }
@@ -360,9 +360,9 @@ bool Huffman::ComputeNumBytesCodeTable(int& numBytes) const {
   numBytes = 4 * sizeof(int);  // version, size, first bin, (last + 1) bin
 
   const BitStuffer2 bitStuffer2;
-  numBytes += bitStuffer2.ComputeNumBytesNeededSimple(
+  numBytes += static_cast<int>(bitStuffer2.ComputeNumBytesNeededSimple(
       static_cast<unsigned int>(i1 - i0),
-      static_cast<unsigned int>(maxLen));  // code lengths
+      static_cast<unsigned int>(maxLen)));  // code lengths
   const int numUInts = (((sum + 7) >> 3) + 3) >> 2;
   numBytes += 4 * numUInts;  // byte array with the codes bit stuffed
 
@@ -532,10 +532,9 @@ bool Huffman::ConvertCodesToCanonical() {
 
   while (i < tableSize && sortVec[i].first > 0) {
     index = sortVec[i++].second;
-    const short delta =
-        codeLen -
-        m_codeTable[index]
-            .first;  // difference of 2 consecutive code lengths, >= 0 as sorted
+    const short delta = static_cast<short>(
+        codeLen - m_codeTable[index].first);  // difference of 2 consecutive
+                                              // code lengths, >= 0 as sorted
     codeCanonical >>= delta;
     codeLen -= delta;
     m_codeTable[index].second = codeCanonical++;
