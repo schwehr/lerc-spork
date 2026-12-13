@@ -4,7 +4,7 @@ Instructions for AI coding agents working in `lerc-spork`.
 
 ## Overview
 
-`lerc-spork` is a fork of Esri's LERC (Limited Error Raster Compression) — a standalone C++20 raster compression library with a C17-compatible C API, plus Python (`pylerc`), JavaScript/TypeScript, and C# bindings/decoders.
+`lerc-spork` is a fork of Esri's LERC (Limited Error Raster Compression) — a standalone C++20 raster compression library with a C17-compatible C API, a pure-Rust C ABI implementation (`rust/`), plus Python (`pylerc`), JavaScript/TypeScript, and C# bindings/decoders.
 
 ## Prompt & Decision Ledger (`doc/LEDGER.md`)
 
@@ -56,6 +56,7 @@ python3 -c 'import json; [json.loads(line) for line in open("doc/LEDGER.md", enc
 - `src/LercTest/Lerc_c_api_impl.cpp`, `src/LercTest/*_test.cpp`, `src/LercTest/Lerc1Decode/*_test.cpp`: C++20 GoogleTest unit test suites covering the public C API and internal codec modules (built and run via CMake/CTest with `-DLERC_BUILD_TESTS=ON`).
 - `src/LercTest/lerc_test_util.h`, `src/LercTest/lerc_private_test_util.h`: Shared C++20 test helpers for GoogleTest suites under `src/LercTest/`.
 - `src/LercTest/main.cpp`: Standalone C++ test/sample program (not built by `CMakeLists.txt`).
+- `rust/`: Pure-Rust drop-in C ABI implementation (`lerc-rs`, Rust edition 2024, zero external Cargo dependencies) with unit/integration tests, `testdata/`, `header_parity_test.sh`, and `c_api_smoke_test.cpp`.
 - `OtherLanguages/Python/`: `pylerc` Python wrapper (loads compiled shared library staged under `bin/<platform>/`).
 - `OtherLanguages/js/`: TypeScript/JavaScript LERC decoder (`package.json`, `src/`, `tests/`).
 - `OtherLanguages/CSharp/`: C# decoder wrapper.
@@ -112,6 +113,22 @@ Or enable inline `clang-tidy` checks during compilation (prefers `clang-tidy-22`
 tmpdir=$(mktemp -d)
 CXX=clang++-22 CC=clang-22 cmake -S . -B "$tmpdir" -DCMAKE_BUILD_TYPE=Release -DLERC_ENABLE_CLANG_TIDY=ON
 cmake --build "$tmpdir" --target Lerc -j
+rm -rf "$tmpdir"
+```
+
+### Rust (`rust/`)
+
+Run unit/integration tests, prefixed-symbol tests, Clippy, C header parity, and the C++ C ABI smoke test using an out-of-tree `CARGO_TARGET_DIR`:
+
+```bash
+tmpdir=$(mktemp -d)
+CARGO_TARGET_DIR="$tmpdir/target" cargo test --manifest-path rust/Cargo.toml
+CARGO_TARGET_DIR="$tmpdir/target" RUSTFLAGS="--cfg=prefixed" cargo test --manifest-path rust/Cargo.toml --lib
+CARGO_TARGET_DIR="$tmpdir/target" cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+./rust/header_parity_test.sh
+CARGO_TARGET_DIR="$tmpdir/target" cargo build --release --manifest-path rust/Cargo.toml
+g++ -std=c++20 -O2 -Wall -Wextra -Werror -Irust/include rust/c_api_smoke_test.cpp "$tmpdir/target/release/liblerc_rs.a" -lgtest -lgtest_main -lpthread -ldl -lm -o "$tmpdir/c_api_smoke_test"
+"$tmpdir/c_api_smoke_test"
 rm -rf "$tmpdir"
 ```
 

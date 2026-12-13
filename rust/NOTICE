@@ -1,0 +1,16 @@
+lerc-rs
+Copyright 2026 Google LLC
+
+This product is a specification-driven pure-Rust C ABI implementation of the
+Esri LERC (Limited Error Raster Compression) v4.3.0 format and reference
+implementation (https://github.com/Esri/lerc), licensed under the Apache
+License, Version 2.0 (see ../LICENSE).
+
+Attribution for the original C++ LERC specification and reference library:
+  Copyright 2015 - 2026 Esri
+  Contributors: Thomas Maurer, Lucian Plesea
+  https://github.com/Esri/lerc/
+
+FPL (Lossless Floating-Point LERC2 extension) upstream attribution:
+  Copyright 2021 - 2026 Esri
+  Analytical Raster Compression. Original coding 2021 Yuriy Yakimenko.

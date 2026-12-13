@@ -1,0 +1,57 @@
+name: Rust Tests
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'rust/**'
+      - 'src/LercLib/include/Lerc_c_api.h'
+      - '.github/workflows/test_rust.yml'
+  pull_request:
+    paths:
+      - 'rust/**'
+      - 'src/LercLib/include/Lerc_c_api.h'
+      - '.github/workflows/test_rust.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test_rust:
+    name: Build and Test lerc-rs (Rust)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtest-dev
+
+      - name: Check C Header Parity
+        run: ./rust/header_parity_test.sh
+
+      - name: Run Cargo Tests
+        run: cargo test --manifest-path rust/Cargo.toml
+
+      - name: Run Prefixed Symbol Unit Tests
+        run: RUSTFLAGS="--cfg=prefixed" cargo test --manifest-path rust/Cargo.toml --lib
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build Release Static Library and Run C ABI Smoke Test
+        run: |
+          cargo build --release --manifest-path rust/Cargo.toml
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror \
+            -Irust/include rust/c_api_smoke_test.cpp rust/target/release/liblerc_rs.a \
+            -lgtest -lgtest_main -lpthread -ldl -lm \
+            -o "${{ runner.temp }}/c_api_smoke_test"
+          "${{ runner.temp }}/c_api_smoke_test"

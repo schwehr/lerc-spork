@@ -33,3 +33,5 @@ OtherLanguages/Python/lerc/*.so*
 /OtherLanguages/Python/build/
 /OtherLanguages/Python/dist/
 /OtherLanguages/Python/*.egg*
+/rust/target/
+/rust/Cargo.lock

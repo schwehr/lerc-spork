@@ -9,6 +9,7 @@
 *.txt text
 *.css text
 *.html text
+*.rs text
 
 # Mark specific files as binary
 
@@ -17,3 +18,4 @@
 *.pdf binary
 *.lerc2 binary
 *.lerc1 binary
+*.lerc binary
