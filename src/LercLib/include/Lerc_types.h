@@ -1,5 +1,5 @@
-
-#pragma once
+#ifndef LERC_TYPES_H
+#define LERC_TYPES_H
 
 // You can include this file (if you work in C++) but you don't have to.
 // If you call this api from another language (Python, C#), you see integers.
@@ -50,3 +50,4 @@ enum class InfoArrOrder : int {
 enum class DataRangeArrOrder : int { zMin = 0, zMax, maxZErrUsed, _last };
 
 }  // namespace LercNS
+#endif  // LERC_TYPES_H

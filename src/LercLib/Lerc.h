@@ -21,7 +21,8 @@ http://github.com/Esri/lerc/
 Contributors:  Thomas Maurer
 */
 
-#pragma once
+#ifndef LERC_H
+#define LERC_H
 
 #include <cstring>
 #include <vector>
@@ -366,3 +367,4 @@ class Lerc {
                               size_t sizeOfDataElement);
 };
 NAMESPACE_LERC_END
+#endif  // LERC_H
