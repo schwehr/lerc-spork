@@ -102,12 +102,12 @@ inline constexpr unsigned char kBitStufferLutFlag = 1U << 5;
   unsigned int words = static_cast<unsigned int>(len / 2);
 
   while (words > 0) {
-    unsigned int tlen = (words >= 359U) ? 359U : words;
+    const unsigned int tlen = (words >= 359U) ? 359U : words;
     words -= tlen;
-    do {
+    for (unsigned int i = 0U; i < tlen; ++i) {
       sum1 += static_cast<unsigned int>(*data++) << 8;
       sum2 += sum1 += *data++;
-    } while (--tlen);
+    }
 
     sum1 = (sum1 & 0xFFFFU) + (sum1 >> 16);
     sum2 = (sum2 & 0xFFFFU) + (sum2 >> 16);

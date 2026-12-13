@@ -1011,12 +1011,12 @@ unsigned int Lerc2::ComputeChecksumFletcher32(const Byte* pByte, int len) {
   unsigned int words = len / 2;
 
   while (words) {
-    unsigned int tlen = (words >= 359) ? 359 : words;
+    const unsigned int tlen = (words >= 359) ? 359 : words;
     words -= tlen;
-    do {
+    for (unsigned int i = 0; i < tlen; ++i) {
       sum1 += (*pByte++ << 8);
       sum2 += sum1 += *pByte++;
-    } while (--tlen);
+    }
 
     sum1 = (sum1 & 0xffff) + (sum1 >> 16);
     sum2 = (sum2 & 0xffff) + (sum2 >> 16);
