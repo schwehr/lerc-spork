@@ -117,10 +117,6 @@ The main principle of Lerc and history can be found in [doc/MORE.md](doc/MORE.md
 Some benchmarks are in
 [doc/LercBenchmarks_Feb_2016.pdf](doc/LercBenchmarks_Feb_2016.pdf)
 
-## Bugs?
-
-The codecs Lerc2 and Lerc1 have been in use for years, bugs in those low level modules are very unlikely. All software updates are tested in Esri software for months before they are uploaded to this repo. 
-
 ## Licensing
 
 Copyright 2015-2026 Esri
