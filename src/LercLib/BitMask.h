@@ -71,7 +71,7 @@ class BitMask {
   int GetWidth() const { return m_nCols; }
   int GetHeight() const { return m_nRows; }
   size_t Size() const {
-    int64_t n = ((static_cast<int64_t>(m_nCols) * m_nRows) + 7) >> 3;
+    const int64_t n = ((static_cast<int64_t>(m_nCols) * m_nRows) + 7) >> 3;
     return n >= 0 ? static_cast<size_t>(n) : 0;
   }
   const Byte* Bits() const { return m_pBits; }

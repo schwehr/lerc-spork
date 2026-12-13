@@ -57,11 +57,11 @@ TEST(HuffmanTest, ComputeCodesAndSizeRejectInvalidHistograms) {
   EXPECT_FALSE(huffman.ComputeCodes({}));
   EXPECT_FALSE(huffman.ComputeCompressedSize({}, num_bytes, avg_bpp));
 
-  std::vector<int> oversized(1U << 15, 1);
+  const std::vector<int> oversized(1U << 15, 1);
   EXPECT_FALSE(huffman.ComputeCodes(oversized));
   EXPECT_FALSE(huffman.ComputeCompressedSize(oversized, num_bytes, avg_bpp));
 
-  std::vector<int> all_zero(16, 0);
+  const std::vector<int> all_zero(16, 0);
   EXPECT_FALSE(huffman.ComputeCodes(all_zero));
 
   std::vector<int> single_bin(16, 0);
@@ -117,7 +117,7 @@ TEST(HuffmanTest, ShallowLutAndWrapAroundRoundTripVersions2And4) {
 
   const std::vector<int> symbols = {0, 1, 2, 253, 254, 255, 0, 255, 1, 254, 2};
 
-  for (int version : {2, 4}) {
+  for (const int version : {2, 4}) {
     // WriteCodeTable writes 16B header + 2B BitStuffer2 header for <256 bins
     // (18B total); align +2B for version 2 so BitStuff_Before_Lerc2v3 is
     // 4-byte aligned.
@@ -128,7 +128,7 @@ TEST(HuffmanTest, ShallowLutAndWrapAroundRoundTripVersions2And4) {
     ASSERT_TRUE(encoder.WriteCodeTable(&dst, version));
 
     int bit_pos = 0;
-    for (int sym : symbols) {
+    for (const int sym : symbols) {
       ASSERT_TRUE(Huffman::PushValue(&dst, bit_pos, codes[sym].second,
                                      codes[sym].first));
     }
@@ -172,7 +172,7 @@ TEST(HuffmanTest, DeepTreeHistogramUsesFallbackTreeAndWordCrossingDecode) {
   int b = 1;
   for (int i = 0; i < 20; ++i) {
     histo[i] = a;
-    int next = a + b;
+    const int next = a + b;
     a = b;
     b = next;
   }
@@ -199,7 +199,7 @@ TEST(HuffmanTest, DeepTreeHistogramUsesFallbackTreeAndWordCrossingDecode) {
   const std::size_t table_len = static_cast<std::size_t>(dst - stream.data());
 
   int bit_pos = 0;
-  for (int sym : symbols) {
+  for (const int sym : symbols) {
     ASSERT_TRUE(
         Huffman::PushValue(&dst, bit_pos, codes[sym].second, codes[sym].first));
   }

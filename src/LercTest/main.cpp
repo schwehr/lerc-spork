@@ -90,8 +90,8 @@ int main() {
   // Sample 1: float image, 1 band, with some pixels set to invalid / void,
   // maxZError = 0.1
   {
-    int h = 512;
-    int w = 512;
+    const int h = 512;
+    const int w = 512;
 
     float* zImg = new float[w * h];
     memset(zImg, 0, w * h * sizeof(float));
@@ -114,10 +114,10 @@ int main() {
 
     // compress into byte arr
 
-    double maxZErrorWanted = 0.1;
-    double eps = 0.0001;  // safety margin (optional), to account for finite
-                          // floating point accuracy
-    double maxZError = maxZErrorWanted - eps;
+    const double maxZErrorWanted = 0.1;
+    const double eps = 0.0001;  // safety margin (optional), to account for
+                                // finite floating point accuracy
+    const double maxZError = maxZErrorWanted - eps;
 
     uint32 numBytesNeeded = 0;
     uint32 numBytesWritten = 0;
@@ -134,7 +134,7 @@ int main() {
 
     if (hr) Failed("lerc_computeCompressedSize(...)", cntFailures);
 
-    uint32 numBytesBlob = numBytesNeeded;
+    const uint32 numBytesBlob = numBytesNeeded;
     Byte* pLercBlob = new Byte[numBytesBlob];
 
     t0 = high_resolution_clock::now();
@@ -155,7 +155,7 @@ int main() {
     t1 = high_resolution_clock::now();
     auto duration = duration_cast<milliseconds>(t1 - t0).count();
 
-    double ratio = w * h * (0.125 + sizeof(float)) / numBytesBlob;
+    const double ratio = w * h * (0.125 + sizeof(float)) / numBytesBlob;
     std::cout << "sample 1 compression ratio = " << ratio
               << ", encode time = " << duration << " ms" << endl;
 
@@ -201,7 +201,7 @@ int main() {
         if (maskByteImg2[k] != maskByteImg[k]) bDiffDetected = true;
 
         if (maskByteImg2[k]) {
-          double delta =
+          const double delta =
               abs(static_cast<double>(zImg2[k]) - static_cast<double>(zImg[k]));
           maxDelta = std::max(maxDelta, delta);
         }
@@ -230,8 +230,8 @@ int main() {
   // Sample 2: random byte image, nDepth = 3, all pixels valid, maxZError = 0
   // (lossless)
   {
-    int h = 713;
-    int w = 257;
+    const int h = 713;
+    const int w = 257;
 
     Byte* byteImg = new Byte[3 * w * h];
     memset(byteImg, 0, 3 * w * h);
@@ -265,7 +265,7 @@ int main() {
     auto duration = duration_cast<milliseconds>(t1 - t0).count();
 
     numBytesBlob = numBytesWritten;
-    double ratio = 3 * w * h / static_cast<double>(numBytesBlob);
+    const double ratio = 3 * w * h / static_cast<double>(numBytesBlob);
     std::cout << "sample 2 compression ratio = " << ratio
               << ", encode time = " << duration << " ms" << endl;
 
@@ -307,8 +307,8 @@ int main() {
     for (int k = 0, i = 0; i < h; i++)
       for (int j = 0; j < w; j++, k++)
         for (int m = 0; m < 3; m++) {
-          int delta = abs(static_cast<int>(byteImg2[(k * 3) + m]) -
-                          static_cast<int>(byteImg[(k * 3) + m]));
+          const int delta = abs(static_cast<int>(byteImg2[(k * 3) + m]) -
+                                static_cast<int>(byteImg[(k * 3) + m]));
           maxDelta = std::max(maxDelta, delta);
         }
 
@@ -327,8 +327,8 @@ int main() {
   // pixels, maxZError = 0 (lossless) Lerc will replace the NaN as invalid
   // pixels using byte masks, one mask per band, as needed
   {
-    int h = 128;
-    int w = 257;
+    const int h = 128;
+    const int w = 257;
 
     float* fImg = new float[4 * w * h];
     memset(fImg, 0, 4 * w * h * sizeof(float));
@@ -366,7 +366,7 @@ int main() {
 
     if (hr) Failed("lerc_computeCompressedSize(...)", cntFailures);
 
-    uint32 numBytesBlob = numBytesNeeded;
+    const uint32 numBytesBlob = numBytesNeeded;
     Byte* pLercBlob = new Byte[numBytesBlob];
 
     t0 = high_resolution_clock::now();
@@ -388,7 +388,7 @@ int main() {
     t1 = high_resolution_clock::now();
     auto duration = duration_cast<milliseconds>(t1 - t0).count();
 
-    double ratio =
+    const double ratio =
         4 * w * h * sizeof(float) / static_cast<double>(numBytesBlob);
     std::cout << "sample 3 compression ratio = " << ratio
               << ", encode time = " << duration << " ms" << endl;
@@ -412,7 +412,7 @@ int main() {
 
     t0 = high_resolution_clock::now();
 
-    int nMasks = infoArr[static_cast<int>(
+    const int nMasks = infoArr[static_cast<int>(
         LercNS::InfoArrOrder::nMasks)];  // get the number of valid / invalid
                                          // byte masks from infoArr
 
@@ -445,7 +445,7 @@ int main() {
       for (int k = 0, i = 0; i < h; i++)
         for (int j = 0; j < w; j++, k++)
           if (!mask || mask[k]) {
-            double delta =
+            const double delta =
                 abs(static_cast<double>(arr2[k]) - static_cast<double>(arr[k]));
             if (delta > maxDelta || std::isnan(delta)) maxDelta = delta;
           }
@@ -472,14 +472,14 @@ int main() {
   // working with such mixed valid / invalid cases, and allow to pass a noData
   // value for that, one per band;
   {
-    int h = 128;
-    int w = 65;
+    const int h = 128;
+    const int w = 65;
     const int nBands = 2;
     const int nDepth = 2;  // might be a complex image
-    int nValues = nDepth * w * h * nBands;
+    const int nValues = nDepth * w * h * nBands;
 
-    float noDataVal = FLT_MAX;
-    double maxZErr = 0.001;
+    const float noDataVal = FLT_MAX;
+    const double maxZErr = 0.001;
 
     // here, the 1st band uses a noData value, the 2nd band does not;
     // noData value can be passed in addition to a byte mask, it is not one or
@@ -495,7 +495,7 @@ int main() {
 
       for (int k = 0, i = 0; i < h; i++)
         for (int j = 0; j < w; j++, k++) {
-          int m = k * nDepth;
+          const int m = k * nDepth;
           arr[m] =
               sqrt(static_cast<float>((i * i) + (j * j)));  // smooth surface
           arr[m] += rand() % 20;  // add some small amplitude noise
@@ -527,7 +527,7 @@ int main() {
 
     if (hr) Failed("lerc_computeCompressedSize(...)", cntFailures);
 
-    uint32 numBytesBlob = numBytesNeeded;
+    const uint32 numBytesBlob = numBytesNeeded;
     Byte* pLercBlob = new Byte[numBytesBlob];
 
     t0 = high_resolution_clock::now();
@@ -553,7 +553,8 @@ int main() {
     t1 = high_resolution_clock::now();
     auto duration = duration_cast<milliseconds>(t1 - t0).count();
 
-    double ratio = nValues * sizeof(float) / static_cast<double>(numBytesBlob);
+    const double ratio =
+        nValues * sizeof(float) / static_cast<double>(numBytesBlob);
     std::cout << "sample 4 compression ratio = " << ratio
               << ", encode time = " << duration << " ms" << endl;
 
@@ -578,10 +579,10 @@ int main() {
     t0 = high_resolution_clock::now();
 
     // Lerc converts noData values to byte mask wherever possible
-    int nMasks = infoArr[static_cast<int>(
+    const int nMasks = infoArr[static_cast<int>(
         LercNS::InfoArrOrder::nMasks)];  // get the number of valid / invalid
                                          // byte masks from infoArr
-    [[maybe_unused]] int nUsesNoData = infoArr[static_cast<int>(
+    [[maybe_unused]] const int nUsesNoData = infoArr[static_cast<int>(
         LercNS::InfoArrOrder::nUsesNoDataValue)];  // 0 - noData value is not
                                                    // used, nBands - noData
                                                    // value used in one or
@@ -636,10 +637,10 @@ int main() {
       for (int k = 0, i = 0; i < h; i++)
         for (int j = 0; j < w; j++, k++)
           if (!mask || mask[k]) {
-            int m0 = k * nDepth;
+            const int m0 = k * nDepth;
             for (int m = m0; m < m0 + nDepth; m++) {
-              double delta = abs(static_cast<double>(arr2[m]) -
-                                 static_cast<double>(arr[m]));
+              const double delta = abs(static_cast<double>(arr2[m]) -
+                                       static_cast<double>(arr[m]));
 
               if (bUsesNoDataVec[iBand] && (arr[m] == noDataVal) && delta > 0)
                 bNoDataValueHasChanged = true;
@@ -671,14 +672,14 @@ int main() {
 
 #ifdef TestLegacyData
 
-  size_t lercBufferSize = 8 * 1024 * 1024;  // 8 MB
+  const size_t lercBufferSize = 8 * 1024 * 1024;  // 8 MB
   Byte* pLercBuffer = new Byte[lercBufferSize];
 
   double totalDecodeTime = 0;
 
   vector<string> fnVec;
-  string path = "D:/GitHub/LercOpenSource_v2.5/testData/";  // windows
-  string pathDecoded = "C:/Temp/LercDecodedTiles/";
+  const string path = "D:/GitHub/LercOpenSource_v2.5/testData/";  // windows
+  const string pathDecoded = "C:/Temp/LercDecodedTiles/";
   // string path = "/home/john/Documents/Code/TestData/";    // ubuntu
   // string pathDecoded = "/home/john/Documents/Code/DecodedTiles/";
 #ifdef USE_EMSCRIPTEN
@@ -686,7 +687,7 @@ int main() {
   pathDecoded = "PreLoadedFiles/DecodedTiles/";
 #endif
 
-  string listFn = path + "_list.txt";
+  const string listFn = path + "_list.txt";
   if (!ReadListFile(listFn, fnVec))
     cout << "Read file " << listFn << " failed." << endl;
 
@@ -709,24 +710,24 @@ int main() {
       Failed("lerc_getBlobInfo(...)", cntFailures);
 
     {
-      int codecVersion = infoArr[0];
-      uint32 dt = infoArr[1];
-      int nDepth = infoArr[2];
-      int w = infoArr[3];
-      int h = infoArr[4];
-      int nBands = infoArr[5];
+      const int codecVersion = infoArr[0];
+      const uint32 dt = infoArr[1];
+      const int nDepth = infoArr[2];
+      const int w = infoArr[3];
+      const int h = infoArr[4];
+      const int nBands = infoArr[5];
 
-      int nMasks = infoArr[static_cast<int>(
+      const int nMasks = infoArr[static_cast<int>(
           LercNS::InfoArrOrder::nMasks)];  // get the number of valid /
                                            // invalid byte masks from infoArr
-      int nUsesNoData = infoArr[static_cast<int>(
+      const int nUsesNoData = infoArr[static_cast<int>(
           LercNS::InfoArrOrder::nUsesNoDataValue)];  // if > 0, noData value
                                                      // must be honored in
                                                      // addition to the byte
                                                      // mask
 
-      double zMin = dataRangeArr[0];
-      double zMax = dataRangeArr[1];
+      const double zMin = dataRangeArr[0];
+      const double zMax = dataRangeArr[1];
 
       const int bpp[] = {1, 1, 2, 2, 4, 4, 4, 8};
 
@@ -859,7 +860,7 @@ bool ReadListFile(const string& listFn, vector<string>& fnVec) {
   int rv = fscanf(fp, "%d", &num);
   for (int i = 0; i < num; i++) {
     rv = fscanf(fp, "%s", buffer);
-    string s = buffer;
+    const string s = buffer;
     fnVec.push_back(s);
   }
 
@@ -877,13 +878,13 @@ bool ReadFile(const string& fn, Byte* pBuffer, size_t bufferSize,
   }
 
   fseek(fp, 0, SEEK_END);
-  int rv = ftell(fp);  // get the file size
+  const int rv = ftell(fp);  // get the file size
   if (rv <= 0) {
     fclose(fp);
     return false;
   }
 
-  size_t fileSize = static_cast<size_t>(rv);
+  const size_t fileSize = static_cast<size_t>(rv);
 
   if (fileSize > bufferSize) {
     printf("Lerc blob size %d > buffer size of %d\n",
@@ -967,7 +968,7 @@ bool CompareTwoTiles(int nMasks, const Byte* pValidBytes, int nDepth, int w,
       for (int j = 0; j < w; j++, k++) {
         if (!mask || mask[k]) {
           for (int m = 0; m < nDepth; m++) {
-            int index = (((iBand * w * h) + k) * nDepth) + m;
+            const int index = (((iBand * w * h) + k) * nDepth) + m;
             double delta = 0;
 
             const Byte* ptr = static_cast<const Byte*>(pArr) + (index * bpp);

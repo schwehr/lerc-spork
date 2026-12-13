@@ -388,9 +388,9 @@ inline bool Lerc2::NeedToCheckForFltRndErr(const HeaderInfo& hd) {
                                    // extreme numbers like 10^38
     return true;
 
-  float diff = static_cast<float>(hd.zMax - hd.zMin);
-  double testMax = static_cast<double>(diff) + hd.zMin;
-  double fltRndErr = fabs(testMax - hd.zMax);
+  const float diff = static_cast<float>(hd.zMax - hd.zMin);
+  const double testMax = static_cast<double>(diff) + hd.zMin;
+  const double fltRndErr = fabs(testMax - hd.zMax);
 
   return (fltRndErr > hd.maxZError / 8);
 }
@@ -398,7 +398,7 @@ inline bool Lerc2::NeedToCheckForFltRndErr(const HeaderInfo& hd) {
 // -------------------------------------------------------------------------- ;
 
 inline double Lerc2::ComputeMaxVal(double zMin, double zMax, double maxZError) {
-  double fac =
+  const double fac =
       1 / (2 * maxZError);  // must match the code in Decode(), don't touch it
   return (zMax - zMin) * fac;
 }
@@ -409,7 +409,7 @@ template <class T>
 inline bool Lerc2::NeedToQuantize(int numValidPixel, T zMin, T zMax) const {
   if (numValidPixel == 0 || m_headerInfo.maxZError == 0) return false;
 
-  double maxVal = ComputeMaxVal(zMin, zMax, m_headerInfo.maxZError);
+  const double maxVal = ComputeMaxVal(zMin, zMax, m_headerInfo.maxZError);
   return maxVal <= m_maxValToQuantize &&
          static_cast<unsigned int>(maxVal + 0.5) != 0;
 }
@@ -430,8 +430,8 @@ inline void Lerc2::Quantize(const T* dataBuf, int num, T zMin,
                                // int by C++ integral promotion rule
   } else                       // float and/or lossy
   {
-    double scale = 1 / (2 * m_headerInfo.maxZError);
-    double zMinDbl = static_cast<double>(zMin);
+    const double scale = 1 / (2 * m_headerInfo.maxZError);
+    const double zMinDbl = static_cast<double>(zMin);
 
     for (int i = 0; i < num; i++)
       quantVec[i] = static_cast<unsigned int>(
@@ -449,17 +449,19 @@ inline void Lerc2::ScaleBack(T* dataBuf,
                              const std::vector<unsigned int>& quantVec,
                              double zMin, bool bDiff, bool bClamp,
                              double zMaxClamp, double maxZError) {
-  double invScale = 2 * maxZError;  // for int types this is int
-  int num = static_cast<int>(quantVec.size());
+  const double invScale = 2 * maxZError;  // for int types this is int
+  const int num = static_cast<int>(quantVec.size());
 
   if (!bClamp)
     for (int i = 0; i < num; i++) {
-      double z = zMin + (quantVec[i] * invScale) + (bDiff ? dataBuf[i] : 0);
+      const double z =
+          zMin + (quantVec[i] * invScale) + (bDiff ? dataBuf[i] : 0);
       dataBuf[i] = static_cast<T>(z);
     }
   else
     for (int i = 0; i < num; i++) {
-      double z = zMin + (quantVec[i] * invScale) + (bDiff ? dataBuf[i] : 0);
+      const double z =
+          zMin + (quantVec[i] * invScale) + (bDiff ? dataBuf[i] : 0);
       dataBuf[i] = static_cast<T>(std::min(z, zMaxClamp));
     }
 }
@@ -490,7 +492,7 @@ inline int Lerc2::NumBytesTile(
   if (numValidPixel == 0 || (zMin == 0 && zMax == 0)) return 1;
 
   double maxVal = 0, maxZError = m_headerInfo.maxZError;
-  int nBytesRaw = static_cast<int>(1 + (numValidPixel * sizeof(T)));
+  const int nBytesRaw = static_cast<int>(1 + (numValidPixel * sizeof(T)));
 
   if ((maxZError == 0 && zMax > zMin) ||
       (maxZError > 0 &&
@@ -502,7 +504,7 @@ inline int Lerc2::NumBytesTile(
   ReduceDataType(zMin, dtZ, dtReduced);
   int nBytes = 1 + GetDataTypeSize(dtReduced);
 
-  unsigned int maxElem = static_cast<unsigned int>(maxVal + 0.5);
+  const unsigned int maxElem = static_cast<unsigned int>(maxVal + 0.5);
   if (maxElem > 0) {
     nBytes +=
         (!tryLut)
@@ -526,63 +528,70 @@ inline int Lerc2::ReduceDataType(T z, DataType dt, DataType& dtReduced) {
   // clamp to dst range first to guarantee portable code, see
   // https://www.cplusplus.com/doc/tutorial/typecasting/
 
-  Byte b = (z >= 0 && z <= 255) ? static_cast<Byte>(z) : 0;
+  const Byte b = (z >= 0 && z <= 255) ? static_cast<Byte>(z) : 0;
   switch (dt) {
     case DT_Short: {
-      signed char c =
+      const signed char c =
           (z >= static_cast<double>(-128) && z <= 127)
               ? static_cast<signed char>(z)
               : 0;  // avoid signed / unsigned warnings on some compilers
-      int tc = static_cast<T>(c) == z ? 2 : static_cast<T>(b) == z ? 1 : 0;
+      const int tc = static_cast<T>(c) == z   ? 2
+                     : static_cast<T>(b) == z ? 1
+                                              : 0;
       dtReduced = static_cast<DataType>(dt - tc);
       return tc;
     }
     case DT_UShort: {
-      int tc = static_cast<T>(b) == z ? 1 : 0;
+      const int tc = static_cast<T>(b) == z ? 1 : 0;
       dtReduced = static_cast<DataType>(dt - (2 * tc));
       return tc;
     }
     case DT_Int: {
-      short s = (z >= static_cast<double>(SHRT_MIN) && z <= SHRT_MAX)
-                    ? static_cast<short>(z)
-                    : 0;
-      unsigned short us =
+      const short s = (z >= static_cast<double>(SHRT_MIN) && z <= SHRT_MAX)
+                          ? static_cast<short>(z)
+                          : 0;
+      const unsigned short us =
           (z >= 0 && z <= USHRT_MAX) ? static_cast<unsigned short>(z) : 0;
-      int tc = static_cast<T>(b) == z    ? 3
-               : static_cast<T>(s) == z  ? 2
-               : static_cast<T>(us) == z ? 1
-                                         : 0;
+      const int tc = static_cast<T>(b) == z    ? 3
+                     : static_cast<T>(s) == z  ? 2
+                     : static_cast<T>(us) == z ? 1
+                                               : 0;
       dtReduced = static_cast<DataType>(dt - tc);
       return tc;
     }
     case DT_UInt: {
-      unsigned short us =
+      const unsigned short us =
           (z >= 0 && z <= USHRT_MAX) ? static_cast<unsigned short>(z) : 0;
-      int tc = static_cast<T>(b) == z ? 2 : static_cast<T>(us) == z ? 1 : 0;
+      const int tc = static_cast<T>(b) == z    ? 2
+                     : static_cast<T>(us) == z ? 1
+                                               : 0;
       dtReduced = static_cast<DataType>(dt - (2 * tc));
       return tc;
     }
     case DT_Float: {
-      short s = (z >= static_cast<float>(SHRT_MIN) && z <= SHRT_MAX)
-                    ? static_cast<short>(z)
-                    : 0;
-      int tc = static_cast<T>(b) == z ? 2 : static_cast<T>(s) == z ? 1 : 0;
+      const short s = (z >= static_cast<float>(SHRT_MIN) && z <= SHRT_MAX)
+                          ? static_cast<short>(z)
+                          : 0;
+      const int tc = static_cast<T>(b) == z   ? 2
+                     : static_cast<T>(s) == z ? 1
+                                              : 0;
       dtReduced = tc == 0 ? dt : (tc == 1 ? DT_Short : DT_Byte);
       return tc;
     }
     case DT_Double: {
-      short s = (z >= static_cast<double>(SHRT_MIN) && z <= SHRT_MAX)
-                    ? static_cast<short>(z)
-                    : 0;
-      int l = (z >= static_cast<double>(INT_MIN) &&
-               z <= static_cast<double>(INT_MAX))
-                  ? static_cast<int>(z)
-                  : 0;
-      float f = (z >= -FLT_MAX && z <= FLT_MAX) ? static_cast<float>(z) : 0;
-      int tc = static_cast<T>(s) == z   ? 3
-               : static_cast<T>(l) == z ? 2
-               : static_cast<T>(f) == z ? 1
-                                        : 0;
+      const short s = (z >= static_cast<double>(SHRT_MIN) && z <= SHRT_MAX)
+                          ? static_cast<short>(z)
+                          : 0;
+      const int l = (z >= static_cast<double>(INT_MIN) &&
+                     z <= static_cast<double>(INT_MAX))
+                        ? static_cast<int>(z)
+                        : 0;
+      const float f =
+          (z >= -FLT_MAX && z <= FLT_MAX) ? static_cast<float>(z) : 0;
+      const int tc = static_cast<T>(s) == z   ? 3
+                     : static_cast<T>(l) == z ? 2
+                     : static_cast<T>(f) == z ? 1
+                                              : 0;
       dtReduced = tc == 0 ? dt : static_cast<DataType>(dt - (2 * tc) + 1);
       return tc;
     }
@@ -688,12 +697,12 @@ inline double Lerc2::ReadVariableDataType(const Byte** ppByte,
 
   switch (dtUsed) {
     case DT_Char: {
-      signed char c = *reinterpret_cast<const signed char*>(ptr);
+      const signed char c = *reinterpret_cast<const signed char*>(ptr);
       *ppByte = ptr + 1;
       return c;
     }
     case DT_Byte: {
-      Byte b = *ptr;
+      const Byte b = *ptr;
       *ppByte = ptr + 1;
       return b;
     }
@@ -785,7 +794,7 @@ inline unsigned int Lerc2::GetDataTypeSize(DataType dt) {
 // -------------------------------------------------------------------------- ;
 
 inline bool Lerc2::CheckMinMaxRanges(bool& minMaxEqual) const {
-  int nDepth = m_headerInfo.nDepth;
+  const int nDepth = m_headerInfo.nDepth;
   if (static_cast<int>(m_zMinVec.size()) != nDepth ||
       static_cast<int>(m_zMaxVec.size()) != nDepth)
     return false;

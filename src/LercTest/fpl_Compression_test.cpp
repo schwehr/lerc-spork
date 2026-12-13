@@ -112,7 +112,7 @@ TEST(FplCompressionTest, CompressAndExtractRoundTripAcrossModes) {
     signed char* raw_compressed = nullptr;
     const std::size_t comp_size = fpl_Compression::compress_buffer(
         tc.input.data(), tc.input.size(), &raw_compressed, /*fast=*/false);
-    OwnedMallocSignedChars compressed(raw_compressed);
+    const OwnedMallocSignedChars compressed(raw_compressed);
     // compress_buffer returns static_cast<size_t>(UINT_MAX) + 1 on error.
     ASSERT_LE(comp_size, tc.input.size() + 1U);
     ASSERT_NE(nullptr, compressed.get());
@@ -125,7 +125,7 @@ TEST(FplCompressionTest, CompressAndExtractRoundTripAcrossModes) {
     signed char* raw_extracted = nullptr;
     const std::size_t out_size = fpl_Compression::extract_buffer(
         compressed.get(), comp_size, tc.input.size(), &raw_extracted);
-    OwnedMallocSignedChars extracted(raw_extracted);
+    const OwnedMallocSignedChars extracted(raw_extracted);
     ASSERT_EQ(tc.input.size(), out_size);
     ASSERT_NE(nullptr, extracted.get());
     EXPECT_EQ(

@@ -17,7 +17,7 @@ Checks:
   - 'portability-*'
   - 'readability-*'
 
-  # --- Existing failure suppressions for src/LercLib/ (75 checks) ---
+  # --- Existing failure suppressions for src/LercLib/ (74 checks) ---
   # Bugprone & Static Analyzer (11)
   - '-bugprone-assignment-in-if-condition'                   # lib: 5, test: 7
   - '-bugprone-branch-clone'                               # lib: 8, test: 0
@@ -55,12 +55,11 @@ Checks:
   - '-cppcoreguidelines-use-default-member-init'                 # lib: 9, test: 0
   - '-cppcoreguidelines-use-enum-class'                          # lib: 9, test: 1
 
-  # Google Style & Misc (9)
+  # Google Style & Misc (8)
   - '-google-build-using-namespace'                        # lib: 20, test: 2
   - '-google-readability-braces-around-statements'         # lib: 411, test: 27
   - '-google-readability-casting'                          # lib: 1, test: 0
   - '-google-runtime-int'                                  # lib: 122, test: 3
-  - '-misc-const-correctness'                              # lib: 427, test: 67
   - '-misc-no-recursion'                                   # lib: 2, test: 0
   - '-misc-non-private-member-variables-in-classes'        # lib: 53, test: 3
   - '-misc-use-anonymous-namespace'                        # lib: 4, test: 1

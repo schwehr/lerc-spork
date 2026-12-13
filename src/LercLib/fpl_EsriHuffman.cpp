@@ -50,19 +50,19 @@ bool decodePackBits(const unsigned char* ptr, const size_t size,
   size_t curr = 0;
 
   for (size_t i = 0; i < size;) {
-    int b = ptr[i++];  // read header byte
+    const int b = ptr[i++];  // read header byte
 
     if (b <= 127) {
       if (curr + b >= expected) return false;
 
-      int b1 = b + 1;
+      const int b1 = b + 1;
       memcpy(&out[curr], &ptr[i], b1);
       curr += b1;
       i += b1;
     } else {
       if (curr + b - 127 >= expected) return false;
 
-      int b1 = b - 127 + 1;
+      const int b1 = b - 127 + 1;
       memset(&out[curr], ptr[i], b1);
       curr += b1;
       i++;
@@ -91,7 +91,7 @@ long encodePackBits(const unsigned char* ptr, const size_t size,
   int literal_len_pos = -1;
 
   for (size_t i = 0; i <= size;) {
-    int b = (i == size) ? -1 : ptr[i];
+    const int b = (i == size) ? -1 : ptr[i];
 
     repeat_count = 0;
 
@@ -149,10 +149,10 @@ long getPackBitsSize(const unsigned char* ptr, const size_t size, long* limit) {
 
   int literal_len_pos = -1;
 
-  long m_limit = *limit ? *limit : INT_MAX;
+  const long m_limit = *limit ? *limit : INT_MAX;
 
   for (size_t i = 0; i <= size;) {
-    int b = (i == size) ? -1 : ptr[i];
+    const int b = (i == size) ? -1 : ptr[i];
 
     if (curr > m_limit) return -1;
 
@@ -219,7 +219,7 @@ bool ComputeHistoForHuffman(const unsigned char* data, size_t len,
   memset(&histo[0], 0, histo.size() * sizeof(int));
 
   for (size_t i = 0; i < len; i++) {
-    unsigned char val = data[i];
+    const unsigned char val = data[i];
 
     histo[val]++;
   }
@@ -322,7 +322,7 @@ int fpl_EsriHuffman::EncodeHuffman(const signed char* input, size_t input_len,
   if (use_rle) {
     long limit = (std::min)(numBytes, static_cast<int>(input_len));
 
-    long rle_len = getPackBitsSize(
+    const long rle_len = getPackBitsSize(
         reinterpret_cast<const unsigned char*>(input), input_len, &limit);
     if (rle_len > 0 && (rle_len < numBytes) &&
         (rle_len < static_cast<long>(input_len))) {
@@ -375,22 +375,22 @@ int fpl_EsriHuffman::EncodeHuffman(const signed char* input, size_t input_len,
   }
 
   int bitPos = 0;
-  int offset = 0;
+  const int offset = 0;
   const unsigned char* data = reinterpret_cast<const unsigned char*>(input);
 
   for (size_t m = 0; m < input_len; m++) {
-    unsigned char val = data[m];
+    const unsigned char val = data[m];
 
     // bit stuff the huffman code for this val
-    int kBin = offset + static_cast<int>(val);
-    int len = m_huffmanCodes[kBin].first;
+    const int kBin = offset + static_cast<int>(val);
+    const int len = m_huffmanCodes[kBin].first;
     if (len <= 0) {
       free(originalPtr);
       *ppByte = nullptr;
       return HUFF_UNEXPECTED;
     }
 
-    unsigned int code = m_huffmanCodes[kBin].second;
+    const unsigned int code = m_huffmanCodes[kBin].second;
 
     if (!Huffman::PushValue(ppByte, bitPos, code, len)) {
       free(originalPtr);
@@ -399,11 +399,11 @@ int fpl_EsriHuffman::EncodeHuffman(const signed char* input, size_t input_len,
     }
   }
 
-  size_t numUInts = (bitPos > 0 ? 1 : 0) +
-                    1;  // add one more as the decode LUT can read ahead
+  const size_t numUInts = (bitPos > 0 ? 1 : 0) +
+                          1;  // add one more as the decode LUT can read ahead
   *ppByte += numUInts * sizeof(unsigned int);
 
-  int ret = static_cast<int>(*ppByte - originalPtr);
+  const int ret = static_cast<int>(*ppByte - originalPtr);
 
   *ppByte = originalPtr;
 
@@ -422,7 +422,7 @@ bool fpl_EsriHuffman::DecodeHuffman(const unsigned char* inBytes,
   {
     if (inCount < 6) return false;
 
-    unsigned char s = ppByte[1];
+    const unsigned char s = ppByte[1];
     uint32_t rle_size = 0;
 
     memcpy(&rle_size, ppByte + 2, 4);
@@ -453,8 +453,8 @@ bool fpl_EsriHuffman::DecodeHuffman(const unsigned char* inBytes,
 
   if (ppByte[0] == HUFFMAN_PACKBITS) {
     unsigned char* unpacked = nullptr;
-    bool rv = decodePackBits(ppByte + 1, inCount - 1, expected_output_size,
-                             &unpacked);
+    const bool rv = decodePackBits(ppByte + 1, inCount - 1,
+                                   expected_output_size, &unpacked);
     *output = unpacked;
     if (!unpacked) return false;
     return rv;

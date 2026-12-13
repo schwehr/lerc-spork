@@ -63,13 +63,13 @@ struct TestBlock {
 
 static void generateListOfTestBlocks(const int width, const int height,
                                      std::vector<TestBlock>& blocks) {
-  size_t size = static_cast<size_t>(width) * height;
+  const size_t size = static_cast<size_t>(width) * height;
 
   assert(size > 0);
 
   const int block_target_size = 8 * 1024;
 
-  double t = round(static_cast<double>(size) / block_target_size);
+  const double t = round(static_cast<double>(size) / block_target_size);
 
   int count = static_cast<int>(
       round(sqrt(t + 1)));  // Always at least 1. We want count to grow but not
@@ -85,10 +85,10 @@ static void generateListOfTestBlocks(const int width, const int height,
 
   while ((count * block_height > height) && (count > 1)) count--;
 
-  float top_margin =
+  const float top_margin =
       static_cast<float>((height - (count * block_height)) / (2.0 * count));
 
-  float delta = (2.0F * top_margin) + block_height;
+  const float delta = (2.0F * top_margin) + block_height;
 
   for (int i = 0; i < count; i++) {
     TestBlock tb;
@@ -166,8 +166,8 @@ static size_t testBlocksSize(std::vector<TestBlock>& blocks,
   const size_t unit_size = UnitTypes::size(unit_type);
 
   for (const TestBlock& tb : blocks) {
-    size_t start = unit_size * tb.top * raster_width;
-    size_t length = tb.height * raster_width;
+    const size_t start = unit_size * tb.top * raster_width;
+    const size_t length = tb.height * raster_width;
 
     // input_len += length * unit_size; //sizeof(uint32_t);
 
@@ -187,7 +187,7 @@ static size_t testBlocksSize(std::vector<TestBlock>& blocks,
         ptr += unit_size;
       }
 
-      size_t plane_encoded =
+      const size_t plane_encoded =
           fpl_Compression::compress_buffer(plane_buffer, length, nullptr, true);
 
       // test with delta 1:
@@ -198,7 +198,7 @@ static size_t testBlocksSize(std::vector<TestBlock>& blocks,
         setDerivativePrime(reinterpret_cast<unsigned char*>(plane_buffer),
                            length);
 
-        size_t plane_encoded2 = fpl_Compression::compress_buffer(
+        const size_t plane_encoded2 = fpl_Compression::compress_buffer(
             plane_buffer, length, nullptr, true);
 
         ret += (std::min)(plane_encoded, plane_encoded2);
@@ -221,7 +221,7 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
 
   const unsigned int targetSampleSize = 1024 * 8;
 
-  double t = round(static_cast<double>(size) / targetSampleSize);
+  const double t = round(static_cast<double>(size) / targetSampleSize);
 
   int count = static_cast<int>(
       round(sqrt(t + 1)));  // Always at least 1. We want count to grow but not
@@ -230,10 +230,10 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
 
   while (count * targetSampleSize > size && (count > 0)) count--;
 
-  float top_margin = static_cast<float>(
+  const float top_margin = static_cast<float>(
       (static_cast<int>(size) - (count * targetSampleSize)) / (2.0 * count));
 
-  float delta = (2.0F * top_margin) + targetSampleSize;
+  const float delta = (2.0F * top_margin) + targetSampleSize;
 
   for (int i = 0; i < count; i++) {
     long start = static_cast<long>(top_margin + (delta * i));
@@ -261,8 +261,8 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
   for (int l = 0; l <= max_delta_order; l++) {
     if (l > 0) {
       for (const auto& snippet : snippets) {
-        size_t start = snippet.first;
-        int len = snippet.second;
+        const size_t start = snippet.first;
+        const int len = snippet.second;
 
         for (int i = static_cast<int>(start) + len - 1;
              i >= static_cast<int>(start) + l; i--) {
@@ -274,8 +274,8 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
     size_t comp = 0;
 
     for (const auto& snippet : snippets) {
-      size_t start = snippet.first;
-      int len = snippet.second;
+      const size_t start = snippet.first;
+      const int len = snippet.second;
 
       comp += fpl_Compression::compress_buffer(
           reinterpret_cast<const signed char*>(copy) + start, len, nullptr,
@@ -349,7 +349,7 @@ void LosslessFPCompression::selectInitialLinearOrCrossDelta(
     stats[2] += est;
   }
 
-  size_t min_index = getMinIndex<size_t>(stats, 3);
+  const size_t min_index = getMinIndex<size_t>(stats, 3);
 
   if (min_index == 2) {
     use_cross = true;
@@ -433,17 +433,17 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
   // m_predictor_code.
   // 7. deallocate copied input.
 
-  UnitType unit_type = bIsDouble ? UNIT_TYPE_DOUBLE : UNIT_TYPE_FLOAT;
+  const UnitType unit_type = bIsDouble ? UNIT_TYPE_DOUBLE : UNIT_TYPE_FLOAT;
 
-  int max_byte_delta =
+  const int max_byte_delta =
       MAX_DELTA;  // in pactice it will rarely be more than 3.
                   // I observed values greater than 3 only with double data.
                   // see getMaxByteDelta() call below.
 
-  size_t size = static_cast<size_t>(iCols) * iRows;
+  const size_t size = static_cast<size_t>(iCols) * iRows;
 
-  size_t unit_size = UnitTypes::size(unit_type);
-  size_t block_size = size;
+  const size_t unit_size = UnitTypes::size(unit_type);
+  const size_t block_size = size;
 
   uint8_t* block_values = static_cast<uint8_t*>(malloc(block_size * unit_size));
 
@@ -455,11 +455,12 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
 
   size_t stats1[3] = {0};
 
-  int block_width = iCols, block_height = iRows;
+  const int block_width = iCols;
+  const int block_height = iRows;
 
   int dummy_delta = 0;
   bool dummy_cross = false;
-  bool test_first_byte_delta = true;
+  const bool test_first_byte_delta = true;
 
   uint8_t* copy = static_cast<uint8_t*>(malloc(block_size * unit_size));
 
@@ -476,7 +477,7 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
 
   free(copy);
 
-  size_t min_index = getMinIndex<size_t>(stats1, 3);
+  const size_t min_index = getMinIndex<size_t>(stats1, 3);
 
   PredictorType predictor = PREDICTOR_NONE;
 
@@ -486,7 +487,8 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
     if (min_index == 2) predictor = PREDICTOR_ROWS_COLS;
   }
 
-  int w = block_width, h = block_height;
+  const int w = block_width;
+  const int h = block_height;
 
   if (predictor == PREDICTOR_ROWS_COLS) {
     if (predictor == PREDICTOR_ROWS_COLS)
@@ -521,7 +523,7 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
 
     block_index = byte;
 
-    size_t len = static_cast<size_t>(h) * w;
+    const size_t len = static_cast<size_t>(h) * w;
 
     while (block_shift < len) {
       block_buff[block_shift] = block_values[block_index];
@@ -531,13 +533,13 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
       block_shift++;
     }
 
-    int bestLevel = getBestLevel(block_buff, block_size, max_delta);
+    const int bestLevel = getBestLevel(block_buff, block_size, max_delta);
 
     setDerivative(block_buff, block_size, bestLevel);
 
     signed char* compressed = nullptr;
 
-    size_t ret = fpl_Compression::compress_buffer(
+    const size_t ret = fpl_Compression::compress_buffer(
         reinterpret_cast<const signed char*>(block_buff), block_size,
         &compressed);
 
@@ -582,13 +584,13 @@ bool restoreCrossBytes(
     const UnitType unit_type, uint8_t** output_block) {
   assert(predictor == PREDICTOR_NONE || predictor == PREDICTOR_ROWS_COLS);
 
-  size_t unit_size = output_buffers.size();
+  const size_t unit_size = output_buffers.size();
 
   assert(unit_size == UnitTypes::size(unit_type));
 
   const int delta = Predictor::getIntDelta(predictor);
 
-  size_t block_size = cols * rows;
+  const size_t block_size = cols * rows;
 
   assert(input_in_bytes == block_size);
 
@@ -599,7 +601,7 @@ bool restoreCrossBytes(
 
   for (size_t i = 0; i < block_size; i++) {
     for (size_t byte = 0; byte < unit_size; byte++) {
-      int idx = output_buffers[byte].first;
+      const int idx = output_buffers[byte].first;
       data_buffer[idx + offset] = output_buffers[byte].second[i];
     }
 
@@ -630,7 +632,7 @@ bool restoreByteOrder(
     const UnitType unit_type, uint8_t** output_block) {
   assert(predictor == PREDICTOR_NONE || predictor == PREDICTOR_DELTA1);
 
-  size_t unit_size = output_buffers.size();
+  const size_t unit_size = output_buffers.size();
 
   assert(unit_size == UnitTypes::size(unit_type));
 
@@ -645,7 +647,7 @@ bool restoreByteOrder(
 
   for (size_t i = 0; i < block_size; i++) {
     for (size_t byte = 0; byte < unit_size; byte++) {
-      int idx = output_buffers[byte].first;
+      const int idx = output_buffers[byte].first;
       data_buffer[idx + offset] = output_buffers[byte].second[i];
     }
 
@@ -699,13 +701,13 @@ bool LosslessFPCompression::DecodeHuffmanFltSlice(const unsigned char** ppByte,
       iWidth <= 0 || iHeight <= 0)
     return false;
 
-  unsigned char* ptr = const_cast<unsigned char*>(*ppByte);
+  const unsigned char* ptr = *ppByte;
 
-  UnitType unit_type = bIsDouble ? UNIT_TYPE_DOUBLE : UNIT_TYPE_FLOAT;
+  const UnitType unit_type = bIsDouble ? UNIT_TYPE_DOUBLE : UNIT_TYPE_FLOAT;
 
-  size_t bytes = UnitTypes::size(unit_type);
+  const size_t bytes = UnitTypes::size(unit_type);
 
-  size_t expected_size = (static_cast<size_t>(iWidth) * iHeight);
+  const size_t expected_size = (static_cast<size_t>(iWidth) * iHeight);
 
   std::vector<std::pair<int, signed char*> > output_buffers;
   std::vector<bool> seen_byte_indices(bytes, false);
@@ -754,7 +756,7 @@ bool LosslessFPCompression::DecodeHuffmanFltSlice(const unsigned char** ppByte,
     nBytesRemainingInOut -= compressed_size;
 
     signed char* uncompressed = nullptr;
-    size_t extracted_size = fpl_Compression::extract_buffer(
+    const size_t extracted_size = fpl_Compression::extract_buffer(
         reinterpret_cast<const signed char*>(compressed), compressed_size,
         expected_size, &uncompressed);
 
@@ -766,7 +768,7 @@ bool LosslessFPCompression::DecodeHuffmanFltSlice(const unsigned char** ppByte,
       return false;
     }
 
-    int byte_delta = best_level;
+    const int byte_delta = best_level;
 
     unsigned char* restored =
         restoreSequence(reinterpret_cast<unsigned char*>(uncompressed),
@@ -778,7 +780,7 @@ bool LosslessFPCompression::DecodeHuffmanFltSlice(const unsigned char** ppByte,
 
   *ppByte = ptr;
 
-  PredictorType predictor = Predictor::getType(pred_code);
+  const PredictorType predictor = Predictor::getType(pred_code);
 
   const bool use_cross_delta = (predictor == PREDICTOR_ROWS_COLS);
 

@@ -49,7 +49,7 @@ bool Huffman::ComputeCodes(const vector<int>& histo) {
 
   int numNodes = 0;
 
-  int size = static_cast<int>(histo.size());
+  const int size = static_cast<int>(histo.size());
   for (int i = 0; i < size; i++)  // add all leaf nodes
     if (histo[i] > 0) pq.push(Node(static_cast<short>(i), histo[i]));
 
@@ -98,7 +98,7 @@ bool Huffman::ComputeCompressedSize(const std::vector<int>& histo,
     return false;
 
   int64_t numBits = 0, numElem = 0;
-  size_t size = histo.size();
+  const size_t size = histo.size();
   for (size_t i = 0; i < size; i++)
     if (histo[i] > 0) {
       numBits += static_cast<int64_t>(histo[i]) * m_codeTable[i].first;
@@ -107,9 +107,9 @@ bool Huffman::ComputeCompressedSize(const std::vector<int>& histo,
 
   if (numElem == 0) return false;
 
-  int64_t numUInts = ((((numBits + 7) >> 3) + 3) >> 2) +
-                     1;  // add one more as the decode LUT can read ahead
-  int64_t nBytes = (4 * numUInts) + numBytes;  // data huffman coded
+  const int64_t numUInts = ((((numBits + 7) >> 3) + 3) >> 2) +
+                           1;  // add one more as the decode LUT can read ahead
+  const int64_t nBytes = (4 * numUInts) + numBytes;  // data huffman coded
 
   if (nBytes > static_cast<int64_t>(INT_MAX)) return false;
 
@@ -137,11 +137,11 @@ bool Huffman::WriteCodeTable(Byte** ppByte, int lerc2Version) const {
   int i0, i1, maxLen;
   if (!GetRange(i0, i1, maxLen)) return false;
 
-  int size = static_cast<int>(m_codeTable.size());
+  const int size = static_cast<int>(m_codeTable.size());
   vector<unsigned int> dataVec(i1 - i0, 0);
 
   for (int i = i0; i < i1; i++) {
-    int k = GetIndexWrapAround(i, size);
+    const int k = GetIndexWrapAround(i, size);
     dataVec[i - i0] = m_codeTable[k].first;
   }
 
@@ -154,11 +154,11 @@ bool Huffman::WriteCodeTable(Byte** ppByte, int lerc2Version) const {
 
   Byte* ptr = *ppByte;
 
-  size_t len = intVec.size() * sizeof(int);
+  const size_t len = intVec.size() * sizeof(int);
   memcpy(ptr, &intVec[0], len);
   ptr += len;
 
-  BitStuffer2 bitStuffer2;
+  const BitStuffer2 bitStuffer2;
   if (!bitStuffer2.EncodeSimple(&ptr, dataVec,
                                 lerc2Version))  // code lengths, bit stuffed
     return false;
@@ -180,7 +180,7 @@ bool Huffman::ReadCodeTable(const Byte** ppByte, size_t& nBytesRemainingInOut,
   size_t nBytesRemaining = nBytesRemainingInOut;
 
   vector<int> intVec(4, 0);
-  size_t len = intVec.size() * sizeof(int);
+  const size_t len = intVec.size() * sizeof(int);
 
   if (nBytesRemaining < len) return false;
 
@@ -188,7 +188,7 @@ bool Huffman::ReadCodeTable(const Byte** ppByte, size_t& nBytesRemainingInOut,
   ptr += len;
   nBytesRemaining -= len;
 
-  int version = intVec[0];
+  const int version = intVec[0];
 
   if (version < 2)  // allow forward compatibility; for updates that break old
                     // decoders increase Lerc2 version number;
@@ -207,7 +207,7 @@ bool Huffman::ReadCodeTable(const Byte** ppByte, size_t& nBytesRemainingInOut,
 
   try {
     vector<unsigned int> dataVec(i1 - i0, 0);
-    BitStuffer2 bitStuffer2;
+    const BitStuffer2 bitStuffer2;
     if (!bitStuffer2.Decode(&ptr, nBytesRemaining, dataVec, dataVec.size(),
                             lerc2Version))  // unstuff the code lengths
       return false;
@@ -220,7 +220,7 @@ bool Huffman::ReadCodeTable(const Byte** ppByte, size_t& nBytesRemainingInOut,
         std::pair<unsigned short, unsigned int>(static_cast<short>(0), 0));
 
     for (int i = i0; i < i1; i++) {
-      int k = GetIndexWrapAround(i, size);
+      const int k = GetIndexWrapAround(i, size);
       m_codeTable[k].first = static_cast<unsigned short>(dataVec[i - i0]);
     }
 
@@ -242,13 +242,13 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
   if (!GetRange(i0, i1, maxLen)) return false;
 
   // build decode LUT using max of 12 bits
-  int size = static_cast<int>(m_codeTable.size());
+  const int size = static_cast<int>(m_codeTable.size());
   int minNumZeroBits = 32;
 
-  bool bNeedTree = maxLen > m_maxNumBitsLUT;
+  const bool bNeedTree = maxLen > m_maxNumBitsLUT;
   numBitsLUT = min(maxLen, m_maxNumBitsLUT);
 
-  int sizeLUT = 1 << numBitsLUT;
+  const int sizeLUT = 1 << numBitsLUT;
 
   m_decodeLUT.clear();
   m_decodeLUT.assign(
@@ -256,8 +256,8 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
       pair<short, short>(static_cast<short>(-1), static_cast<short>(-1)));
 
   for (int i = i0; i < i1; i++) {
-    int k = GetIndexWrapAround(i, size);
-    int len = m_codeTable[k].first;
+    const int k = GetIndexWrapAround(i, size);
+    const int len = m_codeTable[k].first;
 
     if (len == 0) continue;
 
@@ -265,8 +265,9 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
 
     if (len <= numBitsLUT) {
       code <<= (numBitsLUT - len);
-      unsigned int numEntries = 1 << (numBitsLUT - len);
-      pair<short, short> entry(static_cast<short>(len), static_cast<short>(k));
+      const unsigned int numEntries = 1 << (numBitsLUT - len);
+      const pair<short, short> entry(static_cast<short>(len),
+                                     static_cast<short>(k));
 
       for (unsigned int j = 0; j < numEntries; j++)
         m_decodeLUT[code | j] = entry;  // add the duplicates
@@ -288,16 +289,16 @@ bool Huffman::BuildTreeFromCodes(int& numBitsLUT) {
 
   ClearTree();  // if there
 
-  Node emptyNode(static_cast<short>(-1), 0);
+  const Node emptyNode(static_cast<short>(-1), 0);
   m_root = new Node(emptyNode);
 
   for (int i = i0; i < i1; i++) {
-    int k = GetIndexWrapAround(i, size);
-    int len = m_codeTable[k].first;
+    const int k = GetIndexWrapAround(i, size);
+    const int len = m_codeTable[k].first;
 
     if (len > 0 && len > numBitsLUT)  // add only codes not in the decode LUT
     {
-      unsigned int code = m_codeTable[k].second;
+      const unsigned int code = m_codeTable[k].second;
       Node* node = m_root;
       int j = len - m_numBitsToSkipInTree;  // reduce len by number of leading 0
                                             // bits from above
@@ -349,20 +350,20 @@ bool Huffman::ComputeNumBytesCodeTable(int& numBytes) const {
   int i0, i1, maxLen;
   if (!GetRange(i0, i1, maxLen)) return false;
 
-  int size = static_cast<int>(m_codeTable.size());
+  const int size = static_cast<int>(m_codeTable.size());
   int sum = 0;
   for (int i = i0; i < i1; i++) {
-    int k = GetIndexWrapAround(i, size);
+    const int k = GetIndexWrapAround(i, size);
     sum += m_codeTable[k].first;
   }
 
   numBytes = 4 * sizeof(int);  // version, size, first bin, (last + 1) bin
 
-  BitStuffer2 bitStuffer2;
+  const BitStuffer2 bitStuffer2;
   numBytes += bitStuffer2.ComputeNumBytesNeededSimple(
       static_cast<unsigned int>(i1 - i0),
       static_cast<unsigned int>(maxLen));  // code lengths
-  int numUInts = (((sum + 7) >> 3) + 3) >> 2;
+  const int numUInts = (((sum + 7) >> 3) + 3) >> 2;
   numBytes += 4 * numUInts;  // byte array with the codes bit stuffed
 
   return true;
@@ -375,7 +376,7 @@ bool Huffman::GetRange(int& i0, int& i1, int& maxCodeLength) const {
 
   // first, check for peak somewhere in the middle with 0 stretches left and
   // right
-  int size = static_cast<int>(m_codeTable.size());
+  const int size = static_cast<int>(m_codeTable.size());
   {
     int i = 0;
     while (i < size && m_codeTable[i].first == 0) i++;
@@ -393,9 +394,9 @@ bool Huffman::GetRange(int& i0, int& i1, int& maxCodeLength) const {
   while (j < size)  // find the largest stretch of 0's, if any
   {
     while (j < size && m_codeTable[j].first > 0) j++;
-    int k0 = j;
+    const int k0 = j;
     while (j < size && m_codeTable[j].first == 0) j++;
-    int k1 = j;
+    const int k1 = j;
 
     if (k1 - k0 > segm.second) segm = pair<int, int>(k0, k1 - k0);
   }
@@ -409,8 +410,8 @@ bool Huffman::GetRange(int& i0, int& i1, int& maxCodeLength) const {
 
   int maxLen = 0;
   for (int i = i0; i < i1; i++) {
-    int k = GetIndexWrapAround(i, size);
-    int len = m_codeTable[k].first;
+    const int k = GetIndexWrapAround(i, size);
+    const int len = m_codeTable[k].first;
     maxLen = max(maxLen, len);
   }
 
@@ -425,14 +426,14 @@ bool Huffman::GetRange(int& i0, int& i1, int& maxCodeLength) const {
 bool Huffman::BitStuffCodes(Byte** ppByte, int i0, int i1) const {
   if (!ppByte) return false;
 
-  int size = static_cast<int>(m_codeTable.size());
+  const int size = static_cast<int>(m_codeTable.size());
   int bitPos = 0;
 
   for (int i = i0; i < i1; i++) {
-    int k = GetIndexWrapAround(i, size);
-    int len = m_codeTable[k].first;
+    const int k = GetIndexWrapAround(i, size);
+    const int len = m_codeTable[k].first;
     if (len > 0) {
-      unsigned int val = m_codeTable[k].second;
+      const unsigned int val = m_codeTable[k].second;
 
       if (!Huffman::PushValue(ppByte, bitPos, val, len)) return false;
     }
@@ -456,12 +457,12 @@ bool Huffman::BitUnStuffCodes(const Byte** ppByte, size_t& nBytesRemainingInOut,
 
   const size_t s4 = sizeof(unsigned int);
 
-  int size = static_cast<int>(m_codeTable.size());
+  const int size = static_cast<int>(m_codeTable.size());
   int bitPos = 0;
 
   for (int i = i0; i < i1; i++) {
-    int k = GetIndexWrapAround(i, size);
-    int len = m_codeTable[k].first;
+    const int k = GetIndexWrapAround(i, size);
+    const int len = m_codeTable[k].first;
     if (len > 0) {
       if (nBytesRemaining < s4 || len > 32) return false;
 
@@ -489,7 +490,7 @@ bool Huffman::BitUnStuffCodes(const Byte** ppByte, size_t& nBytesRemainingInOut,
     }
   }
 
-  size_t len = (ptr - ptr0) + (bitPos > 0 ? s4 : 0);
+  const size_t len = (ptr - ptr0) + (bitPos > 0 ? s4 : 0);
 
   if (nBytesRemainingInOut < len) return false;
 
@@ -508,7 +509,7 @@ bool Huffman::ConvertCodesToCanonical() {
   // descending order:
   //   codeLength * tableSize - index
 
-  unsigned int tableSize = static_cast<unsigned int>(m_codeTable.size());
+  const unsigned int tableSize = static_cast<unsigned int>(m_codeTable.size());
   vector<pair<int, unsigned int>> sortVec(tableSize,
                                           pair<int, unsigned int>(0, 0));
 
@@ -531,7 +532,7 @@ bool Huffman::ConvertCodesToCanonical() {
 
   while (i < tableSize && sortVec[i].first > 0) {
     index = sortVec[i++].second;
-    short delta =
+    const short delta =
         codeLen -
         m_codeTable[index]
             .first;  // difference of 2 consecutive code lengths, >= 0 as sorted

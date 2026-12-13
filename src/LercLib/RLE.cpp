@@ -211,7 +211,7 @@ bool RLE::compress(const Byte* arr, size_t numBytes, Byte** arrRLE,
       delete[] arr2;
       return false;
     }
-    int nCheck = memcmp(arr, arr2, numBytes);
+    const int nCheck = memcmp(arr, arr2, numBytes);
     delete[] arr2;
     if (nCheck != 0) return false;
   }
@@ -233,7 +233,7 @@ bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemainingIn, Byte** arr,
   short cnt = readCount(&srcPtr);
   while (cnt != -32768) {
     sum += cnt < 0 ? -cnt : cnt;
-    size_t n = cnt > 0 ? cnt : 1;
+    const size_t n = cnt > 0 ? cnt : 1;
 
     if (nBytesRemaining < n + 2) return false;
 
@@ -271,14 +271,14 @@ bool RLE::decompress(const Byte* arrRLE, size_t nBytesRemaining, Byte* arr,
   short cnt = readCount(&srcPtr);
   while (cnt != -32768) {
     int i = (cnt <= 0) ? -cnt : cnt;
-    size_t m = (cnt <= 0) ? 1 : static_cast<size_t>(i);
+    const size_t m = (cnt <= 0) ? 1 : static_cast<size_t>(i);
 
     if (nBytesRemaining < m + 2 || arrIdx + i > arrSize) return false;
 
     if (cnt > 0) {
       while (i--) arr[arrIdx++] = *srcPtr++;
     } else {
-      Byte b = *srcPtr++;
+      const Byte b = *srcPtr++;
       while (i--) arr[arrIdx++] = b;
     }
 

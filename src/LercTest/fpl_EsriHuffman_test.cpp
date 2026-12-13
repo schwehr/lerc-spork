@@ -68,11 +68,11 @@ enum class HuffmanMode : unsigned char {
   }
   EXPECT_EQ(static_cast<unsigned char>(expected_mode), encoded.get()[0]);
 
-  std::size_t rem = input.size();
+  const std::size_t rem = input.size();
   unsigned char* raw_decoded = nullptr;
   const bool ok = fpl_EsriHuffman::DecodeHuffman(
       encoded.get(), static_cast<std::size_t>(enc_len), rem, &raw_decoded);
-  OwnedMallocBytes decoded(raw_decoded);
+  const OwnedMallocBytes decoded(raw_decoded);
   EXPECT_TRUE(ok);
   if (ok && decoded != nullptr) {
     EXPECT_EQ(
@@ -150,7 +150,7 @@ TEST(FplEsriHuffmanTest, SkewedBytesSelectNormalHuffmanAndDecodeRejectsErrors) {
   bad_rem = 4;  // < 16B Huffman code table header
   const bool short_tbl_ok =
       fpl_EsriHuffman::DecodeHuffman(huff_encoded.get(), 4, bad_rem, &raw_err);
-  OwnedMallocBytes err_guard1(raw_err);
+  const OwnedMallocBytes err_guard1(raw_err);
   EXPECT_FALSE(short_tbl_ok);
 
   // Truncated bit payload right after the code table triggers DecodeOneValue
@@ -169,7 +169,7 @@ TEST(FplEsriHuffmanTest, SkewedBytesSelectNormalHuffmanAndDecodeRejectsErrors) {
   bad_rem = trunc_payload.size();
   const bool short_pay_ok = fpl_EsriHuffman::DecodeHuffman(
       trunc_payload.data(), trunc_payload.size(), bad_rem, &raw_err);
-  OwnedMallocBytes err_guard2(raw_err);
+  const OwnedMallocBytes err_guard2(raw_err);
   EXPECT_FALSE(short_pay_ok);
 }
 
@@ -197,7 +197,7 @@ TEST(FplEsriHuffmanTest, PackBitsHelpersCoverMaxRunSplitsPreallocAndFailures) {
   unsigned char* raw_packed = nullptr;
   const PackBitsLong packed_len =
       encodePackBits(data.data(), data.size(), &raw_packed);
-  OwnedMallocBytes packed_owned(raw_packed);
+  const OwnedMallocBytes packed_owned(raw_packed);
   EXPECT_EQ(predicted, packed_len);
 
   std::vector<unsigned char> caller_packed((data.size() * 2) + 1, 0);
@@ -208,7 +208,7 @@ TEST(FplEsriHuffmanTest, PackBitsHelpersCoverMaxRunSplitsPreallocAndFailures) {
   const bool dec_ok =
       decodePackBits(packed_owned.get(), static_cast<std::size_t>(packed_len),
                      data.size(), &raw_unpacked);
-  OwnedMallocBytes unpacked_owned(raw_unpacked);
+  const OwnedMallocBytes unpacked_owned(raw_unpacked);
   ASSERT_TRUE(dec_ok);
   EXPECT_EQ(std::vector<unsigned char>(unpacked_owned.get(),
                                        unpacked_owned.get() + data.size()),
@@ -226,14 +226,14 @@ TEST(FplEsriHuffmanTest, PackBitsHelpersCoverMaxRunSplitsPreallocAndFailures) {
   const unsigned char literal_overflow[] = {3, 1, 2, 3, 4};  // 4 bytes
   const bool lit_ok =
       decodePackBits(literal_overflow, sizeof(literal_overflow), 2, &raw_bad);
-  OwnedMallocBytes bad_guard1(raw_bad);
+  const OwnedMallocBytes bad_guard1(raw_bad);
   EXPECT_FALSE(lit_ok);
 
   raw_bad = nullptr;
   const unsigned char repeat_overflow[] = {130, 0xAA};  // 4 repeated bytes
   const bool rep_ok =
       decodePackBits(repeat_overflow, sizeof(repeat_overflow), 2, &raw_bad);
-  OwnedMallocBytes bad_guard2(raw_bad);
+  const OwnedMallocBytes bad_guard2(raw_bad);
   EXPECT_FALSE(rep_ok);
 }
 

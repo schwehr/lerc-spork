@@ -61,7 +61,7 @@ lerc_status lerc_computeCompressedSizeForVersion(
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
+  const Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
   return static_cast<lerc_status>(Lerc::ComputeCompressedSize(
       pData, version, dt, nDepth, nCols, nRows, nBands, nMasks, pValidBytes,
       maxZErr, *numBytes, nullptr, nullptr));
@@ -100,7 +100,7 @@ lerc_status lerc_encodeForVersion(const void* pData, int version,
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
+  const Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
   return static_cast<lerc_status>(Lerc::Encode(
       pData, version, dt, nDepth, nCols, nRows, nBands, nMasks, pValidBytes,
       maxZErr, pOutBuffer, outBufferSize, *nBytesWritten, nullptr, nullptr));
@@ -117,7 +117,7 @@ lerc_status lerc_getBlobInfo(const unsigned char* pLercBlob,
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
   Lerc::LercInfo lercInfo;
-  ErrCode errCode = Lerc::GetLercInfo(pLercBlob, blobSize, lercInfo);
+  const ErrCode errCode = Lerc::GetLercInfo(pLercBlob, blobSize, lercInfo);
   if (errCode != ErrCode::Ok) return static_cast<lerc_status>(errCode);
 
   if (infoArray) {
@@ -149,7 +149,8 @@ lerc_status lerc_getBlobInfo(const unsigned char* pLercBlob,
     // reset min / max to -1 than return min or max values that contain noData
     // (to be fixed in next codec version)
 
-    bool bUsesNoData = (lercInfo.nDepth > 1) && (lercInfo.nUsesNoDataValue > 0);
+    const bool bUsesNoData =
+        (lercInfo.nDepth > 1) && (lercInfo.nUsesNoDataValue > 0);
 
     if (i < dras) dataRangeArray[i++] = !bUsesNoData ? lercInfo.zMin : -1;
     if (i < dras) dataRangeArray[i++] = !bUsesNoData ? lercInfo.zMax : -1;
@@ -168,7 +169,7 @@ lerc_status lerc_getDataRanges(const unsigned char* pLercBlob,
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
   Lerc::LercInfo lercInfo;
-  ErrCode errCode = Lerc::GetLercInfo(
+  const ErrCode errCode = Lerc::GetLercInfo(
       pLercBlob, blobSize, lercInfo, pMins, pMaxs,
       static_cast<size_t>(nDepth) * static_cast<size_t>(nBands));
   if (errCode != ErrCode::Ok) return static_cast<lerc_status>(errCode);
@@ -217,7 +218,7 @@ lerc_status lerc_computeCompressedSize_4D(
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
+  const Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
   return static_cast<lerc_status>(Lerc::ComputeCompressedSize(
       pData, -1, dt, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr,
       *numBytes, pUsesNoData, noDataValues));
@@ -245,7 +246,7 @@ lerc_status lerc_encode_4D(const void* pData, unsigned int dataType, int nDepth,
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
+  const Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
   return static_cast<lerc_status>(Lerc::Encode(
       pData, -1, dt, nDepth, nCols, nRows, nBands, nMasks, pValidBytes, maxZErr,
       pOutBuffer, outBufferSize, *nBytesWritten, pUsesNoData, noDataValues));
@@ -267,7 +268,7 @@ lerc_status lerc_decode_4D(const unsigned char* pLercBlob,
       (nMasks > 0 && !pValidBytes))
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
-  Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
+  const Lerc::DataType dt = static_cast<Lerc::DataType>(dataType);
 
   return static_cast<lerc_status>(
       Lerc::Decode(pLercBlob, blobSize, nMasks, pValidBytes, nDepth, nCols,
@@ -296,7 +297,7 @@ lerc_status lerc_decodeToDouble_4D(const unsigned char* pLercBlob,
       ErrCode::Ok)
     return static_cast<lerc_status>(errCode);
 
-  Lerc::DataType dt = lercInfo.dt;
+  const Lerc::DataType dt = lercInfo.dt;
   if (dt > Lerc::DT_Double) return static_cast<lerc_status>(ErrCode::Failed);
 
   if (lercInfo.nDepth != nDepth || lercInfo.nCols != nCols ||
@@ -311,8 +312,8 @@ lerc_status lerc_decodeToDouble_4D(const unsigned char* pLercBlob,
     }
   } else {
     // use the buffer passed for in place decode and convert
-    int sizeofDt[] = {1, 1, 2, 2, 4, 4, 4, 8};
-    size_t nDataValues =
+    const int sizeofDt[] = {1, 1, 2, 2, 4, 4, 4, 8};
+    const size_t nDataValues =
         static_cast<size_t>(nDepth) * nCols * nRows * nBands;  // can be > 4 GB
     void* ptrDec = reinterpret_cast<Byte*>(pData) +
                    (nDataValues * (sizeof(double) - sizeofDt[dt]));

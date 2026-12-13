@@ -44,8 +44,8 @@ bool BitStuffer::read(const Byte** ppByte, size_t& nBytesRemaining,
   (*ppByte)++;
   nBytesRemaining--;
 
-  int bits67 = numBitsByte >> 6;
-  int n = (bits67 == 0) ? 4 : 3 - bits67;
+  const int bits67 = numBitsByte >> 6;
+  const int n = (bits67 == 0) ? 4 : 3 - bits67;
 
   numBitsByte &= 63;  // bits 0-5;
 
@@ -56,14 +56,14 @@ bool BitStuffer::read(const Byte** ppByte, size_t& nBytesRemaining,
       numElements > maxElementCount)
     return false;
 
-  int numBits = numBitsByte;
-  uint64_t numUIntsLL =
+  const int numBits = numBitsByte;
+  const uint64_t numUIntsLL =
       ((static_cast<uint64_t>(numElements) * numBits) + 31) / 32;
-  uint64_t numBytesLL =
+  const uint64_t numBytesLL =
       ((static_cast<uint64_t>(numElements) * numBits) + 7) / 8;
 
-  size_t numUInts = static_cast<size_t>(numUIntsLL);
-  size_t numBytes = static_cast<size_t>(
+  const size_t numUInts = static_cast<size_t>(numUIntsLL);
+  const size_t numBytes = static_cast<size_t>(
       numBytesLL);  // could theoretically overflow on 32 bit system
 
   if (numBytes != numBytesLL) return false;
@@ -83,8 +83,8 @@ bool BitStuffer::read(const Byte** ppByte, size_t& nBytesRemaining,
 
     if (!memcpy(&m_tmpBitStuffVec[0], *ppByte, numBytes)) return false;
 
-    unsigned int* arr = &m_tmpBitStuffVec[0];
-    unsigned int* srcPtr = arr;
+    const unsigned int* arr = &m_tmpBitStuffVec[0];
+    const unsigned int* srcPtr = arr;
 
     for (unsigned int i = 0; i < numUInts; i++) {
       SWAP_4(*srcPtr);
@@ -106,7 +106,7 @@ bool BitStuffer::read(const Byte** ppByte, size_t& nBytesRemaining,
       if (32 - bitPos >= numBits) {
         unsigned int val;
         memcpy(&val, srcPtr, sizeof(unsigned int));
-        unsigned int n = val << bitPos;
+        const unsigned int n = val << bitPos;
         *dstPtr++ = n >> (32 - numBits);
 
         bitPos += numBits;
@@ -119,7 +119,7 @@ bool BitStuffer::read(const Byte** ppByte, size_t& nBytesRemaining,
         unsigned int val;
         memcpy(&val, srcPtr, sizeof(unsigned int));
         srcPtr++;
-        unsigned int n = val << bitPos;
+        const unsigned int n = val << bitPos;
         *dstPtr = n >> (32 - numBits);
         bitPos -= (32 - numBits);
         memcpy(&val, srcPtr, sizeof(unsigned int));
@@ -166,8 +166,8 @@ bool BitStuffer::readUInt(const Byte** ppByte, size_t& nBytesRemaining,
 
 unsigned int BitStuffer::numTailBytesNotNeeded(unsigned int numElem,
                                                int numBits) {
-  int numBitsTail = (numElem * numBits) & 31;
-  int numBytesTail = (numBitsTail + 7) >> 3;
+  const int numBitsTail = (numElem * numBits) & 31;
+  const int numBytesTail = (numBitsTail + 7) >> 3;
   return (numBytesTail > 0) ? 4 - numBytesTail : 0;
 }
 

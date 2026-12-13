@@ -689,7 +689,7 @@ TEST(LercTest, Version6IntegerFilterNoDataAndRemapNoDataAndHasNoData) {
   // 2. All pixels equal to noDataValue -> minVal == DBL_MAX -> empty valid
   // mask.
   {
-    std::vector<int> all_nd(16, -999);
+    const std::vector<int> all_nd(16, -999);
     const double nd = -999.0;
     const std::vector<Byte> blob =
         EncodeAll(all_nd, -1, 1, 4, 4, 1, 0, nullptr, 2.0, &kValidFlag, &nd);
@@ -830,7 +830,7 @@ TEST(LercTest, Version6FloatDoubleFilterNoDataAndNanAndFindNewNoData) {
     EXPECT_EQ(0, out_m[0]);
     EXPECT_NEAR(3.5F, d1[1], kMaxZErr);
 
-    std::vector<float> all_nan(16, kFQNaN);
+    const std::vector<float> all_nan(16, kFQNaN);
     const std::vector<Byte> b_empty =
         EncodeAll(all_nan, -1, 1, 4, 4, 1, 0, nullptr, kMaxZErr);
     ASSERT_FALSE(b_empty.empty());

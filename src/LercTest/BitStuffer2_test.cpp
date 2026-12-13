@@ -97,9 +97,9 @@ TEST(BitStuffer2Test, EncodeDecodeSimpleZeroBitsAndVariedElementCounts) {
   const std::vector<std::size_t> counts = {7, 256, 65536};
   const std::vector<unsigned int> masks = {0x1U, 0x1FU, 0x1FFFU, 0x7FFFFFFFU};
 
-  for (int version : {2, 4}) {
-    for (std::size_t count : counts) {
-      for (unsigned int mask : masks) {
+  for (const int version : {2, 4}) {
+    for (const std::size_t count : counts) {
+      for (const unsigned int mask : masks) {
         if (count == 65536 && mask != 0x1FU) {
           continue;  // Cover 4-byte numElements cleanly without redundant work.
         }
@@ -339,7 +339,7 @@ TEST(BitStuffer2Test, DecodeRejectsMalformedHeadersAndAllTruncations) {
         << "simple v4 trunc=" << trunc;
   }
 
-  for (int version : {2, 4}) {
+  for (const int version : {2, 4}) {
     // Version 2 uses 4 non-zero 8-bit palette entries (4B LUT payload) so the
     // second BitStuff_Before_Lerc2v3 cursor stays 4-byte aligned; version 4
     // uses nLut=2, numBits=10 (3B LUT payload) to exercise unaligned index

@@ -89,7 +89,7 @@ bool Lerc2::Set(int nDepth, int nCols, int nRows, const Byte* pMaskBits) {
   if (pMaskBits) {
     memcpy(m_bitMask.Bits(), pMaskBits, m_bitMask.Size());
 
-    int64_t numValid = m_bitMask.CountValidBits();
+    const int64_t numValid = m_bitMask.CountValidBits();
     if (numValid < 0 || numValid > static_cast<int64_t>(INT_MAX)) return false;
 
     m_headerInfo.numValidPixel = static_cast<int>(numValid);
@@ -171,18 +171,18 @@ unsigned int Lerc2::ComputeNumBytesNeededToWrite(const T* arr, double maxZError,
   unsigned int nBytesHeaderMask = ComputeNumBytesHeaderToWrite(m_headerInfo);
 
   // valid / invalid mask
-  int numValid = m_headerInfo.numValidPixel;
-  int numTotal = m_headerInfo.nCols * m_headerInfo.nRows;
+  const int numValid = m_headerInfo.numValidPixel;
+  const int numTotal = m_headerInfo.nCols * m_headerInfo.nRows;
 
-  bool needMask = numValid > 0 && numValid < numTotal;
+  const bool needMask = numValid > 0 && numValid < numTotal;
 
   m_encodeMask = encodeMask;
 
   nBytesHeaderMask += 1 * sizeof(int);  // the mask encode numBytes
 
   if (needMask && encodeMask) {
-    RLE rle;
-    size_t n = rle.computeNumBytesRLE(m_bitMask.Bits(), m_bitMask.Size());
+    const RLE rle;
+    const size_t n = rle.computeNumBytesRLE(m_bitMask.Bits(), m_bitMask.Size());
     nBytesHeaderMask += static_cast<unsigned int>(n);
   }
 
@@ -238,7 +238,7 @@ unsigned int Lerc2::ComputeNumBytesNeededToWrite(const T* arr, double maxZError,
   if (m_headerInfo.zMin == m_headerInfo.zMax)  // image is const
     return nBytesHeaderMask;
 
-  int nDepth = m_headerInfo.nDepth;
+  const int nDepth = m_headerInfo.nDepth;
 
   if (m_headerInfo.version >= 4) {
     // add the min max ranges behind the mask and before the main data;
@@ -282,7 +282,7 @@ unsigned int Lerc2::ComputeNumBytesNeededToWrite(const T* arr, double maxZError,
   } else if (m_headerInfo.TryHuffmanFlt()) {
     m_huffmanCodes.resize(0);
 
-    bool rv = m_lfpc.ComputeHuffmanCodesFlt(
+    const bool rv = m_lfpc.ComputeHuffmanCodesFlt(
         arr, (m_headerInfo.dt == DT_Double), m_headerInfo.nCols,
         m_headerInfo.nRows, m_headerInfo.nDepth);
 
@@ -303,7 +303,7 @@ unsigned int Lerc2::ComputeNumBytesNeededToWrite(const T* arr, double maxZError,
   }
 
   m_writeDataOneSweep = false;
-  size_t nBytesDataOneSweep = sizeof(T) * nDepth * numValid;
+  const size_t nBytesDataOneSweep = sizeof(T) * nDepth * numValid;
 
   {
     // try with double block size to reduce block header overhead, if
@@ -509,7 +509,7 @@ bool Lerc2::GetRanges(const Byte* pByte, size_t nBytesRemaining, double* pMins,
 
   if (m_headerInfo.zMin == m_headerInfo.zMax)  // image is const
   {
-    double val = m_headerInfo.zMin;
+    const double val = m_headerInfo.zMin;
 
     for (int i = 0; i < nDepth; i++)  // fill with const
       pMins[i] = pMaxs[i] = val;
@@ -571,7 +571,7 @@ bool Lerc2::Decode(const Byte** ppByte, size_t& nBytesRemaining, T* arr,
   if (!arr || !ppByte || !IsLittleEndianSystem()) return false;
 
   const Byte* ptrBlob = *ppByte;  // keep a ptr to the start of the blob
-  size_t nBytesRemaining00 = nBytesRemaining;
+  const size_t nBytesRemaining00 = nBytesRemaining;
 
   if (!ReadHeader(ppByte, nBytesRemaining, m_headerInfo)) return false;
 
@@ -579,11 +579,11 @@ bool Lerc2::Decode(const Byte** ppByte, size_t& nBytesRemaining, T* arr,
     return false;
 
   if (m_headerInfo.version >= 3) {
-    int nBytes = static_cast<int>(
+    const int nBytes = static_cast<int>(
         FileKey().length() + sizeof(int) +
         sizeof(unsigned int));  // start right after the checksum entry
     if (m_headerInfo.blobSize < nBytes) return false;
-    unsigned int checksum = ComputeChecksumFletcher32(
+    const unsigned int checksum = ComputeChecksumFletcher32(
         ptrBlob + nBytes, m_headerInfo.blobSize - nBytes);
 
     if (checksum != m_headerInfo.checksum) return false;
@@ -619,7 +619,7 @@ bool Lerc2::Decode(const Byte** ppByte, size_t& nBytesRemaining, T* arr,
 
   if (nBytesRemaining < 1) return false;
 
-  Byte readDataOneSweep = **ppByte;  // read flag
+  const Byte readDataOneSweep = **ppByte;  // read flag
   (*ppByte)++;
   nBytesRemaining--;
 
@@ -627,7 +627,7 @@ bool Lerc2::Decode(const Byte** ppByte, size_t& nBytesRemaining, T* arr,
     if (m_headerInfo.TryHuffmanInt() || m_headerInfo.TryHuffmanFlt()) {
       if (nBytesRemaining < 1) return false;
 
-      Byte flag = **ppByte;  // read flag Huffman / Lerc2
+      const Byte flag = **ppByte;  // read flag Huffman / Lerc2
       (*ppByte)++;
       nBytesRemaining--;
 
@@ -707,7 +707,7 @@ bool Lerc2::WriteHeader(Byte** ppByte, const struct HeaderInfo& hd) {
 
   Byte* ptr = *ppByte;
 
-  string fileKey = FileKey();
+  const string fileKey = FileKey();
   size_t len = fileKey.length();
   memcpy(ptr, fileKey.c_str(), len);
   ptr += len;
@@ -773,8 +773,8 @@ bool Lerc2::ReadHeader(const Byte** ppByte, size_t& nBytesRemainingInOut,
   const Byte* ptr = *ppByte;
   size_t nBytesRemaining = nBytesRemainingInOut;
 
-  string fileKey = FileKey();
-  size_t keyLen = fileKey.length();
+  const string fileKey = FileKey();
+  const size_t keyLen = fileKey.length();
 
   hd.RawInit();
 
@@ -899,17 +899,17 @@ bool Lerc2::ReadHeader(const Byte** ppByte, size_t& nBytesRemainingInOut,
 bool Lerc2::WriteMask(Byte** ppByte) const {
   if (!ppByte) return false;
 
-  int numValid = m_headerInfo.numValidPixel;
-  int numTotal = m_headerInfo.nCols * m_headerInfo.nRows;
+  const int numValid = m_headerInfo.numValidPixel;
+  const int numTotal = m_headerInfo.nCols * m_headerInfo.nRows;
 
-  bool needMask = numValid > 0 && numValid < numTotal;
+  const bool needMask = numValid > 0 && numValid < numTotal;
 
   Byte* ptr = *ppByte;
 
   if (needMask && m_encodeMask) {
     Byte* pArrRLE;
     size_t numBytesRLE;
-    RLE rle;
+    const RLE rle;
     if (!rle.compress(m_bitMask.Bits(), m_bitMask.Size(), &pArrRLE, numBytesRLE,
                       false))
       return false;
@@ -935,9 +935,9 @@ bool Lerc2::WriteMask(Byte** ppByte) const {
 bool Lerc2::ReadMask(const Byte** ppByte, size_t& nBytesRemainingInOut) {
   if (!ppByte) return false;
 
-  int numValid = m_headerInfo.numValidPixel;
-  int w = m_headerInfo.nCols;
-  int h = m_headerInfo.nRows;
+  const int numValid = m_headerInfo.numValidPixel;
+  const int w = m_headerInfo.nCols;
+  const int h = m_headerInfo.nRows;
 
   const Byte* ptr = *ppByte;
   size_t nBytesRemaining = nBytesRemainingInOut;
@@ -962,7 +962,7 @@ bool Lerc2::ReadMask(const Byte** ppByte, size_t& nBytesRemainingInOut) {
   {
     if (nBytesRemaining < static_cast<size_t>(numBytesMask)) return false;
 
-    RLE rle;
+    const RLE rle;
     if (!rle.decompress(ptr, nBytesRemaining, m_bitMask.Bits(),
                         m_bitMask.Size()))
       return false;
@@ -986,7 +986,7 @@ bool Lerc2::DoChecksOnEncode(Byte* pBlobBegin, Byte* pBlobEnd) const {
     return false;
 
   if (m_headerInfo.version >= 3) {
-    int blobSize = static_cast<int>(pBlobEnd - pBlobBegin);
+    const int blobSize = static_cast<int>(pBlobEnd - pBlobBegin);
     int nBytes = static_cast<int>(
         FileKey().length() + sizeof(int) +
         sizeof(unsigned int));  // start right after the checksum entry
@@ -1100,7 +1100,7 @@ bool Lerc2::TryBitPlaneCompression(const T* data, double eps,
             if (j < hd.nCols - 1 && m_bitMask.IsValid(k + 1))  // hori
             {
               for (int s0 = 0, m = 0; m < nDepth; m++, s0 += maxShift) {
-                unsigned int c =
+                const unsigned int c =
                     (static_cast<unsigned int>(data[m0 + m])) ^
                     (static_cast<unsigned int>(data[m0 + m + nDepth]));
                 AddUIntToCounts(&cntDiffVec[s0], c, maxShift);
@@ -1110,9 +1110,10 @@ bool Lerc2::TryBitPlaneCompression(const T* data, double eps,
             if (i < hd.nRows - 1 && m_bitMask.IsValid(k + hd.nCols))  // vert
             {
               for (int s0 = 0, m = 0; m < nDepth; m++, s0 += maxShift) {
-                unsigned int c = (static_cast<unsigned int>(data[m0 + m])) ^
-                                 (static_cast<unsigned int>(
-                                     data[m0 + m + (nDepth * hd.nCols)]));
+                const unsigned int c =
+                    (static_cast<unsigned int>(data[m0 + m])) ^
+                    (static_cast<unsigned int>(
+                        data[m0 + m + (nDepth * hd.nCols)]));
                 AddUIntToCounts(&cntDiffVec[s0], c, maxShift);
               }
               cnt++;
@@ -1127,8 +1128,8 @@ bool Lerc2::TryBitPlaneCompression(const T* data, double eps,
             if (j < hd.nCols - 1 && m_bitMask.IsValid(k + 1))  // hori
             {
               for (int s0 = 0, m = 0; m < nDepth; m++, s0 += maxShift) {
-                int c = (static_cast<int>(data[m0 + m])) ^
-                        (static_cast<int>(data[m0 + m + nDepth]));
+                const int c = (static_cast<int>(data[m0 + m])) ^
+                              (static_cast<int>(data[m0 + m + nDepth]));
                 AddIntToCounts(&cntDiffVec[s0], c, maxShift);
               }
               cnt++;
@@ -1136,8 +1137,9 @@ bool Lerc2::TryBitPlaneCompression(const T* data, double eps,
             if (i < hd.nRows - 1 && m_bitMask.IsValid(k + hd.nCols))  // vert
             {
               for (int s0 = 0, m = 0; m < nDepth; m++, s0 += maxShift) {
-                int c = (static_cast<int>(data[m0 + m])) ^
-                        (static_cast<int>(data[m0 + m + (nDepth * hd.nCols)]));
+                const int c =
+                    (static_cast<int>(data[m0 + m])) ^
+                    (static_cast<int>(data[m0 + m + (nDepth * hd.nCols)]));
                 AddIntToCounts(&cntDiffVec[s0], c, maxShift);
               }
               cnt++;
@@ -1158,9 +1160,9 @@ bool Lerc2::TryBitPlaneCompression(const T* data, double eps,
     bool bCrit = true;
 
     for (int iDepth = 0; iDepth < nDepth; iDepth++) {
-      double x = cntDiffVec[(iDepth * maxShift) + s];
-      double n = cnt;
-      double m = x / n;
+      const double x = cntDiffVec[(iDepth * maxShift) + s];
+      const double n = cnt;
+      const double m = x / n;
       // double stdDev = sqrt(x * x / n - m * m) / n;
 
       // printf("  %.4f +- %.4f  ", (float)(2 * m), (float)(2 * stdDev));
@@ -1220,16 +1222,16 @@ bool Lerc2::TryRaiseMaxZError(const T* data, double& maxZError) const {
       hd.numValidPixel == hd.nCols * hd.nRows)  // special but common case
   {
     for (int i = 0; i < hd.nRows; i++) {
-      size_t nCand = zErr.size();
+      const size_t nCand = zErr.size();
 
       for (int k = i * hd.nCols, j = 0; j < hd.nCols; j++, k++) {
-        double x = data[k];
+        const double x = data[k];
 
         for (size_t n = 0; n < nCand; n++) {
-          double z = x * zFac[n];
+          const double z = x * zFac[n];
           if (z == static_cast<int>(z)) break;
 
-          double delta = fabs(floor(z + 0.5) - z);
+          const double delta = fabs(floor(z + 0.5) - z);
           roundErr[n] = std::max(roundErr[n], delta);
         }
       }
@@ -1241,18 +1243,18 @@ bool Lerc2::TryRaiseMaxZError(const T* data, double& maxZError) const {
   else  // general case:  nDepth > 1 or not all pixel valid
   {
     for (int k = 0, m0 = 0, i = 0; i < hd.nRows; i++) {
-      size_t nCand = zErr.size();
+      const size_t nCand = zErr.size();
 
       for (int j = 0; j < hd.nCols; j++, k++, m0 += nDepth)
         if (m_bitMask.IsValid(k))
           for (int m = 0; m < nDepth; m++) {
-            double x = data[m0 + m];
+            const double x = data[m0 + m];
 
             for (size_t n = 0; n < nCand; n++) {
-              double z = x * zFac[n];
+              const double z = x * zFac[n];
               if (z == static_cast<int>(z)) break;
 
-              double delta = fabs(floor(z + 0.5) - z);
+              const double delta = fabs(floor(z + 0.5) - z);
               roundErr[n] = std::max(roundErr[n], delta);
             }
           }
@@ -1275,7 +1277,7 @@ bool Lerc2::TryRaiseMaxZError(const T* data, double& maxZError) const {
 bool Lerc2::PruneCandidates(std::vector<double>& roundErr,
                             std::vector<double>& zErr, std::vector<int>& zFac,
                             double maxZError) {
-  size_t nCand = zErr.size();
+  const size_t nCand = zErr.size();
 
   if (nCand == 0 || roundErr.size() != nCand || zFac.size() != nCand ||
       maxZError <= 0)
@@ -1299,8 +1301,8 @@ bool Lerc2::WriteDataOneSweep(const T* data, Byte** ppByte) const {
 
   Byte* ptr = (*ppByte);
   const HeaderInfo& hd = m_headerInfo;
-  int nDepth = hd.nDepth;
-  int len = nDepth * sizeof(T);
+  const int nDepth = hd.nDepth;
+  const int len = nDepth * sizeof(T);
 
   for (int k = 0, m0 = 0, i = 0; i < hd.nRows; i++)
     for (int j = 0; j < hd.nCols; j++, k++, m0 += nDepth)
@@ -1322,13 +1324,13 @@ bool Lerc2::ReadDataOneSweep(const Byte** ppByte, size_t& nBytesRemaining,
 
   const Byte* ptr = (*ppByte);
   const HeaderInfo& hd = m_headerInfo;
-  int nDepth = hd.nDepth;
-  size_t len = sizeof(T) * nDepth;
+  const int nDepth = hd.nDepth;
+  const size_t len = sizeof(T) * nDepth;
 
-  int64_t numValid = m_bitMask.CountValidBits();
+  const int64_t numValid = m_bitMask.CountValidBits();
   if (numValid < 0 || numValid > static_cast<int64_t>(INT_MAX)) return false;
 
-  size_t nValidPix = static_cast<size_t>(numValid);
+  const size_t nValidPix = static_cast<size_t>(numValid);
 
   if (nBytesRemaining < nValidPix * len) return false;
 
@@ -1420,8 +1422,8 @@ bool Lerc2::WriteTiles(const T* data, Byte** ppByte, int& numBytes) const {
       sortedQuantVecDiff;
 
   const HeaderInfo& hd = m_headerInfo;
-  int mbSize = hd.microBlockSize;
-  int nDepth = hd.nDepth;
+  const int mbSize = hd.microBlockSize;
+  const int nDepth = hd.nDepth;
 
   std::vector<T> dataVec(static_cast<size_t>(mbSize) * mbSize, 0);
   T* dataBuf = &dataVec[0];
@@ -1435,22 +1437,22 @@ bool Lerc2::WriteTiles(const T* data, Byte** ppByte, int& numBytes) const {
   const bool bCheckForIntOverflow = NeedToCheckForIntOverflow(hd);
   const bool bCheckForFltRndErr = NeedToCheckForFltRndErr(hd);
 
-  int mbDiff2 = bTryDiffEnc ? mbSize * mbSize : 0;
+  const int mbDiff2 = bTryDiffEnc ? mbSize * mbSize : 0;
   std::vector<int> diffDataVecInt(
       mbDiff2, 0);  // use fixed type (int) for difference of all int types
   std::vector<T> diffDataVecFlt(mbDiff2, 0), prevDataVec(mbDiff2, 0);
 
-  int numTilesVert = (hd.nRows + mbSize - 1) / mbSize;
-  int numTilesHori = (hd.nCols + mbSize - 1) / mbSize;
+  const int numTilesVert = (hd.nRows + mbSize - 1) / mbSize;
+  const int numTilesHori = (hd.nCols + mbSize - 1) / mbSize;
 
   for (int iTile = 0; iTile < numTilesVert; iTile++) {
     int tileH = mbSize;
-    int i0 = iTile * tileH;
+    const int i0 = iTile * tileH;
     if (iTile == numTilesVert - 1) tileH = hd.nRows - i0;
 
     for (int jTile = 0; jTile < numTilesHori; jTile++) {
       int tileW = mbSize;
-      int j0 = jTile * tileW;
+      const int j0 = jTile * tileW;
       if (jTile == numTilesHori - 1) tileW = hd.nCols - j0;
 
       for (int iDepth = 0; iDepth < nDepth; iDepth++) {
@@ -1481,7 +1483,7 @@ bool Lerc2::WriteTiles(const T* data, Byte** ppByte, int& numBytes) const {
 
         BlockEncodeMode blockEncodeMode(BEM_RawBinary),
             blockEncodeModeDiff(BEM_RawBinary);
-        int numBytesNeeded =
+        const int numBytesNeeded =
             NumBytesTile(numValidPixel, zMin, zMax, hd.dt, tryLut,
                          blockEncodeMode, sortedQuantVec);
 
@@ -1492,7 +1494,7 @@ bool Lerc2::WriteTiles(const T* data, Byte** ppByte, int& numBytes) const {
         bool bQuantizeDoneDiff = false, tryLutDiff = false;
 
         if (bTryDiffEnc && iDepth > 0 && numValidPixel > 0) {
-          bool rv =
+          const bool rv =
               bDtInt ? ComputeDiffSliceInt(&dataVec[0], &prevDataVec[0],
                                            numValidPixel, bCheckForIntOverflow,
                                            hd.maxZError, diffDataVecInt,
@@ -1520,13 +1522,13 @@ bool Lerc2::WriteTiles(const T* data, Byte** ppByte, int& numBytes) const {
               SortQuantArray(quantVecDiff, sortedQuantVecDiff);
             }
 
-            int nb = bDtInt
-                         ? NumBytesTile(numValidPixel, zMinDiffInt, zMaxDiffInt,
-                                        DT_Int, tryLutDiff, blockEncodeModeDiff,
-                                        sortedQuantVecDiff)
-                         : NumBytesTile(numValidPixel, zMinDiffFlt, zMaxDiffFlt,
-                                        hd.dt, tryLutDiff, blockEncodeModeDiff,
-                                        sortedQuantVecDiff);
+            const int nb =
+                bDtInt ? NumBytesTile(numValidPixel, zMinDiffInt, zMaxDiffInt,
+                                      DT_Int, tryLutDiff, blockEncodeModeDiff,
+                                      sortedQuantVecDiff)
+                       : NumBytesTile(numValidPixel, zMinDiffFlt, zMaxDiffFlt,
+                                      hd.dt, tryLutDiff, blockEncodeModeDiff,
+                                      sortedQuantVecDiff);
             if (nb > 0) numBytesNeededDiff = nb;
           }
         }
@@ -1539,8 +1541,8 @@ bool Lerc2::WriteTiles(const T* data, Byte** ppByte, int& numBytes) const {
           if (!bIntLossless)  // if not int lossless: do lossy quantize back and
                               // forth, then copy to buffer
           {
-            double zMaxClamp = m_zMaxVec[iDepth];
-            bool bClampScaleBack = (zMax + 2 * hd.maxZError > zMaxClamp);
+            const double zMaxClamp = m_zMaxVec[iDepth];
+            const bool bClampScaleBack = (zMax + 2 * hd.maxZError > zMaxClamp);
 
             if (iDepth == 0 ||
                 numBytesNeeded <=
@@ -1645,22 +1647,22 @@ bool Lerc2::ReadTiles(const Byte** ppByte, size_t& nBytesRemaining,
   std::vector<unsigned int> bufferVec;
 
   const HeaderInfo& hd = m_headerInfo;
-  int mbSize = hd.microBlockSize;
-  int nDepth = hd.nDepth;
+  const int mbSize = hd.microBlockSize;
+  const int nDepth = hd.nDepth;
 
   if (mbSize > 32) return false;
 
-  int numTilesVert = (hd.nRows + mbSize - 1) / mbSize;
-  int numTilesHori = (hd.nCols + mbSize - 1) / mbSize;
+  const int numTilesVert = (hd.nRows + mbSize - 1) / mbSize;
+  const int numTilesHori = (hd.nCols + mbSize - 1) / mbSize;
 
   for (int iTile = 0; iTile < numTilesVert; iTile++) {
     int tileH = mbSize;
-    int i0 = iTile * tileH;
+    const int i0 = iTile * tileH;
     if (iTile == numTilesVert - 1) tileH = hd.nRows - i0;
 
     for (int jTile = 0; jTile < numTilesHori; jTile++) {
       int tileW = mbSize;
-      int j0 = jTile * tileW;
+      const int j0 = jTile * tileW;
       if (jTile == numTilesHori - 1) tileW = hd.nCols - j0;
 
       for (int iDepth = 0; iDepth < nDepth; iDepth++) {
@@ -1691,16 +1693,16 @@ bool Lerc2::GetValidDataAndStats(const T* data, int i0, int i1, int j0, int j1,
 
   T prevVal = 0;
   int cnt = 0, cntSameVal = 0;
-  int nDepth = hd.nDepth;
+  const int nDepth = hd.nDepth;
 
   if (hd.numValidPixel == hd.nCols * hd.nRows)  // all valid, no mask
   {
-    int k0 = (i0 * hd.nCols) + j0;
-    int m0 = (k0 * nDepth) + iDepth;
+    const int k0 = (i0 * hd.nCols) + j0;
+    const int m0 = (k0 * nDepth) + iDepth;
     zMin = zMax = data[m0];  // init
 
     for (int i = i0; i < i1; i++) {
-      int k = (i * hd.nCols) + j0;
+      const int k = (i * hd.nCols) + j0;
       int m = (k * nDepth) + iDepth;
 
       for (int j = j0; j < j1; j++, m += nDepth) {
@@ -1770,7 +1772,7 @@ bool Lerc2::ComputeDiffSliceInt(const T* data, const T* prevData,
         static_cast<int>(data[0]) - static_cast<int>(prevData[0]);  // init
 
     for (int i = 0; i < numValidPixel; i++) {
-      int val = static_cast<int>(data[i]) - static_cast<int>(prevData[i]);
+      const int val = static_cast<int>(data[i]) - static_cast<int>(prevData[i]);
 
       diffDataVec[i] = val;
 
@@ -1792,9 +1794,9 @@ bool Lerc2::ComputeDiffSliceInt(const T* data, const T* prevData,
     bool bOverflow = false;
 
     for (int i = 0; i < numValidPixel; i++) {
-      double z =
+      const double z =
           static_cast<double>(data[i]) - static_cast<double>(prevData[i]);
-      int val = static_cast<int>(z);
+      const int val = static_cast<int>(z);
 
       if (z < zIntMin || z > zIntMax)  // check for int32 overflow
         bOverflow = true;
@@ -1861,7 +1863,7 @@ bool Lerc2::ComputeDiffSliceFlt(const T* data, const T* prevData,
       T val = static_cast<T>(static_cast<double>(data[i]) -
                              static_cast<double>(prevData[i]));
 
-      double testVal =
+      const double testVal =
           static_cast<double>(val) +
           static_cast<double>(prevData[i]);  // compute flt pnt rounding error
       maxRoundErr =
@@ -1923,12 +1925,13 @@ bool Lerc2::WriteTile(const T* dataBuf, int num, Byte** ppByte,
     memcpy(ptr, dataBuf, num * sizeof(T));
     ptr += num * sizeof(T);
   } else {
-    double maxVal = (m_headerInfo.maxZError > 0)
-                        ? ComputeMaxVal(zMin, zMax, m_headerInfo.maxZError)
-                        : 0;
+    const double maxVal =
+        (m_headerInfo.maxZError > 0)
+            ? ComputeMaxVal(zMin, zMax, m_headerInfo.maxZError)
+            : 0;
 
     // write z's as int arr bit stuffed
-    unsigned int maxElem = static_cast<unsigned int>(maxVal + 0.5);
+    const unsigned int maxElem = static_cast<unsigned int>(maxVal + 0.5);
     if (maxElem == 0)
       comprFlag |=
           3;  // set compression flag to 3 to mark tile as constant zMin
@@ -1936,7 +1939,7 @@ bool Lerc2::WriteTile(const T* dataBuf, int num, Byte** ppByte,
       comprFlag |= 1;  // use bit stuffing
 
     DataType dtReduced;
-    int bits67 = ReduceDataType(zMin, dtZ, dtReduced);
+    const int bits67 = ReduceDataType(zMin, dtZ, dtReduced);
     comprFlag |= bits67 << 6;
 
     *ptr++ = comprFlag;
@@ -1976,8 +1979,8 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
   if (nBytesRemaining < 1) return false;
 
   const HeaderInfo& hd = m_headerInfo;
-  int nCols = hd.nCols;
-  int nDepth = hd.nDepth;
+  const int nCols = hd.nCols;
+  const int nDepth = hd.nDepth;
 
   Byte comprFlag = *ptr++;
   nBytesRemaining--;
@@ -1993,7 +1996,7 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
 
   if (bDiffEnc && iDepth == 0) return false;
 
-  int bits67 = comprFlag >> 6;
+  const int bits67 = comprFlag >> 6;
   comprFlag &= 3;
 
   if (comprFlag == 2)  // entire tile is constant 0 (all the valid pixels)
@@ -2036,16 +2039,17 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
     ptr += cnt * sizeof(T);
   } else {
     // read z's as int arr bit stuffed
-    DataType dtUsed = GetDataTypeUsed(
+    const DataType dtUsed = GetDataTypeUsed(
         (bDiffEnc && hd.dt < DT_Float) ? DT_Int : hd.dt, bits67);
     if (dtUsed == DT_Undefined) return false;
-    size_t n = GetDataTypeSize(dtUsed);
+    const size_t n = GetDataTypeSize(dtUsed);
     if (nBytesRemaining < n) return false;
 
-    double offset = ReadVariableDataType(&ptr, dtUsed);
+    const double offset = ReadVariableDataType(&ptr, dtUsed);
     nBytesRemaining -= n;
 
-    double zMax = (hd.version >= 4 && nDepth > 1) ? m_zMaxVec[iDepth] : hd.zMax;
+    const double zMax =
+        (hd.version >= 4 && nDepth > 1) ? m_zMaxVec[iDepth] : hd.zMax;
 
     if (comprFlag == 3)  // entire tile is constant zMin (all the valid pixels)
     {
@@ -2060,18 +2064,18 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
         } else {
           for (int j = j0; j < j1; j++, k++, m += nDepth)
             if (m_bitMask.IsValid(k)) {
-              double z = offset + data[m - 1];
+              const double z = offset + data[m - 1];
               data[m] = static_cast<T>(std::min(z, zMax));
             }
         }
       }
     } else {
-      size_t maxElementCount = static_cast<size_t>(i1 - i0) * (j1 - j0);
+      const size_t maxElementCount = static_cast<size_t>(i1 - i0) * (j1 - j0);
       if (!m_bitStuffer2.Decode(&ptr, nBytesRemaining, bufferVec,
                                 maxElementCount, hd.version))
         return false;
 
-      double invScale = 2 * hd.maxZError;  // for int types this is int
+      const double invScale = 2 * hd.maxZError;  // for int types this is int
       const unsigned int* srcPtr = bufferVec.data();
 
       if (bufferVec.size() == maxElementCount)  // all valid
@@ -2082,13 +2086,13 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
 
           if (!bDiffEnc) {
             for (int j = j0; j < j1; j++, k++, m += nDepth) {
-              double z = offset + (*srcPtr++ * invScale);
+              const double z = offset + (*srcPtr++ * invScale);
               data[m] = static_cast<T>(
                   std::min(z, zMax));  // make sure we stay in the orig range
             }
           } else {
             for (int j = j0; j < j1; j++, k++, m += nDepth) {
-              double z = offset + (*srcPtr++ * invScale) + data[m - 1];
+              const double z = offset + (*srcPtr++ * invScale) + data[m - 1];
               data[m] = static_cast<T>(std::min(z, zMax));
             }
           }
@@ -2107,7 +2111,7 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
                 if (m_bitMask.IsValid(k)) {
                   if (!nElemLeft--) return false;
 
-                  double z = offset + (*srcPtr++ * invScale);
+                  const double z = offset + (*srcPtr++ * invScale);
                   data[m] = static_cast<T>(std::min(
                       z, zMax));  // make sure we stay in the orig range
                 }
@@ -2116,7 +2120,8 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
                 if (m_bitMask.IsValid(k)) {
                   if (!nElemLeft--) return false;
 
-                  double z = offset + (*srcPtr++ * invScale) + data[m - 1];
+                  const double z =
+                      offset + (*srcPtr++ * invScale) + data[m - 1];
                   data[m] = static_cast<T>(std::min(z, zMax));
                 }
             }
@@ -2132,7 +2137,7 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
               if (m_bitMask.IsValid(k)) {
                 if (bufferVecIdx == bufferVec.size()) return false;
 
-                double z = offset + (bufferVec[bufferVecIdx] * invScale);
+                const double z = offset + (bufferVec[bufferVecIdx] * invScale);
                 bufferVecIdx++;
                 data[m] = static_cast<T>(
                     std::min(z, zMax));  // make sure we stay in the orig range
@@ -2172,7 +2177,7 @@ Lerc2::DataType Lerc2::GetDataType(T z) {
 void Lerc2::SortQuantArray(
     const vector<unsigned int>& quantVec,
     vector<pair<unsigned int, unsigned int>>& sortedQuantVec) {
-  int numElem = static_cast<int>(quantVec.size());
+  const int numElem = static_cast<int>(quantVec.size());
   sortedQuantVec.resize(numElem);
 
   for (int i = 0; i < numElem; i++)
@@ -2239,10 +2244,10 @@ void Lerc2::ComputeHistoForHuffman(const T* data, std::vector<int>& histo,
   memset(&histo[0], 0, histo.size() * sizeof(int));
   memset(&deltaHisto[0], 0, deltaHisto.size() * sizeof(int));
 
-  int offset = (m_headerInfo.dt == DT_Char) ? 128 : 0;
-  int height = m_headerInfo.nRows;
-  int width = m_headerInfo.nCols;
-  int nDepth = m_headerInfo.nDepth;
+  const int offset = (m_headerInfo.dt == DT_Char) ? 128 : 0;
+  const int height = m_headerInfo.nRows;
+  const int width = m_headerInfo.nCols;
+  const int nDepth = m_headerInfo.nDepth;
 
   if (m_headerInfo.numValidPixel == width * height)  // all valid
   {
@@ -2304,10 +2309,10 @@ bool Lerc2::EncodeHuffman(const T* data, Byte** ppByte) const {
                               m_headerInfo.version))  // header and code table
     return false;
 
-  int offset = (m_headerInfo.dt == DT_Char) ? 128 : 0;
-  int height = m_headerInfo.nRows;
-  int width = m_headerInfo.nCols;
-  int nDepth = m_headerInfo.nDepth;
+  const int offset = (m_headerInfo.dt == DT_Char) ? 128 : 0;
+  const int height = m_headerInfo.nRows;
+  const int width = m_headerInfo.nCols;
+  const int nDepth = m_headerInfo.nDepth;
   int bitPos = 0;
 
   if (m_imageEncodeMode == IEM_DeltaHuffman) {
@@ -2329,11 +2334,11 @@ bool Lerc2::EncodeHuffman(const T* data, Byte** ppByte) const {
             prevVal = val;
 
             // bit stuff the huffman code for this delta
-            int kBin = offset + static_cast<int>(delta);
-            int len = m_huffmanCodes[kBin].first;
+            const int kBin = offset + static_cast<int>(delta);
+            const int len = m_huffmanCodes[kBin].first;
             if (len <= 0) return false;
 
-            unsigned int code = m_huffmanCodes[kBin].second;
+            const unsigned int code = m_huffmanCodes[kBin].second;
 
             if (!Huffman::PushValue(ppByte, bitPos, code, len)) return false;
           }
@@ -2348,11 +2353,11 @@ bool Lerc2::EncodeHuffman(const T* data, Byte** ppByte) const {
             T val = data[m0 + m];
 
             // bit stuff the huffman code for this val
-            int kBin = offset + static_cast<int>(val);
-            int len = m_huffmanCodes[kBin].first;
+            const int kBin = offset + static_cast<int>(val);
+            const int len = m_huffmanCodes[kBin].first;
             if (len <= 0) return false;
 
-            unsigned int code = m_huffmanCodes[kBin].second;
+            const unsigned int code = m_huffmanCodes[kBin].second;
 
             if (!Huffman::PushValue(ppByte, bitPos, code, len)) return false;
           }
@@ -2361,8 +2366,8 @@ bool Lerc2::EncodeHuffman(const T* data, Byte** ppByte) const {
   else
     return false;
 
-  size_t numUInts = (bitPos > 0 ? 1 : 0) +
-                    1;  // add one more as the decode LUT can read ahead
+  const size_t numUInts = (bitPos > 0 ? 1 : 0) +
+                          1;  // add one more as the decode LUT can read ahead
   *ppByte += numUInts * sizeof(unsigned int);
 
   return true;
@@ -2383,10 +2388,10 @@ bool Lerc2::DecodeHuffman(const Byte** ppByte, size_t& nBytesRemainingInOut,
   int numBitsLUT = 0;
   if (!huffman.BuildTreeFromCodes(numBitsLUT)) return false;
 
-  int offset = (m_headerInfo.dt == DT_Char) ? 128 : 0;
-  int height = m_headerInfo.nRows;
-  int width = m_headerInfo.nCols;
-  int nDepth = m_headerInfo.nDepth;
+  const int offset = (m_headerInfo.dt == DT_Char) ? 128 : 0;
+  const int height = m_headerInfo.nRows;
+  const int width = m_headerInfo.nCols;
+  const int nDepth = m_headerInfo.nDepth;
 
   const Byte* ptr0 = *ppByte;
   const Byte* ptr = ptr0;
@@ -2484,9 +2489,9 @@ bool Lerc2::DecodeHuffman(const Byte** ppByte, size_t& nBytesRemainingInOut,
       return false;
   }
 
-  size_t numUInts = (bitPos > 0 ? 1 : 0) +
-                    1;  // add one more as the decode LUT can read ahead
-  size_t len = (ptr - ptr0) + (numUInts * sizeof(unsigned int));
+  const size_t numUInts = (bitPos > 0 ? 1 : 0) +
+                          1;  // add one more as the decode LUT can read ahead
+  const size_t len = (ptr - ptr0) + (numUInts * sizeof(unsigned int));
 
   if (nBytesRemainingInOut < len) return false;
 
@@ -2503,13 +2508,13 @@ bool Lerc2::WriteMinMaxRanges(const T*, Byte** ppByte) const {
 
   // printf("write min / max = %f  %f\n", m_zMinVec[0], m_zMaxVec[0]);
 
-  int nDepth = m_headerInfo.nDepth;
+  const int nDepth = m_headerInfo.nDepth;
   if (/* nDepth < 2 || */ static_cast<int>(m_zMinVec.size()) != nDepth ||
       static_cast<int>(m_zMaxVec.size()) != nDepth)
     return false;
 
   std::vector<T> zVec(nDepth);
-  size_t len = nDepth * sizeof(T);
+  const size_t len = nDepth * sizeof(T);
 
   for (int i = 0; i < nDepth; i++) zVec[i] = static_cast<T>(m_zMinVec[i]);
 
@@ -2531,13 +2536,13 @@ bool Lerc2::ReadMinMaxRanges(const Byte** ppByte, size_t& nBytesRemaining,
                              const T* /*data*/) {
   if (!ppByte || !(*ppByte)) return false;
 
-  int nDepth = m_headerInfo.nDepth;
+  const int nDepth = m_headerInfo.nDepth;
 
   m_zMinVec.resize(nDepth);
   m_zMaxVec.resize(nDepth);
 
   std::vector<T> zVec(nDepth);
-  size_t len = nDepth * sizeof(T);
+  const size_t len = nDepth * sizeof(T);
 
   if (nBytesRemaining < len || !memcpy(&zVec[0], *ppByte, len)) return false;
 
@@ -2565,9 +2570,9 @@ bool Lerc2::FillConstImage(T* data) const {
   if (!data) return false;
 
   const HeaderInfo& hd = m_headerInfo;
-  int nCols = hd.nCols;
-  int nRows = hd.nRows;
-  int nDepth = hd.nDepth;
+  const int nCols = hd.nCols;
+  const int nRows = hd.nRows;
+  const int nDepth = hd.nDepth;
   T z0 = static_cast<T>(hd.zMin);
 
   if (nDepth == 1) {
@@ -2584,7 +2589,7 @@ bool Lerc2::FillConstImage(T* data) const {
         zBufVec[m] = static_cast<T>(m_zMinVec[m]);
     }
 
-    int len = nDepth * sizeof(T);
+    const int len = nDepth * sizeof(T);
     for (int k = 0, m = 0, i = 0; i < nRows; i++)
       for (int j = 0; j < nCols; j++, k++, m += nDepth)
         if (m_bitMask.IsValid(k)) memcpy(&data[m], &zBufVec[0], len);

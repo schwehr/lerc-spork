@@ -43,9 +43,9 @@ static const uint32_t FLT_9BIT_MASK = 0xFF800000U;
 uint32_t moveBits2Front(const uint32_t a) {
   uint32_t ret = a & FLT_MANT_MASK;
 
-  uint32_t ae = ((a & FLT_9BIT_MASK) >> 23) & 0xFF;
+  const uint32_t ae = ((a & FLT_9BIT_MASK) >> 23) & 0xFF;
 
-  uint32_t as = ((a & 0x80000000) >> 31) & 0x01;
+  const uint32_t as = ((a & 0x80000000) >> 31) & 0x01;
 
   ret |= (ae << 24);
   ret |= (as << 23);
@@ -56,9 +56,9 @@ uint32_t moveBits2Front(const uint32_t a) {
 uint32_t undo_moveBits2Front(const uint32_t a) {
   uint32_t ret = a & FLT_MANT_MASK;
 
-  uint32_t ae = ((a & FLT_9BIT_MASK) >> 24) & 0xFF;
+  const uint32_t ae = ((a & FLT_9BIT_MASK) >> 24) & 0xFF;
 
-  uint32_t as = (a >> 23) & 0x01;
+  const uint32_t as = (a >> 23) & 0x01;
 
   ret |= (ae << 23);
   ret |= (as << 31);
@@ -85,8 +85,8 @@ uint32_t SUB32_BIT_FLT(const uint32_t& a, const uint32_t& b) {
 
   ret = ((a - b) & FLT_MANT_MASK);
 
-  uint32_t ae = ((a & FLT_9BIT_MASK) >> 23) & 0x1FF;
-  uint32_t be = no_exp_delta ? 0 : ((b & FLT_9BIT_MASK) >> 23) & 0x1FF;
+  const uint32_t ae = ((a & FLT_9BIT_MASK) >> 23) & 0x1FF;
+  const uint32_t be = no_exp_delta ? 0 : ((b & FLT_9BIT_MASK) >> 23) & 0x1FF;
 
   ret |= (((ae - be) & 0x1FF) << 23);
 
@@ -100,8 +100,8 @@ uint32_t ADD32_BIT_FLT(const uint32_t& a, const uint32_t& b) {
 
   ret = ((a + b) & FLT_MANT_MASK);
 
-  uint32_t ae = ((a & FLT_9BIT_MASK) >> 23) & 0x1FF;
-  uint32_t be = no_exp_delta ? 0 : ((b & FLT_9BIT_MASK) >> 23) & 0x1FF;
+  const uint32_t ae = ((a & FLT_9BIT_MASK) >> 23) & 0x1FF;
+  const uint32_t be = no_exp_delta ? 0 : ((b & FLT_9BIT_MASK) >> 23) & 0x1FF;
 
   ret |= (((ae + be) & 0x1FF) << 23);
 
@@ -116,13 +116,13 @@ uint64_t SUB64_BIT_DBL(const uint64_t& a, const uint64_t& b) {
 
   const bool no_exp_delta = false;
 
-  uint64_t am = a & DBL_MANT_MASK;
-  uint64_t bm = b & DBL_MANT_MASK;
+  const uint64_t am = a & DBL_MANT_MASK;
+  const uint64_t bm = b & DBL_MANT_MASK;
 
   ret = ((am - bm) & DBL_MANT_MASK);
 
-  uint64_t ae = ((a & DBL_12BIT_MASK) >> 52) & 0xFFF;
-  uint64_t be = no_exp_delta ? 0 : ((b & DBL_12BIT_MASK) >> 52) & 0xFFF;
+  const uint64_t ae = ((a & DBL_12BIT_MASK) >> 52) & 0xFFF;
+  const uint64_t be = no_exp_delta ? 0 : ((b & DBL_12BIT_MASK) >> 52) & 0xFFF;
 
   ret |= (((ae - be) & 0xFFF) << 52);
 
@@ -134,13 +134,13 @@ uint64_t ADD64_BIT_DBL(const uint64_t& a, const uint64_t& b) {
 
   const bool no_exp_delta = false;
 
-  uint64_t am = a & DBL_MANT_MASK;
-  uint64_t bm = b & DBL_MANT_MASK;
+  const uint64_t am = a & DBL_MANT_MASK;
+  const uint64_t bm = b & DBL_MANT_MASK;
 
   ret = ((am + bm) & DBL_MANT_MASK);
 
-  uint64_t ae = ((a & DBL_12BIT_MASK) >> 52) & 0xFFF;
-  uint64_t be = no_exp_delta ? 0 : ((b & DBL_12BIT_MASK) >> 52) & 0xFFF;
+  const uint64_t ae = ((a & DBL_12BIT_MASK) >> 52) & 0xFFF;
+  const uint64_t be = no_exp_delta ? 0 : ((b & DBL_12BIT_MASK) >> 52) & 0xFFF;
 
   ret |= (((ae + be) & 0xFFF) << 52);
 

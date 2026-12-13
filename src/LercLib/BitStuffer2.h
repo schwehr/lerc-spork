@@ -144,9 +144,9 @@ inline bool BitStuffer2::DecodeUInt(const Byte** ppByte,
 
 inline unsigned int BitStuffer2::NumTailBytesNotNeeded(unsigned int numElem,
                                                        int numBits) {
-  int numBitsTail =
+  const int numBitsTail =
       (static_cast<uint64_t>(numElem) * numBits) & 31;  // numBits in [0..31]
-  int numBytesTail = (numBitsTail + 7) >> 3;
+  const int numBytesTail = (numBitsTail + 7) >> 3;
   return (numBytesTail > 0) ? 4 - numBytesTail : 0;
 }
 

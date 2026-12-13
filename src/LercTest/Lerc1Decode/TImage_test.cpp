@@ -154,7 +154,7 @@ TEST(TImageTest, CopyAssignSelfAssignEmptyAssignAndEquality) {
   EXPECT_TRUE(copy_constructed == src);
 
   // 4. Self-assignment (via reference alias) is a safe no-op.
-  ConcreteImage<CntZ, Image::CNT_Z>& src_alias = src;
+  const ConcreteImage<CntZ, Image::CNT_Z>& src_alias = src;
   src = src_alias;
   EXPECT_TRUE(src == copy_constructed);
 

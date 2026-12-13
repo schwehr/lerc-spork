@@ -198,7 +198,7 @@ inline bool Huffman::DecodeOneValue(const Byte** ppSrc, size_t& nBytesRemaining,
   value = -1;
   while (value < 0 && nBytesRemaining >= s4) {
     memcpy(&temp, *ppSrc, s4);
-    int bit = (temp << bitPos) >> 31;
+    const int bit = (temp << bitPos) >> 31;
     bitPos++;
     if (bitPos == 32) {
       bitPos = 0;

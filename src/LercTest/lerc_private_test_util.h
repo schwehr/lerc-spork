@@ -64,7 +64,7 @@ struct AlignedBitStuffer2Stream {
       reinterpret_cast<LercNS::Byte*>(out.storage.data()) + out.start_offset;
   LercNS::Byte* dst = start;
   const std::vector<unsigned int> vec(values.begin(), values.end());
-  LercNS::BitStuffer2 encoder;
+  const LercNS::BitStuffer2 encoder;
   if (!encoder.EncodeSimple(&dst, vec, /*lerc2Version=*/2)) {
     return false;
   }
