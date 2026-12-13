@@ -1,5 +1,6 @@
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -79,8 +80,8 @@ int main() {
 
   lerc_status hr(0);
   int cntFailures(0);
-  uint32 infoArr[infoArrSize];
-  double dataRangeArr[dataRangeArrSize];
+  std::array<uint32, infoArrSize> infoArr{};
+  std::array<double, dataRangeArrSize> dataRangeArr{};
   high_resolution_clock::time_point t0, t1;
 
 #ifndef TestLegacyData
@@ -161,13 +162,15 @@ int main() {
               << ", encode time = " << duration << " ms" << endl;
 
     // decompress
-    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr, dataRangeArr,
-                               infoArrSize, dataRangeArrSize)))
+    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
+                               dataRangeArr.data(), infoArrSize,
+                               dataRangeArrSize)))
       Failed("lerc_getBlobInfo(...)", cntFailures);
 
-    BlobInfo_Print(infoArr);
+    BlobInfo_Print(infoArr.data());
 
-    if (!BlobInfo_Equal(infoArr, 1, w, h, 1, static_cast<uint32>(dt_float))) {
+    if (!BlobInfo_Equal(infoArr.data(), 1, w, h, 1,
+                        static_cast<uint32>(dt_float))) {
       std::cout << "got wrong lerc info" << endl;
       cntFailures++;
     }
@@ -272,13 +275,15 @@ int main() {
 
     // decode
 
-    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr, dataRangeArr,
-                               infoArrSize, dataRangeArrSize)))
+    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
+                               dataRangeArr.data(), infoArrSize,
+                               dataRangeArrSize)))
       Failed("lerc_getBlobInfo(...)", cntFailures);
 
-    BlobInfo_Print(infoArr);
+    BlobInfo_Print(infoArr.data());
 
-    if (!BlobInfo_Equal(infoArr, 3, w, h, 1, static_cast<uint32>(dt_uchar))) {
+    if (!BlobInfo_Equal(infoArr.data(), 3, w, h, 1,
+                        static_cast<uint32>(dt_uchar))) {
       std::cout << "got wrong lerc info" << endl;
       cntFailures++;
     }
@@ -397,13 +402,15 @@ int main() {
 
     // decode
 
-    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr, dataRangeArr,
-                               infoArrSize, dataRangeArrSize)))
+    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
+                               dataRangeArr.data(), infoArrSize,
+                               dataRangeArrSize)))
       Failed("lerc_getBlobInfo(...)", cntFailures);
 
-    BlobInfo_Print(infoArr);
+    BlobInfo_Print(infoArr.data());
 
-    if (!BlobInfo_Equal(infoArr, 1, w, h, 4, static_cast<uint32>(dt_float))) {
+    if (!BlobInfo_Equal(infoArr.data(), 1, w, h, 4,
+                        static_cast<uint32>(dt_float))) {
       std::cout << "got wrong lerc info" << endl;
       cntFailures++;
     }
@@ -486,8 +493,8 @@ int main() {
     // here, the 1st band uses a noData value, the 2nd band does not;
     // noData value can be passed in addition to a byte mask, it is not one or
     // the other;
-    Byte bUsesNoDataArr[nBands] = {1, 0};
-    double noDataArr[nBands] = {noDataVal, 0};
+    const std::array<Byte, nBands> bUsesNoDataArr = {1, 0};
+    const std::array<double, nBands> noDataArr = {noDataVal, 0};
 
     float* fImg = new float[nValues];
     memset(fImg, 0, nValues * sizeof(float));
@@ -522,11 +529,11 @@ int main() {
         0,  // nMasks, added in Lerc 3.0 to allow for different masks per band
         nullptr,  // can pass nullptr if all pixels are valid and nMasks = 0
         maxZErr,  // max coding error per pixel
-        &numBytesNeeded,  // size of outgoing Lerc blob
-        bUsesNoDataArr,   // array of size nBands, set to 1 for each band that
-                          // uses noData value
-        noDataArr);  // array of size nBands, set noData value for each band
-                     // that uses it
+        &numBytesNeeded,        // size of outgoing Lerc blob
+        bUsesNoDataArr.data(),  // array of size nBands, set to 1 for each band
+                                // that uses noData value
+        noDataArr.data());  // array of size nBands, set noData value for each
+                            // band that uses it
 
     if (hr) Failed("lerc_computeCompressedSize(...)", cntFailures);
 
@@ -544,12 +551,12 @@ int main() {
         maxZErr,    // max coding error per pixel
         pLercBlob,  // buffer to write to, function will fail if buffer too
                     // small
-        numBytesBlob,      // buffer size
-        &numBytesWritten,  // num bytes written to buffer
-        bUsesNoDataArr,    // array of size nBands, set to 1 for each band that
-                           // uses noData value
-        noDataArr);  // array of size nBands, set noData value for each band
-                     // that uses it
+        numBytesBlob,           // buffer size
+        &numBytesWritten,       // num bytes written to buffer
+        bUsesNoDataArr.data(),  // array of size nBands, set to 1 for each band
+                                // that uses noData value
+        noDataArr.data());  // array of size nBands, set noData value for each
+                            // band that uses it
 
     if (hr) Failed("lerc_encode(...)", cntFailures);
 
@@ -563,13 +570,14 @@ int main() {
 
     // decode
 
-    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr, dataRangeArr,
-                               infoArrSize, dataRangeArrSize)))
+    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
+                               dataRangeArr.data(), infoArrSize,
+                               dataRangeArrSize)))
       Failed("lerc_getBlobInfo(...)", cntFailures);
 
-    BlobInfo_Print(infoArr);
+    BlobInfo_Print(infoArr.data());
 
-    if (!BlobInfo_Equal(infoArr, nDepth, w, h, nBands,
+    if (!BlobInfo_Equal(infoArr.data(), nDepth, w, h, nBands,
                         static_cast<uint32>(dt_float))) {
       std::cout << "got wrong lerc info" << endl;
       cntFailures++;
@@ -709,7 +717,7 @@ int main() {
     }
 
     if ((hr = lerc_getBlobInfo(pLercBuffer, static_cast<uint32>(fileSize),
-                               infoArr, dataRangeArr, infoArrSize,
+                               infoArr.data(), dataRangeArr.data(), infoArrSize,
                                dataRangeArrSize)))
       Failed("lerc_getBlobInfo(...)", cntFailures);
 
@@ -733,7 +741,7 @@ int main() {
       const double zMin = dataRangeArr[0];
       const double zMax = dataRangeArr[1];
 
-      const int bpp[] = {1, 1, 2, 2, 4, 4, 4, 8};
+      const std::array<int, 8> bpp = {1, 1, 2, 2, 4, 4, 4, 8};
 
       Byte* pDstArr = new Byte[nBands * w * h * nDepth * bpp[dt]];
       Byte* pValidBytes = new Byte[nMasks * w * h];
@@ -859,12 +867,12 @@ bool ReadListFile(const string& listFn, vector<string>& fnVec) {
     return false;
   }
 
-  char buffer[1024];
+  std::array<char, 1024> buffer{};
   int num = 0;
   int rv = fscanf(fp, "%d", &num);
   for (int i = 0; i < num; i++) {
-    rv = fscanf(fp, "%s", buffer);
-    const string s = buffer;
+    rv = fscanf(fp, "%s", buffer.data());
+    const string s = buffer.data();
     fnVec.push_back(s);
   }
 
@@ -912,8 +920,8 @@ bool WriteDecodedTile(const string& fn, int nMasks, const Byte* pValidBytes,
     return false;
   }
 
-  int dimensions[] = {nMasks, nDepth, w, h, nBands, bpp};
-  fwrite(dimensions, 1, 6 * sizeof(int), fp);
+  const std::array<int, 6> dimensions = {nMasks, nDepth, w, h, nBands, bpp};
+  fwrite(dimensions.data(), 1, dimensions.size() * sizeof(int), fp);
 
   if (nMasks > 0) fwrite(pValidBytes, 1, nMasks * w * h, fp);
 
@@ -931,8 +939,8 @@ bool ReadDecodedTile(const string& fn, int& nMasks, Byte* pValidBytes,
     return false;
   }
 
-  int dims[6] = {0};
-  size_t nbRead = fread(dims, 1, 6 * sizeof(int), fp);
+  std::array<int, 6> dims = {0};
+  size_t nbRead = fread(dims.data(), 1, dims.size() * sizeof(int), fp);
   nMasks = dims[0];
   nDepth = dims[1];
   w = dims[2];

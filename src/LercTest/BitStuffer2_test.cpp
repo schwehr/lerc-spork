@@ -205,7 +205,7 @@ TEST(BitStuffer2Test, EncodeDecodeLutVersion2AndMediumCountRoundTrip) {
   // keeps the LUT bit-stuffed payload exactly 4 bytes long so both
   // BitStuff_Before_Lerc2v3 calls start 4-byte aligned.
   std::vector<unsigned int> v2_vals(40, 0U);
-  constexpr unsigned int kPalette[5] = {0U, 30U, 60U, 120U, 240U};
+  constexpr std::array<unsigned int, 5> kPalette = {0U, 30U, 60U, 120U, 240U};
   for (std::size_t i = 0; i < v2_vals.size(); ++i) {
     v2_vals[i] = kPalette[i % 5];
   }

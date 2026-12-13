@@ -22,6 +22,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
 
 #include "Defines.h"
@@ -70,14 +71,14 @@ TEST(BitMaskTest, SetSizeHandlesConstructionSameSizeResizeAndInvalidDims) {
     int rows;
     bool expected_ok;
   };
-  constexpr InvalidDimCase kInvalidCases[] = {
+  constexpr std::array<InvalidDimCase, 6> kInvalidCases = {{
       {.cols = 0, .rows = 3, .expected_ok = false},
       {.cols = 5, .rows = 0, .expected_ok = false},
       {.cols = -1, .rows = 3, .expected_ok = false},
       {.cols = 3, .rows = -1, .expected_ok = false},
       {.cols = -2, .rows = -2, .expected_ok = false},
       {.cols = 0, .rows = 0, .expected_ok = true},
-  };
+  }};
   for (const auto& tc : kInvalidCases) {
     ASSERT_TRUE(constructed.SetSize(5, 3));
     EXPECT_EQ(tc.expected_ok, constructed.SetSize(tc.cols, tc.rows));

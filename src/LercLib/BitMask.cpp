@@ -23,6 +23,7 @@ Contributors:  Thomas Maurer
 
 #include "BitMask.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -79,7 +80,8 @@ bool BitMask::SetSize(int nCols, int nRows) noexcept {
 // -------------------------------------------------------------------------- ;
 
 int64_t BitMask::CountValidBits() const {
-  const Byte numBitsHB[16] = {0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4};
+  const std::array<Byte, 16> numBitsHB = {0, 1, 1, 2, 1, 2, 2, 3,
+                                          1, 2, 2, 3, 2, 3, 3, 4};
   const Byte* ptr = m_pBits;
   int64_t sum = 0;
   size_t i = Size();

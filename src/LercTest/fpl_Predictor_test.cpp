@@ -23,6 +23,8 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
+
 namespace lerc {
 namespace {
 
@@ -36,7 +38,7 @@ TEST(FplPredictorTest, MapsCodesDeltasAndMaxByteDeltas) {
     int int_delta;
     int max_byte_delta;
   };
-  constexpr PredictorCase kCases[] = {
+  constexpr std::array<PredictorCase, 4> kCases = {{
       {.type = PredictorType::PREDICTOR_NONE,
        .code = 0,
        .int_delta = 0,
@@ -53,7 +55,7 @@ TEST(FplPredictorTest, MapsCodesDeltasAndMaxByteDeltas) {
        .code = 255,
        .int_delta = 0,
        .max_byte_delta = 5},
-  };
+  }};
 
   for (const auto& tc : kCases) {
     EXPECT_EQ(tc.code, Predictor::getCode(tc.type));
@@ -73,7 +75,7 @@ TEST(FplPredictorTest, FromDeltaAndCrossCoversAllValidAndInvalidPairs) {
     bool cross;
     PredictorType expected;
   };
-  constexpr DeltaCrossCase kCases[] = {
+  constexpr std::array<DeltaCrossCase, 10> kCases = {{
       {.delta = -1,
        .cross = false,
        .expected = PredictorType::PREDICTOR_UNKNOWN},
@@ -94,7 +96,7 @@ TEST(FplPredictorTest, FromDeltaAndCrossCoversAllValidAndInvalidPairs) {
        .cross = false,
        .expected = PredictorType::PREDICTOR_UNKNOWN},
       {.delta = 3, .cross = true, .expected = PredictorType::PREDICTOR_UNKNOWN},
-  };
+  }};
 
   for (const auto& tc : kCases) {
     EXPECT_EQ(tc.expected, Predictor::fromDeltaAndCross(tc.delta, tc.cross))

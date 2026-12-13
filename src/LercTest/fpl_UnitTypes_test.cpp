@@ -50,7 +50,7 @@ TEST(FplUnitTypesTest, SizeTypeAndUnitCodeMapSupportedTypes) {
     UnitType expected_type;
     unsigned char expected_code;
   };
-  constexpr TypeMappingCase kCases[] = {
+  constexpr std::array<TypeMappingCase, 6> kCases = {{
       {.num_bytes = 1,
        .is_float = false,
        .expected_type = UnitType::UNIT_TYPE_BYTE,
@@ -75,7 +75,7 @@ TEST(FplUnitTypesTest, SizeTypeAndUnitCodeMapSupportedTypes) {
        .is_float = true,
        .expected_type = UnitType::UNIT_TYPE_DOUBLE,
        .expected_code = 6},
-  };
+  }};
 
   for (const auto& tc : kCases) {
     const UnitType got = UnitTypes::type(tc.num_bytes, tc.is_float);

@@ -29,7 +29,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <utility>
 #include <vector>
 
@@ -194,7 +193,7 @@ TEST(CntZImageTest, UntiledRleCntWithNonDivisibleTilingAndMaskedZ) {
   std::size_t rle_len = 0;
   const bool rle_ok =
       rle.compress(mask.Bits(), mask.Size(), &rle_raw, rle_len, false);
-  const std::unique_ptr<Byte[]> rle_owner(rle_raw);
+  const OwnedNewBytes rle_owner(rle_raw);
   ASSERT_TRUE(rle_ok);
 
   std::vector<Byte> blob;

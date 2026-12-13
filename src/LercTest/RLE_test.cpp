@@ -24,11 +24,11 @@
 
 #include <array>
 #include <cstddef>
-#include <memory>
 #include <numeric>
 #include <vector>
 
 #include "Defines.h"
+#include "lerc_test_util.h"
 
 namespace lerc {
 namespace {
@@ -36,16 +36,16 @@ namespace {
 using ::LercNS::Byte;
 using ::LercNS::RLE;
 
-[[nodiscard]] std::unique_ptr<Byte[]> CompressOwned(const Byte* arr,
-                                                    std::size_t num_bytes,
-                                                    std::size_t& out_size,
-                                                    bool verify = false) {
+[[nodiscard]] OwnedNewBytes CompressOwned(const Byte* arr,
+                                          std::size_t num_bytes,
+                                          std::size_t& out_size,
+                                          bool verify = false) {
   const RLE rle;
   Byte* raw_rle = nullptr;
   const bool ok = rle.compress(arr, num_bytes, &raw_rle, out_size, verify);
   // Arm ownership immediately: compress(..., verify=true) allocates before
   // verifying and leaves *arrRLE allocated if verification fails.
-  std::unique_ptr<Byte[]> owned(raw_rle);
+  OwnedNewBytes owned(raw_rle);
   if (!ok) {
     ADD_FAILURE() << "RLE::compress failed for num_bytes=" << num_bytes;
     return nullptr;
@@ -64,14 +64,14 @@ TEST(RleTest, InvalidInputsAndSingleByteReturnExpectedSizesAndFailures) {
   Byte* raw_rle = nullptr;
   std::size_t rle_size = 999;
   EXPECT_FALSE(rle.compress(nullptr, 4, &raw_rle, rle_size));
-  const std::unique_ptr<Byte[]> cleanup_null(raw_rle);
+  const OwnedNewBytes cleanup_null(raw_rle);
   raw_rle = nullptr;
   EXPECT_FALSE(rle.compress(&single, 0, &raw_rle, rle_size));
-  const std::unique_ptr<Byte[]> cleanup_zero(raw_rle);
+  const OwnedNewBytes cleanup_zero(raw_rle);
 
   // 2. Single-byte input encodes as 2B count + 1B literal + 2B EOF = 5B.
   EXPECT_EQ(5U, rle.computeNumBytesRLE(&single, 1));
-  const std::unique_ptr<Byte[]> owned_rle = CompressOwned(&single, 1, rle_size);
+  const OwnedNewBytes owned_rle = CompressOwned(&single, 1, rle_size);
   ASSERT_NE(nullptr, owned_rle);
   EXPECT_EQ(5U, rle_size);
 
@@ -79,10 +79,10 @@ TEST(RleTest, InvalidInputsAndSingleByteReturnExpectedSizesAndFailures) {
   std::size_t out_size = 0;
   const bool dec_ok =
       RLE::decompress(owned_rle.get(), rle_size, &raw_out, out_size);
-  const std::unique_ptr<Byte[]> owned_out(raw_out);
+  const OwnedNewBytes owned_out(raw_out);
   ASSERT_TRUE(dec_ok);
   EXPECT_EQ(1U, out_size);
-  EXPECT_EQ(single, owned_out[0]);
+  EXPECT_EQ(single, owned_out.get()[0]);
 }
 
 TEST(RleTest, MixedOddEvenAndShortRepeatRunsRoundTripWithVerify) {
@@ -99,7 +99,7 @@ TEST(RleTest, MixedOddEvenAndShortRepeatRunsRoundTripWithVerify) {
   const RLE rle;
   EXPECT_EQ(20U, rle.computeNumBytesRLE(input.data(), input.size()));
   std::size_t rle_size = 0;
-  const std::unique_ptr<Byte[]> owned_rle =
+  const OwnedNewBytes owned_rle =
       CompressOwned(input.data(), input.size(), rle_size, /*verify=*/true);
   ASSERT_NE(nullptr, owned_rle);
   EXPECT_EQ(20U, rle_size);
@@ -114,7 +114,7 @@ TEST(RleTest, MixedOddEvenAndShortRepeatRunsRoundTripWithVerify) {
 
   EXPECT_EQ(11U, rle.computeNumBytesRLE(even_ends.data(), even_ends.size()));
   std::size_t even_rle_size = 0;
-  const std::unique_ptr<Byte[]> owned_even_rle =
+  const OwnedNewBytes owned_even_rle =
       CompressOwned(even_ends.data(), even_ends.size(), even_rle_size);
   ASSERT_NE(nullptr, owned_even_rle);
   EXPECT_EQ(11U, even_rle_size);
@@ -123,7 +123,7 @@ TEST(RleTest, MixedOddEvenAndShortRepeatRunsRoundTripWithVerify) {
   std::size_t out_size = 0;
   const bool dec_ok =
       RLE::decompress(owned_even_rle.get(), even_rle_size, &raw_out, out_size);
-  const std::unique_ptr<Byte[]> owned_out(raw_out);
+  const OwnedNewBytes owned_out(raw_out);
   ASSERT_TRUE(dec_ok);
   ASSERT_EQ(even_ends.size(), out_size);
   EXPECT_EQ(std::vector<Byte>(owned_out.get(), owned_out.get() + out_size),
@@ -155,7 +155,7 @@ TEST(RleTest, SplitsOddAndEvenRunsExceedingMaxShortCounter) {
 
   EXPECT_EQ(32776U, rle.computeNumBytesRLE(odd_input.data(), odd_input.size()));
   std::size_t odd_rle_size = 0;
-  const std::unique_ptr<Byte[]> owned_odd_rle =
+  const OwnedNewBytes owned_odd_rle =
       CompressOwned(odd_input.data(), odd_input.size(), odd_rle_size);
   ASSERT_NE(nullptr, owned_odd_rle);
   EXPECT_EQ(32776U, odd_rle_size);
@@ -172,7 +172,7 @@ TEST(RleTest, SplitsOddAndEvenRunsExceedingMaxShortCounter) {
 
   EXPECT_EQ(8U, rle.computeNumBytesRLE(even_input.data(), even_input.size()));
   std::size_t even_rle_size = 0;
-  const std::unique_ptr<Byte[]> owned_even_rle =
+  const OwnedNewBytes owned_even_rle =
       CompressOwned(even_input.data(), even_input.size(), even_rle_size);
   ASSERT_NE(nullptr, owned_even_rle);
   EXPECT_EQ(8U, even_rle_size);
@@ -181,7 +181,7 @@ TEST(RleTest, SplitsOddAndEvenRunsExceedingMaxShortCounter) {
   std::size_t even_out_size = 0;
   const bool even_dec_ok = RLE::decompress(owned_even_rle.get(), even_rle_size,
                                            &raw_even_out, even_out_size);
-  const std::unique_ptr<Byte[]> owned_even_out(raw_even_out);
+  const OwnedNewBytes owned_even_out(raw_even_out);
   ASSERT_TRUE(even_dec_ok);
   ASSERT_EQ(kLongEvenLen, even_out_size);
   for (const auto& v : std::vector<Byte>(
@@ -193,7 +193,7 @@ TEST(RleTest, SplitsOddAndEvenRunsExceedingMaxShortCounter) {
 TEST(RleTest, DecompressRejectsInvalidStreamsTruncationsAndSmallBuffers) {
   const std::vector<Byte> sample = {10, 20, 20, 20, 20, 20, 20, 30, 40};
   std::size_t rle_size = 0;
-  const std::unique_ptr<Byte[]> owned_rle =
+  const OwnedNewBytes owned_rle =
       CompressOwned(sample.data(), sample.size(), rle_size);
   ASSERT_NE(nullptr, owned_rle);
 

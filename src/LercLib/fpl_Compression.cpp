@@ -26,10 +26,10 @@ Original coding 2021 Yuriy Yakimenko
 
 #include <assert.h>
 
+#include <array>
 #include <climits>
 #include <cmath>
 #include <cstdlib>
-#include <cstring>
 
 #include "Defines.h"
 #include "fpl_EsriHuffman.h"
@@ -82,9 +82,7 @@ size_t fpl_Compression::compress_buffer(const signed char* data, size_t size,
 
 long fpl_Compression::getEntropySize(const unsigned char* ptr,
                                      const size_t size) {
-  unsigned long table[256];
-
-  memset(table, 0, sizeof(table));
+  std::array<unsigned long, 256> table{};
 
   int total_count = 0;
 

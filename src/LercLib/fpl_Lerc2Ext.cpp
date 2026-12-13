@@ -28,6 +28,7 @@ Original coding 2021 Yuriy Yakimenko
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <climits>
 #include <cmath>
 #include <cstdlib>
@@ -315,10 +316,10 @@ void LosslessFPCompression::selectInitialLinearOrCrossDelta(
     size_t* stats) {
   std::vector<TestBlock> blocks;
 
-  size_t local_stats[3] = {0};
+  std::array<size_t, 3> local_stats = {0};
 
   if (stats == nullptr) {
-    stats = local_stats;
+    stats = local_stats.data();
   }
 
   generateListOfTestBlocks(iWidth, iHeight, blocks);
@@ -454,7 +455,7 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
     UnitTypes::doFloatTransform(reinterpret_cast<uint32_t*>(block_values),
                                 size);
 
-  size_t stats1[3] = {0};
+  std::array<size_t, 3> stats1 = {0};
 
   const int block_width = iCols;
   const int block_height = iRows;
@@ -474,11 +475,11 @@ bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
 
   selectInitialLinearOrCrossDelta(unit_type, copy, block_width, block_height,
                                   dummy_delta, dummy_cross,
-                                  test_first_byte_delta, stats1);
+                                  test_first_byte_delta, stats1.data());
 
   free(copy);
 
-  const size_t min_index = getMinIndex<size_t>(stats1, 3);
+  const size_t min_index = getMinIndex<size_t>(stats1.data(), stats1.size());
 
   PredictorType predictor = PREDICTOR_NONE;
 

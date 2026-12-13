@@ -252,8 +252,8 @@ TEST(HuffmanTest, ReadCodeTablePushAndDecodeRejectMalformedInputs) {
 
   auto make_header = [](int ver, int size, int i0, int i1) {
     std::array<Byte, 24> buf{};
-    const int hdr[4] = {ver, size, i0, i1};
-    std::memcpy(buf.data(), hdr, sizeof(hdr));
+    const std::array<int, 4> hdr = {ver, size, i0, i1};
+    std::memcpy(buf.data(), hdr.data(), sizeof(hdr));
     return buf;
   };
 

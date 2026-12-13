@@ -39,6 +39,16 @@ using OwnedMallocBytes = std::unique_ptr<unsigned char, FreeDeleter>;
 using OwnedMallocChars = std::unique_ptr<char, FreeDeleter>;
 using OwnedMallocSignedChars = std::unique_ptr<signed char, FreeDeleter>;
 
+// Deleter for new[] buffers allocated inside LercLib (such as RLE::compress
+// and RLE::decompress) without using C-array types like std::unique_ptr<T[]>.
+template <typename T>
+struct ArrayDeleteDeleter {
+  void operator()(T* ptr) const noexcept { delete[] ptr; }
+};
+
+using OwnedNewBytes =
+    std::unique_ptr<unsigned char, ArrayDeleteDeleter<unsigned char>>;
+
 template <typename T>
 inline void AppendPod(std::vector<unsigned char>& out, const T& val) {
   const auto* bytes = reinterpret_cast<const unsigned char*>(&val);

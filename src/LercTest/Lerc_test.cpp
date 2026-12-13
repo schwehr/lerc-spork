@@ -30,7 +30,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
-#include <memory>
 #include <type_traits>
 #include <vector>
 
@@ -239,7 +238,7 @@ std::vector<Byte> BuildSynthesizedTwoBandLerc1Blob() {
   std::size_t rle_len = 0;
   const bool compressed =
       rle.compress(mask.Bits(), mask.Size(), &rle_raw, rle_len, false);
-  const std::unique_ptr<Byte[]> rle_owner(rle_raw);
+  const OwnedNewBytes rle_owner(rle_raw);
   EXPECT_TRUE(compressed);
   if (!compressed) {
     return {};

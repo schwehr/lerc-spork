@@ -23,6 +23,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <span>
 #include <utility>
@@ -223,16 +224,18 @@ TEST(FplEsriHuffmanTest, PackBitsHelpersCoverMaxRunSplitsPreallocAndFailures) {
 
   // Bounds overflow checks inside decodePackBits (literal and repeat counts).
   unsigned char* raw_bad = nullptr;
-  const unsigned char literal_overflow[] = {3, 1, 2, 3, 4};  // 4 bytes
-  const bool lit_ok =
-      decodePackBits(literal_overflow, sizeof(literal_overflow), 2, &raw_bad);
+  const std::array<unsigned char, 5> literal_overflow = {3, 1, 2, 3,
+                                                         4};  // 4 bytes
+  const bool lit_ok = decodePackBits(literal_overflow.data(),
+                                     literal_overflow.size(), 2, &raw_bad);
   const OwnedMallocBytes bad_guard1(raw_bad);
   EXPECT_FALSE(lit_ok);
 
   raw_bad = nullptr;
-  const unsigned char repeat_overflow[] = {130, 0xAA};  // 4 repeated bytes
-  const bool rep_ok =
-      decodePackBits(repeat_overflow, sizeof(repeat_overflow), 2, &raw_bad);
+  const std::array<unsigned char, 2> repeat_overflow = {
+      130, 0xAA};  // 4 repeated bytes
+  const bool rep_ok = decodePackBits(repeat_overflow.data(),
+                                     repeat_overflow.size(), 2, &raw_bad);
   const OwnedMallocBytes bad_guard2(raw_bad);
   EXPECT_FALSE(rep_ok);
 }
