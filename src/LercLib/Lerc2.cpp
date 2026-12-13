@@ -2066,7 +2066,7 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
         }
       }
     } else {
-      size_t maxElementCount = size_t(i1 - i0) * (j1 - j0);
+      size_t maxElementCount = static_cast<size_t>(i1 - i0) * (j1 - j0);
       if (!m_bitStuffer2.Decode(&ptr, nBytesRemaining, bufferVec,
                                 maxElementCount, hd.version))
         return false;
