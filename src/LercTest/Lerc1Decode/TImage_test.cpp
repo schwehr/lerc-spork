@@ -149,9 +149,16 @@ TEST(TImageTest, CopyAssignSelfAssignEmptyAssignAndEquality) {
   EXPECT_FALSE(copy_constructed == src);
   EXPECT_TRUE(copy_constructed != src);
 
+  const Image& base_src = src;
+  const Image& base_copy = copy_constructed;
+  EXPECT_FALSE(base_copy == base_src);
+  EXPECT_TRUE(base_copy != base_src);
+
   // 3. Copy assignment copies pixel payload back and restores equality.
   copy_constructed = src;
   EXPECT_TRUE(copy_constructed == src);
+  EXPECT_TRUE(base_copy == base_src);
+  EXPECT_FALSE(base_copy != base_src);
 
   // 4. Self-assignment (via reference alias) is a safe no-op.
   const ConcreteImage<CntZ, Image::CNT_Z>& src_alias = src;

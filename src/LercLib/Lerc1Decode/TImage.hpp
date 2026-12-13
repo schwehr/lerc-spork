@@ -78,8 +78,7 @@ class TImage : public Image {
   Element* getData() { return data_; }
 
   /// compare
-  bool operator==(const Image& img) const;
-  bool operator!=(const Image& img) const { return !operator==(img); };
+  bool operator==(const Image& img) const override;
 
  protected:
   Element* data_;
