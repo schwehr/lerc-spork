@@ -1,8 +1,8 @@
 
 #include <algorithm>
-#include <cfloat>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -17,6 +17,12 @@ using namespace std::chrono;
 // #define TestLegacyData
 // #define DumpDecodedTiles
 // #define CompareAgainstDumpedTiles
+
+#ifdef TestLegacyData
+#include <string>
+#else
+#include <cfloat>
+#endif
 
 typedef unsigned char Byte;  // convenience
 typedef unsigned int uint32;

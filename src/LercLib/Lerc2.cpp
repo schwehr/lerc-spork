@@ -24,8 +24,15 @@ Contributors:   Thomas Maurer
 
 #include "Lerc2.h"
 
+#include <algorithm>
 #include <climits>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <typeinfo>
+#include <utility>
+#include <vector>
 
 #include "Defines.h"
 #include "Huffman.h"

@@ -29,6 +29,8 @@ Original coding 2021 Yuriy Yakimenko
 
 #include <cstring>
 
+#include "Defines.h"
+
 USING_NAMESPACE_LERC
 
 #define FLT_TYPES_ONLY  // comment out this define to enable all types

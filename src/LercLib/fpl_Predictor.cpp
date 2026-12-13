@@ -24,6 +24,8 @@ Original coding 2021 Yuriy Yakimenko
 
 #include "fpl_Predictor.h"
 
+#include "Defines.h"
+
 USING_NAMESPACE_LERC
 
 int Predictor::getMaxByteDelta(const PredictorType p) {

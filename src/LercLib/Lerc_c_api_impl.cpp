@@ -21,6 +21,9 @@ http://github.com/Esri/lerc/
 Contributors:  Thomas Maurer
 */
 
+#include <cstddef>
+#include <cstring>
+
 #include "Defines.h"
 #include "Lerc.h"
 #include "include/Lerc_c_api.h"

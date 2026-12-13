@@ -28,8 +28,11 @@ Contributors:  Thomas Maurer
 #include <cstring>
 
 #include "../BitMask.h"
+#include "../Defines.h"
 #include "../RLE.h"
 #include "BitStuffer.h"
+#include "Image.h"
+#include "TImage.hpp"
 
 using namespace std;
 using namespace LercNS;

@@ -23,6 +23,9 @@ Contributors:  Thomas Maurer
 
 #include "BitMask.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <new>
 
 #include "Defines.h"

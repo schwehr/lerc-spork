@@ -30,9 +30,15 @@ Original coding 2021 Yuriy Yakimenko
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <utility>
+#include <vector>
 
+#include "Defines.h"
 #include "fpl_Compression.h"
+#include "fpl_Predictor.h"
+#include "fpl_UnitTypes.h"
 
 USING_NAMESPACE_LERC
 

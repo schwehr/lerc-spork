@@ -24,16 +24,24 @@ Contributors:  Thomas Maurer
 #include "Lerc.h"
 
 #include <algorithm>
+#include <cfloat>
+#include <climits>
+#include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <functional>
-#include <limits>
 #include <typeinfo>
+#include <utility>
+#include <vector>
 
+#include "BitMask.h"
 #include "Defines.h"
 #include "Lerc2.h"
+#include "include/Lerc_types.h"
 
 #ifdef HAVE_LERC1_DECODE
 #include "Lerc1Decode/CntZImage.h"
+#include "Lerc1Decode/TImage.hpp"
 #endif
 
 using namespace std;

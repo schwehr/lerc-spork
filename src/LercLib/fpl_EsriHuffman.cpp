@@ -31,7 +31,10 @@ Original coding 2021 Yuriy Yakimenko
 #include <climits>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
+#include <vector>
 
+#include "Defines.h"
 #include "Huffman.h"
 
 USING_NAMESPACE_LERC

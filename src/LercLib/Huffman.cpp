@@ -25,7 +25,14 @@ Contributors:  Thomas Maurer
 
 #include <algorithm>
 #include <climits>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <exception>
+#include <functional>
 #include <queue>
+#include <utility>
+#include <vector>
 
 #include "BitStuffer2.h"
 #include "Defines.h"

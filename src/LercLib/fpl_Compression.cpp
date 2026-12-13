@@ -31,6 +31,7 @@ Original coding 2021 Yuriy Yakimenko
 #include <cstdlib>
 #include <cstring>
 
+#include "Defines.h"
 #include "fpl_EsriHuffman.h"
 
 USING_NAMESPACE_LERC

@@ -25,6 +25,10 @@ Contributors:  Thomas Maurer
 
 #include <cstdint>
 #include <cstring>
+#include <exception>
+#include <vector>
+
+#include "../Defines.h"
 
 using namespace std;
 using namespace LercNS;
