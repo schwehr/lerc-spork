@@ -17,7 +17,7 @@ Checks:
   - 'portability-*'
   - 'readability-*'
 
-  # --- Existing failure suppressions for src/LercLib/ (81 checks) ---
+  # --- Existing failure suppressions for src/LercLib/ (80 checks) ---
   # Bugprone & Static Analyzer (11)
   - '-bugprone-assignment-in-if-condition'                   # lib: 5, test: 7
   - '-bugprone-branch-clone'                               # lib: 8, test: 0
@@ -90,13 +90,12 @@ Checks:
   - '-performance-enum-size'                               # lib: 13, test: 1
   - '-portability-avoid-pragma-once'                       # lib: 2, test: 0
 
-  # Readability (19)
+  # Readability (18)
   - '-readability-avoid-const-params-in-decls'             # lib: 40, test: 0
   - '-readability-avoid-nested-conditional-operator'       # lib: 11, test: 6
   - '-readability-braces-around-statements'                # lib: 818, test: 42
   - '-readability-container-data-pointer'                  # lib: 47, test: 4
   - '-readability-convert-member-functions-to-static'      # lib: 1, test: 0
-  - '-readability-else-after-return'                       # lib: 11, test: 0
   - '-readability-function-cognitive-complexity'           # lib: 35, test: 64
   - '-readability-identifier-length'                       # lib: 397, test: 202
   - '-readability-implicit-bool-conversion'                # lib: 163, test: 30

@@ -170,18 +170,16 @@ size_t UnitTypes::size(const UnitType type) {
 /////////////////////////////////////////////////////////
 
 UnitType UnitTypes::type(int iBytes, bool bFloatType) {
-  if (iBytes == 1)
-    return UNIT_TYPE_BYTE;
+  if (iBytes == 1) return UNIT_TYPE_BYTE;
 
-  else if (iBytes == 2)
-    return UNIT_TYPE_SHORT;
+  if (iBytes == 2) return UNIT_TYPE_SHORT;
 
-  else if (iBytes == 4) {
+  if (iBytes == 4) {
     if (bFloatType) return UNIT_TYPE_FLOAT;
     return UNIT_TYPE_LONG;
   }
 
-  else if (iBytes == 8) {
+  if (iBytes == 8) {
     if (bFloatType) return UNIT_TYPE_DOUBLE;
 
     return UNIT_TYPE_64_BIT;

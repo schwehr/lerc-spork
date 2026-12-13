@@ -495,27 +495,27 @@ inline int Lerc2::NumBytesTile(
       (maxZError > 0 &&
        (maxVal = ComputeMaxVal(zMin, zMax, maxZError)) > m_maxValToQuantize)) {
     return nBytesRaw;
-  } else {
-    DataType dtReduced;
-    ReduceDataType(zMin, dtZ, dtReduced);
-    int nBytes = 1 + GetDataTypeSize(dtReduced);
-
-    unsigned int maxElem = static_cast<unsigned int>(maxVal + 0.5);
-    if (maxElem > 0) {
-      nBytes +=
-          (!tryLut)
-              ? BitStuffer2::ComputeNumBytesNeededSimple(numValidPixel, maxElem)
-              : BitStuffer2::ComputeNumBytesNeededLut(sortedQuantVec, tryLut);
-    }
-
-    if (nBytes < nBytesRaw)
-      blockEncodeMode =
-          (!tryLut || maxElem == 0) ? BEM_BitStuffSimple : BEM_BitStuffLUT;
-    else
-      nBytes = nBytesRaw;
-
-    return nBytes;
   }
+
+  DataType dtReduced;
+  ReduceDataType(zMin, dtZ, dtReduced);
+  int nBytes = 1 + GetDataTypeSize(dtReduced);
+
+  unsigned int maxElem = static_cast<unsigned int>(maxVal + 0.5);
+  if (maxElem > 0) {
+    nBytes +=
+        (!tryLut)
+            ? BitStuffer2::ComputeNumBytesNeededSimple(numValidPixel, maxElem)
+            : BitStuffer2::ComputeNumBytesNeededLut(sortedQuantVec, tryLut);
+  }
+
+  if (nBytes < nBytesRaw)
+    blockEncodeMode =
+        (!tryLut || maxElem == 0) ? BEM_BitStuffSimple : BEM_BitStuffLUT;
+  else
+    nBytes = nBytesRaw;
+
+  return nBytes;
 }
 
 // -------------------------------------------------------------------------- ;

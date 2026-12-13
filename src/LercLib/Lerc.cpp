@@ -430,12 +430,10 @@ ErrCode Lerc::ComputeCompressedSizeTempl(
       return EncodeInternal_v5(pData, version, nDepth, nCols, nRows, nBands,
                                nMasks, pValidBytes, maxZErr, numBytesNeeded,
                                nullptr, 0, numBytesWritten);
-    } else {
-      return EncodeInternal(pData, version, nDepth, nCols, nRows, nBands,
-                            nMasks, pValidBytes, maxZErr, numBytesNeeded,
-                            nullptr, 0, numBytesWritten, pUsesNoData,
-                            noDataValues);
     }
+    return EncodeInternal(pData, version, nDepth, nCols, nRows, nBands, nMasks,
+                          pValidBytes, maxZErr, numBytesNeeded, nullptr, 0,
+                          numBytesWritten, pUsesNoData, noDataValues);
   } catch (...)  // catch any throw that might happen below here
   {
     return ErrCode::Failed;
@@ -478,12 +476,11 @@ ErrCode Lerc::EncodeTempl(const T* pData, int version, int nDepth, int nCols,
       return EncodeInternal_v5(pData, version, nDepth, nCols, nRows, nBands,
                                nMasks, pValidBytes, maxZErr, numBytesNeeded,
                                pBuffer, numBytesBuffer, numBytesWritten);
-    } else {
-      return EncodeInternal(pData, version, nDepth, nCols, nRows, nBands,
-                            nMasks, pValidBytes, maxZErr, numBytesNeeded,
-                            pBuffer, numBytesBuffer, numBytesWritten,
-                            pUsesNoData, noDataValues);
     }
+    return EncodeInternal(pData, version, nDepth, nCols, nRows, nBands, nMasks,
+                          pValidBytes, maxZErr, numBytesNeeded, pBuffer,
+                          numBytesBuffer, numBytesWritten, pUsesNoData,
+                          noDataValues);
   } catch (...)  // catch any throw that might happen below here
   {
     return ErrCode::Failed;
@@ -1106,10 +1103,8 @@ bool Lerc::MasksDiffer(const Byte* p0, const Byte* p1, size_t n) {
 
   if (!p0)                    // means all valid
     return memchr(p1, 0, n);  // any invalid?
-  else if (!p1)
-    return memchr(p0, 0, n);
-  else
-    return memcmp(p0, p1, n);
+  if (!p1) return memchr(p0, 0, n);
+  return memcmp(p0, p1, n);
 }
 
 // -------------------------------------------------------------------------- ;

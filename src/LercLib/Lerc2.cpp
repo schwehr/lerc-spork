@@ -635,15 +635,15 @@ bool Lerc2::Decode(const Byte** ppByte, size_t& nBytesRemaining, T* arr,
           if (m_imageEncodeMode == IEM_DeltaHuffman ||
               (m_headerInfo.version >= 4 && m_imageEncodeMode == IEM_Huffman))
             return DecodeHuffman(ppByte, nBytesRemaining, arr);  // done.
-          else
-            return false;
-        } else if (m_headerInfo.TryHuffmanFlt() &&
-                   m_imageEncodeMode == IEM_DeltaDeltaHuffman) {
+          return false;
+        }
+        if (m_headerInfo.TryHuffmanFlt() &&
+            m_imageEncodeMode == IEM_DeltaDeltaHuffman) {
           return LosslessFPCompression::DecodeHuffmanFlt(
               ppByte, nBytesRemaining, arr, (m_headerInfo.dt == DT_Double),
               m_headerInfo.nCols, m_headerInfo.nRows, m_headerInfo.nDepth);
-        } else
-          return false;
+        }
+        return false;
       }
     }
 
@@ -2004,7 +2004,7 @@ bool Lerc2::ReadTile(const Byte** ppByte, size_t& nBytesRemainingInOut, T* data,
     return true;
   }
 
-  else if (comprFlag == 0)  // read z's binary uncompressed
+  if (comprFlag == 0)  // read z's binary uncompressed
   {
     if (bDiffEnc) return false;  // doesn't make sense, should not happen
 
@@ -2147,28 +2147,17 @@ template <class T>
 Lerc2::DataType Lerc2::GetDataType(T z) {
   const std::type_info& ti = typeid(z);
 
-  if (ti == typeid(signed char))
-    return DT_Char;
-  else if (ti == typeid(Byte))
-    return DT_Byte;
-  else if (ti == typeid(short))
-    return DT_Short;
-  else if (ti == typeid(unsigned short))
-    return DT_UShort;
-  else if (ti == typeid(int) && sizeof(int) == 4)
-    return DT_Int;
-  else if (ti == typeid(long) && sizeof(long) == 4)
-    return DT_Int;
-  else if (ti == typeid(unsigned int) && sizeof(unsigned int) == 4)
-    return DT_UInt;
-  else if (ti == typeid(unsigned long) && sizeof(unsigned long) == 4)
-    return DT_UInt;
-  else if (ti == typeid(float))
-    return DT_Float;
-  else if (ti == typeid(double))
-    return DT_Double;
-  else
-    return DT_Undefined;
+  if (ti == typeid(signed char)) return DT_Char;
+  if (ti == typeid(Byte)) return DT_Byte;
+  if (ti == typeid(short)) return DT_Short;
+  if (ti == typeid(unsigned short)) return DT_UShort;
+  if (ti == typeid(int) && sizeof(int) == 4) return DT_Int;
+  if (ti == typeid(long) && sizeof(long) == 4) return DT_Int;
+  if (ti == typeid(unsigned int) && sizeof(unsigned int) == 4) return DT_UInt;
+  if (ti == typeid(unsigned long) && sizeof(unsigned long) == 4) return DT_UInt;
+  if (ti == typeid(float)) return DT_Float;
+  if (ti == typeid(double)) return DT_Double;
+  return DT_Undefined;
 }
 
 // -------------------------------------------------------------------------- ;

@@ -62,13 +62,11 @@ int Predictor::getIntDelta(const PredictorType p) {
 }
 
 PredictorType Predictor::fromDeltaAndCross(int delta, bool cross) {
-  if (delta < 0)
-    return PREDICTOR_UNKNOWN;
+  if (delta < 0) return PREDICTOR_UNKNOWN;
 
-  else if (delta == 0)
-    return PREDICTOR_NONE;
+  if (delta == 0) return PREDICTOR_NONE;
 
-  else if (!cross) {
+  if (!cross) {
     if (delta == 1) return PREDICTOR_DELTA1;
   } else {
     if (delta == 2) return PREDICTOR_ROWS_COLS;

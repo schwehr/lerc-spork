@@ -410,9 +410,8 @@ bool LosslessFPCompression::ComputeHuffmanCodesFlt(const void* input,
       m_data_slice->m_buffers.clear();
     }
     return ComputeHuffmanCodesFltSlice(input, bIsDouble, iCols, iRows);
-  } else {
-    return ComputeHuffmanCodesFltSlice(input, bIsDouble, iDepth, iCols * iRows);
   }
+  return ComputeHuffmanCodesFltSlice(input, bIsDouble, iDepth, iCols * iRows);
 }
 
 bool LosslessFPCompression::ComputeHuffmanCodesFltSlice(const void* pInput,
@@ -680,13 +679,12 @@ bool LosslessFPCompression::DecodeHuffmanFlt(const unsigned char** ppByte,
   if (iDepth == 1) {
     return DecodeHuffmanFltSlice(ppByte, nBytesRemainingInOut, pData, bIsDouble,
                                  iWidth, iHeight);
-  } else {
-    if (static_cast<size_t>(iWidth) * iHeight >= static_cast<size_t>(INT_MAX))
-      return false;
-
-    return DecodeHuffmanFltSlice(ppByte, nBytesRemainingInOut, pData, bIsDouble,
-                                 iDepth, iWidth * iHeight);
   }
+  if (static_cast<size_t>(iWidth) * iHeight >= static_cast<size_t>(INT_MAX))
+    return false;
+
+  return DecodeHuffmanFltSlice(ppByte, nBytesRemainingInOut, pData, bIsDouble,
+                               iDepth, iWidth * iHeight);
 }
 
 bool LosslessFPCompression::DecodeHuffmanFltSlice(const unsigned char** ppByte,
