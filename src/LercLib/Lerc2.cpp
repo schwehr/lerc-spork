@@ -778,7 +778,7 @@ bool Lerc2::ReadHeader(const Byte** ppByte, size_t& nBytesRemainingInOut,
 
   hd.RawInit();
 
-  if (nBytesRemaining < keyLen || memcmp(ptr, fileKey.c_str(), keyLen))
+  if (nBytesRemaining < keyLen || memcmp(ptr, fileKey.c_str(), keyLen) != 0)
     return false;
 
   ptr += keyLen;
