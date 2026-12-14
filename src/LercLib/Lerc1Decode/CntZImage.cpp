@@ -25,6 +25,7 @@ Contributors:  Thomas Maurer
 
 #include <algorithm>
 #include <climits>
+#include <cstddef>
 #include <cstring>
 
 #include "../BitMask.h"
@@ -282,7 +283,7 @@ bool CntZImage::readCntTile(const Byte** ppByte, size_t& nBytesRemaining,
     const CntZ cz1 = (comprFlag == 3) ? cz1m : cz1p;
 
     for (int i = i0; i < i1; i++) {
-      CntZ* dstPtr = getData() + (i * width_) + j0;
+      CntZ* dstPtr = getData() + (static_cast<ptrdiff_t>(i) * width_) + j0;
       for (int j = j0; j < j1; j++) {
         *dstPtr = cz1;
         ++dstPtr;
@@ -300,7 +301,7 @@ bool CntZImage::readCntTile(const Byte** ppByte, size_t& nBytesRemaining,
 
     // read cnt's as flt arr uncompressed
     for (int i = i0; i < i1; i++) {
-      CntZ* dstPtr = getData() + (i * width_) + j0;
+      CntZ* dstPtr = getData() + (static_cast<ptrdiff_t>(i) * width_) + j0;
       for (int j = j0; j < j1; j++) {
         memcpy(&dstPtr->cnt, ptr, 4);
         ptr += 4;
@@ -330,7 +331,7 @@ bool CntZImage::readCntTile(const Byte** ppByte, size_t& nBytesRemaining,
     const unsigned int* srcPtr = &m_tmpDataVec[0];
 
     for (int i = i0; i < i1; i++) {
-      CntZ* dstPtr = getData() + (i * width_) + j0;
+      CntZ* dstPtr = getData() + (static_cast<ptrdiff_t>(i) * width_) + j0;
       for (int j = j0; j < j1; j++) {
         dstPtr->cnt = offset + static_cast<float>(*srcPtr++);
         dstPtr++;
@@ -362,7 +363,7 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
       2)  // entire zTile is constant 0 (if valid or invalid doesn't matter)
   {
     for (int i = i0; i < i1; i++) {
-      CntZ* dstPtr = getData() + (i * width_) + j0;
+      CntZ* dstPtr = getData() + (static_cast<ptrdiff_t>(i) * width_) + j0;
       for (int j = j0; j < j1; j++) {
         if (dstPtr->cnt > 0) dstPtr->z = 0;
         dstPtr++;
@@ -378,7 +379,7 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
   if (comprFlag == 0) {
     // read z's as flt arr uncompressed
     for (int i = i0; i < i1; i++) {
-      CntZ* dstPtr = getData() + (i * width_) + j0;
+      CntZ* dstPtr = getData() + (static_cast<ptrdiff_t>(i) * width_) + j0;
       for (int j = j0; j < j1; j++) {
         if (dstPtr->cnt > 0) {
           if (nBytesRemaining < 4) return false;
@@ -405,7 +406,7 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
 
     if (comprFlag == 3) {
       for (int i = i0; i < i1; i++) {
-        CntZ* dstPtr = getData() + (i * width_) + j0;
+        CntZ* dstPtr = getData() + (static_cast<ptrdiff_t>(i) * width_) + j0;
         for (int j = j0; j < j1; j++) {
           if (dstPtr->cnt > 0) dstPtr->z = offset;
           dstPtr++;
@@ -424,7 +425,7 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
         if (nElemLeft != maxNumPixel) return false;
 
         for (int i = i0; i < i1; i++) {
-          CntZ* dstPtr = getData() + (i * width_) + j0;
+          CntZ* dstPtr = getData() + (static_cast<ptrdiff_t>(i) * width_) + j0;
           for (int j = j0; j < j1; j++) {
             const float z = static_cast<float>(offset + (*srcPtr++ * invScale));
             dstPtr->z =
@@ -434,7 +435,7 @@ bool CntZImage::readZTile(const Byte** ppByte, size_t& nBytesRemaining, int i0,
         }
       } else {
         for (int i = i0; i < i1; i++) {
-          CntZ* dstPtr = getData() + (i * width_) + j0;
+          CntZ* dstPtr = getData() + (static_cast<ptrdiff_t>(i) * width_) + j0;
           for (int j = j0; j < j1; j++) {
             if (dstPtr->cnt > 0) {
               if (!nElemLeft--) return false;

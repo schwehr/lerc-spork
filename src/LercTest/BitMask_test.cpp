@@ -107,7 +107,7 @@ TEST(BitMaskTest, ConstructorAndSetSizeZeroInitializeBits) {
   ASSERT_TRUE(constructed.SetSize(7, 5));
   ASSERT_NE(nullptr, constructed.Bits());
   EXPECT_EQ(0, constructed.CountValidBits());
-  for (int64_t k = 0; k < 7 * 5; ++k) {
+  for (int64_t k = 0; k < int64_t{7} * 5; ++k) {
     EXPECT_EQ(0, constructed.IsValid(k));
   }
 }

@@ -1138,9 +1138,11 @@ ErrCode Lerc::GetRanges(const Byte* pLercBlob, unsigned int numBytesBlob,
                                   // noData (to be fixed in next codec version)
 
     // read header, mask, ranges, and copy them out
+    const size_t bandOffset =
+        static_cast<size_t>(iBand) * static_cast<size_t>(nDepth);
     Lerc2 lerc2;
-    if (!lerc2.GetRanges(pLercBlob, numBytesBlob, &pMins[iBand * nDepth],
-                         &pMaxs[iBand * nDepth]))
+    if (!lerc2.GetRanges(pLercBlob, numBytesBlob, &pMins[bandOffset],
+                         &pMaxs[bandOffset]))
       return ErrCode::Failed;
   }
 

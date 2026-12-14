@@ -289,7 +289,7 @@ TEST(Lerc2Test, Version2MaskedTileAlignedAndCorruptBufferVecGuard) {
   mask.SetAllValid();
   mask.SetInvalid(0, 0);
 
-  std::vector<int> src(kRows * kCols);
+  std::vector<int> src(static_cast<std::size_t>(kRows) * kCols);
   for (int i = 0; i < kRows * kCols; ++i) {
     // Pixel 0 is masked invalid, so zMin = 11 fits in Byte (1B); 15 elements
     // pack at 4 bits each.
@@ -423,7 +423,7 @@ TEST(Lerc2Test, EmptyConstMultiDepthConstAndUnencodedMask) {
     BitMask mask(6, 6);
     mask.SetAllValid();
     mask.SetInvalid(2, 2);
-    std::vector<int> src(36 * 3);
+    std::vector<int> src(std::size_t{36} * 3);
     for (int k = 0; k < 36; ++k) {
       src[(k * 3) + 0] = 5;
       src[(k * 3) + 1] = 100;
@@ -447,7 +447,7 @@ TEST(Lerc2Test, EmptyConstMultiDepthConstAndUnencodedMask) {
     EXPECT_DOUBLE_EQ(100.0, maxs[1]);
     EXPECT_DOUBLE_EQ(-20.0, maxs[2]);
 
-    std::vector<int> dst(36 * 3, -999);
+    std::vector<int> dst(std::size_t{36} * 3, -999);
     ASSERT_TRUE(DecodeBlob(blob, dst.data()));
     EXPECT_EQ(5, dst[0]);
     EXPECT_EQ(100, dst[1]);
@@ -469,7 +469,7 @@ TEST(Lerc2Test, HuffmanEightBitOrigDeltaMaskedAndMultiDepth) {
       mask.SetInvalid(10, 10);
     }
 
-    std::vector<Byte> src(kRows * kCols * 3, 7);
+    std::vector<Byte> src(static_cast<std::size_t>(kRows) * kCols * 3, 7);
     for (int i = 0; i < kRows * kCols * 3; i += 29) {
       src[i] = static_cast<Byte>((i * 53) % 250);
     }
@@ -503,7 +503,7 @@ TEST(Lerc2Test, HuffmanEightBitOrigDeltaMaskedAndMultiDepth) {
         mask.SetInvalid(12, 12);
       }
 
-      std::vector<signed char> src(kRows * kCols);
+      std::vector<signed char> src(static_cast<std::size_t>(kRows) * kCols);
       for (int i = 0; i < kRows; ++i) {
         for (int j = 0; j < kCols; ++j) {
           src[(i * kCols) + j] =
@@ -534,8 +534,8 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
   {
     constexpr int kRows = 32;
     constexpr int kCols = 32;
-    std::vector<float> src_f(kRows * kCols);
-    std::vector<double> src_d(kRows * kCols * 2);
+    std::vector<float> src_f(static_cast<std::size_t>(kRows) * kCols);
+    std::vector<double> src_d(static_cast<std::size_t>(kRows) * kCols * 2);
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
         const int idx = (i * kCols) + j;
@@ -576,8 +576,9 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     BitMask mask(kCols, kRows);
     mask.SetAllValid();
     mask.SetInvalid(0, 0);
-    const std::vector<double> src = MakeHighEntropyDoubles(
-        kRows * kCols, 0x9E3779B97F4A7C15ULL, 1.1234567890123);
+    const std::vector<double> src =
+        MakeHighEntropyDoubles(static_cast<std::size_t>(kRows) * kCols,
+                               0x9E3779B97F4A7C15ULL, 1.1234567890123);
 
     Lerc2 enc(1, kCols, kRows, mask.Bits());
     ASSERT_TRUE(enc.SetEncoderToOldVersion(5));
@@ -609,7 +610,7 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     mask.SetValid(0, 8);
     mask.SetValid(0, 9);
 
-    std::vector<Byte> src(kRows * kCols, 0);
+    std::vector<Byte> src(static_cast<std::size_t>(kRows) * kCols, 0);
     src[(0 * kCols) + 8] = 17;
     src[(0 * kCols) + 9] = 240;
 
@@ -636,7 +637,7 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     constexpr int kCols = 16;
     BitMask mask(kCols, kRows);
     mask.SetAllInvalid();
-    std::vector<int> src(kRows * kCols, 0);
+    std::vector<int> src(static_cast<std::size_t>(kRows) * kCols, 0);
     for (int i = 0; i < 8; ++i) {
       for (int j = 8; j < 16; ++j) {
         mask.SetValid(i, j);
@@ -660,7 +661,7 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
     constexpr int kRows = 4;
     constexpr int kCols = 4;
     constexpr int kDepth = 2;
-    std::vector<int> src(kRows * kCols * kDepth);
+    std::vector<int> src(static_cast<std::size_t>(kRows) * kCols * kDepth);
     for (int k = 0; k < kRows * kCols; ++k) {
       src[(k * 2) + 0] = 5;
       src[(k * 2) + 1] = 19;
@@ -677,7 +678,7 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
   {
     constexpr int kRows = 16;
     constexpr int kCols = 16;
-    std::vector<unsigned int> src(kRows * kCols, 100);
+    std::vector<unsigned int> src(static_cast<std::size_t>(kRows) * kCols, 100);
     src[(0 * kCols) + 1] = 1000000;
     src[(2 * kCols) + 3] = 2000000;
     src[(9 * kCols) + 9] = 3000000;
@@ -694,7 +695,7 @@ TEST(Lerc2Test, LosslessFloatHuffmanOneSweepRawBinaryLutAndLargeBlock) {
   {
     constexpr int kRows = 32;
     constexpr int kCols = 32;
-    std::vector<std::uint16_t> src(kRows * kCols, 10);
+    std::vector<std::uint16_t> src(static_cast<std::size_t>(kRows) * kCols, 10);
     // Gentle 16x16 plateaus -> < 1.5 bpp -> microBlockSize doubles to 16.
     for (int i = 16; i < 32; ++i) {
       for (int j = 0; j < 16; ++j) {
@@ -733,7 +734,7 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
     mask.SetAllValid();
     mask.SetInvalid(0, 0);
 
-    std::vector<int> src(kRows * kCols * kDepth, 0);
+    std::vector<int> src(static_cast<std::size_t>(kRows) * kCols * kDepth, 0);
     for (int k = 0; k < kRows * kCols; ++k) {
       const int v0 = 1000 + (k * 7);
       src[(k * kDepth) + 0] = v0;
@@ -762,7 +763,8 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
     constexpr int kRows = 8;
     constexpr int kCols = 8;
     constexpr int kDepth = 3;
-    std::vector<std::int16_t> src(kRows * kCols * kDepth, 0);
+    std::vector<std::int16_t> src(
+        static_cast<std::size_t>(kRows) * kCols * kDepth, 0);
     for (int k = 0; k < kRows * kCols; ++k) {
       const std::int16_t v0 = static_cast<std::int16_t>(100 + (k * 3));
       src[(k * kDepth) + 0] = v0;
@@ -787,7 +789,7 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
     constexpr int kRows = 8;
     constexpr int kCols = 16;
     constexpr int kDepth = 2;
-    std::vector<int> src(kRows * kCols * kDepth, 0);
+    std::vector<int> src(static_cast<std::size_t>(kRows) * kCols * kDepth, 0);
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
         const int k = (i * kCols) + j;
@@ -812,7 +814,8 @@ TEST(Lerc2Test, DiffSliceEncodingAndOverflowFallback) {
     constexpr int kRows = 8;
     constexpr int kCols = 16;
     constexpr int kDepth = 2;
-    std::vector<unsigned int> src(kRows * kCols * kDepth, 0);
+    std::vector<unsigned int> src(
+        static_cast<std::size_t>(kRows) * kCols * kDepth, 0);
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
         const int k = (i * kCols) + j;
@@ -842,8 +845,8 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
   {
     constexpr int kRows = 80;
     constexpr int kCols = 80;  // 6400 > 5000
-    std::vector<unsigned int> udata(kRows * kCols);
-    std::vector<int> sdata(kRows * kCols);
+    std::vector<unsigned int> udata(static_cast<std::size_t>(kRows) * kCols);
+    std::vector<int> sdata(static_cast<std::size_t>(kRows) * kCols);
     std::uint32_t rng = 0x12345678U;
     for (int i = 0; i < kRows; ++i) {
       for (int j = 0; j < kCols; ++j) {
@@ -875,8 +878,8 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
     BitMask mask(kCols, kRows);
     mask.SetAllValid();
     mask.SetInvalid(0, 0);
-    std::vector<std::uint16_t> u2(kRows * kCols * 2);
-    std::vector<std::int16_t> s2(kRows * kCols * 2);
+    std::vector<std::uint16_t> u2(static_cast<std::size_t>(kRows) * kCols * 2);
+    std::vector<std::int16_t> s2(static_cast<std::size_t>(kRows) * kCols * 2);
     for (int k = 0; k < kRows * kCols; ++k) {
       rng = (rng * 1664525U) + 1013904223U;
       const std::uint16_t noise =
@@ -953,8 +956,8 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
   {
     constexpr int kRows = 16;
     constexpr int kCols = 16;
-    std::vector<float> rounded_f(kRows * kCols);
-    std::vector<float> noisy_f(kRows * kCols);
+    std::vector<float> rounded_f(static_cast<std::size_t>(kRows) * kCols);
+    std::vector<float> noisy_f(static_cast<std::size_t>(kRows) * kCols);
     for (int i = 0; i < kRows * kCols; ++i) {
       rounded_f[i] =
           static_cast<float>(std::round((10.0 + (i * 0.037)) * 100.0) / 100.0);
@@ -973,7 +976,7 @@ TEST(Lerc2Test, BitPlaneCompressionAndTryRaiseMaxZError) {
     BitMask mask(kCols, kRows);
     mask.SetAllValid();
     mask.SetInvalid(1, 1);
-    std::vector<double> rounded_d2(kRows * kCols * 2);
+    std::vector<double> rounded_d2(static_cast<std::size_t>(kRows) * kCols * 2);
     for (int i = 0; i < kRows * kCols; ++i) {
       const double v = std::round((5.0 + (i * 0.073)) * 100.0) / 100.0;
       rounded_d2[(i * 2) + 0] = v;
@@ -1283,7 +1286,7 @@ TEST(Lerc2Test, DecodeRejectsCorruptModeAndTileFlags) {
     EXPECT_FALSE(DecodeBlob(bad, out.data()));
   }
   {
-    std::vector<int> d2(64 * 2, 0);
+    std::vector<int> d2(std::size_t{64} * 2, 0);
     for (int k = 0; k < 64; ++k) {
       d2[(k * 2) + 1] = 100 + k;
     }
@@ -1315,7 +1318,7 @@ TEST(Lerc2Test, PatchedTruncationsHitDownstreamGuards) {
   const std::vector<Byte> masked_tiled = EncodeBlob(menc, mvals.data(), 0.5);
   ASSERT_FALSE(masked_tiled.empty());
 
-  std::vector<Byte> huff_bytes(24 * 24 * 3, 7);
+  std::vector<Byte> huff_bytes(std::size_t{24} * 24 * 3, 7);
   for (int i = 0; i < 24 * 24 * 3; i += 29) {
     huff_bytes[i] = static_cast<Byte>((i * 53) % 250);
   }

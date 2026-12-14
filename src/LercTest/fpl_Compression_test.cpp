@@ -53,7 +53,7 @@ TEST(FplCompressionTest, FastEstimateWithoutOutputComputesStridedEntropy) {
   // Periodic pattern with all 256 byte values spaced across stride
   // PRIME_MULT=7. getEntropySize sums sampled bits (~total_count bytes for
   // uniform samples).
-  std::vector<signed char> uniform(256 * 7);
+  std::vector<signed char> uniform(std::size_t{256} * 7);
   for (std::size_t i = 0; i < uniform.size(); ++i) {
     uniform[i] = static_cast<signed char>((i / 7) & 0xFF);
   }
@@ -84,7 +84,7 @@ TEST(FplCompressionTest, CompressAndExtractRoundTripAcrossModes) {
 
   // 2. Repeating runs across all 256 values (HUFFMAN_PACKBITS)
   std::vector<signed char> runs;
-  runs.reserve(256 * 16);
+  runs.reserve(std::size_t{256} * 16);
   for (int v = 0; v < 256; ++v) {
     runs.insert(runs.end(), 16, static_cast<signed char>(v));
   }

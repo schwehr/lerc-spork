@@ -102,7 +102,7 @@ TEST(FplEsriHuffmanTest, IncompressibleRunsSelectPackBitsOrNoEncodingMode) {
   // 256 byte values each repeated 16 times (4096B total): uniform histogram
   // makes Huffman >= input_len, while PackBits compacts runs cleanly.
   std::vector<signed char> run_input;
-  run_input.reserve(256 * 16);
+  run_input.reserve(std::size_t{256} * 16);
   for (int val = 0; val < 256; ++val) {
     run_input.insert(run_input.end(), 16, static_cast<signed char>(val));
   }

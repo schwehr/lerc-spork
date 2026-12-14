@@ -93,12 +93,13 @@ int main() {
   {
     const int h = 512;
     const int w = 512;
+    const size_t nPix = static_cast<size_t>(w) * h;
 
-    float* zImg = new float[w * h];
-    memset(zImg, 0, w * h * sizeof(float));
+    float* zImg = new float[nPix];
+    memset(zImg, 0, nPix * sizeof(float));
 
-    Byte* maskByteImg = new Byte[w * h];
-    memset(maskByteImg, 1, w * h);
+    Byte* maskByteImg = new Byte[nPix];
+    memset(maskByteImg, 1, nPix);
 
     for (int k = 0, i = 0; i < h; i++)
       for (int j = 0; j < w; j++, k++) {
@@ -176,11 +177,11 @@ int main() {
     }
 
     // new empty data storage
-    float* zImg2 = new float[w * h];
-    memset(zImg2, 0, w * h * sizeof(float));
+    float* zImg2 = new float[nPix];
+    memset(zImg2, 0, nPix * sizeof(float));
 
-    Byte* maskByteImg2 = new Byte[w * h];
-    memset(maskByteImg2, 0, w * h);
+    Byte* maskByteImg2 = new Byte[nPix];
+    memset(maskByteImg2, 0, nPix);
 
     t0 = high_resolution_clock::now();
 
@@ -236,9 +237,10 @@ int main() {
   {
     const int h = 713;
     const int w = 257;
+    const size_t nVals = size_t{3} * w * h;
 
-    Byte* byteImg = new Byte[3 * w * h];
-    memset(byteImg, 0, 3 * w * h);
+    Byte* byteImg = new Byte[nVals];
+    memset(byteImg, 0, nVals);
 
     for (int k = 0, i = 0; i < h; i++)
       for (int j = 0; j < w; j++, k++)
@@ -294,8 +296,8 @@ int main() {
       Failed("lerc_getDataRanges(...)", cntFailures);
 
     // new data storage
-    Byte* byteImg2 = new Byte[3 * w * h];
-    memset(byteImg2, 0, 3 * w * h);
+    Byte* byteImg2 = new Byte[nVals];
+    memset(byteImg2, 0, nVals);
 
     t0 = high_resolution_clock::now();
 
@@ -335,12 +337,14 @@ int main() {
   {
     const int h = 128;
     const int w = 257;
+    const size_t nPix = static_cast<size_t>(w) * h;
+    const size_t nVals = nPix * 4;
 
-    float* fImg = new float[4 * w * h];
-    memset(fImg, 0, 4 * w * h * sizeof(float));
+    float* fImg = new float[nVals];
+    memset(fImg, 0, nVals * sizeof(float));
 
     for (int iBand = 0; iBand < 4; iBand++) {
-      float* arr = &fImg[iBand * w * h];
+      float* arr = &fImg[static_cast<size_t>(iBand) * nPix];
 
       for (int k = 0, i = 0; i < h; i++)
         for (int j = 0; j < w; j++, k++) {
@@ -396,7 +400,7 @@ int main() {
     auto duration = duration_cast<milliseconds>(t1 - t0).count();
 
     const double ratio =
-        4 * w * h * sizeof(float) / static_cast<double>(numBytesBlob);
+        nVals * sizeof(float) / static_cast<double>(numBytesBlob);
     std::cout << "sample 3 compression ratio = " << ratio
               << ", encode time = " << duration << " ms" << endl;
 
@@ -416,8 +420,8 @@ int main() {
     }
 
     // new data storage
-    float* fImg2 = new float[4 * w * h];
-    memset(fImg2, 0, 4 * w * h * sizeof(float));
+    float* fImg2 = new float[nVals];
+    memset(fImg2, 0, nVals * sizeof(float));
 
     t0 = high_resolution_clock::now();
 
@@ -429,8 +433,9 @@ int main() {
 
     if (nMasks > 0)  // possible values are 0, 1, or nBands
     {
-      maskByteImg2 = new Byte[nMasks * w * h];
-      memset(maskByteImg2, 0, nMasks * w * h);
+      const size_t maskSize = static_cast<size_t>(nMasks) * nPix;
+      maskByteImg2 = new Byte[maskSize];
+      memset(maskByteImg2, 0, maskSize);
     }
 
     if ((hr = lerc_decode(pLercBlob, numBytesBlob, nMasks, maskByteImg2, 1, w,
@@ -445,10 +450,10 @@ int main() {
 
     double maxDelta = 0;
     for (int iBand = 0; iBand < 4; iBand++) {
-      const float* arr = &fImg[iBand * w * h];
-      const float* arr2 = &fImg2[iBand * w * h];
+      const float* arr = &fImg[static_cast<size_t>(iBand) * nPix];
+      const float* arr2 = &fImg2[static_cast<size_t>(iBand) * nPix];
       const Byte* mask = (nMasks == 4)
-                             ? &maskByteImg2[iBand * w * h]
+                             ? &maskByteImg2[static_cast<size_t>(iBand) * nPix]
                              : ((nMasks == 1) ? maskByteImg2 : nullptr);
 
       for (int k = 0, i = 0; i < h; i++)
@@ -486,6 +491,8 @@ int main() {
     const int nBands = 2;
     const int nDepth = 2;  // might be a complex image
     const int nValues = nDepth * w * h * nBands;
+    const size_t nPix = static_cast<size_t>(w) * h;
+    const size_t bandSize = nPix * nDepth;
 
     const float noDataVal = FLT_MAX;
     const double maxZErr = 0.001;
@@ -500,7 +507,7 @@ int main() {
     memset(fImg, 0, nValues * sizeof(float));
 
     for (int iBand = 0; iBand < nBands; iBand++) {
-      float* arr = &fImg[nDepth * w * h * iBand];
+      float* arr = &fImg[static_cast<size_t>(iBand) * bandSize];
 
       for (int k = 0, i = 0; i < h; i++)
         for (int j = 0; j < w; j++, k++) {
@@ -603,8 +610,9 @@ int main() {
     Byte* maskByteImg2 = nullptr;
 
     if (nMasks > 0) {
-      maskByteImg2 = new Byte[nMasks * w * h];
-      memset(maskByteImg2, 0, nMasks * w * h);
+      const size_t maskSize = static_cast<size_t>(nMasks) * nPix;
+      maskByteImg2 = new Byte[maskSize];
+      memset(maskByteImg2, 0, maskSize);
     }
 
     vector<Byte> bUsesNoDataVec(nBands, 0);
@@ -639,11 +647,11 @@ int main() {
           printf("Error: noData value changed for band %d!\n", iBand);
       }
 
-      const float* arr = &fImg[nDepth * w * h * iBand];
-      const float* arr2 = &fImg2[nDepth * w * h * iBand];
+      const float* arr = &fImg[static_cast<size_t>(iBand) * bandSize];
+      const float* arr2 = &fImg2[static_cast<size_t>(iBand) * bandSize];
 
       const Byte* mask = (nMasks == nBands)
-                             ? &maskByteImg2[iBand * w * h]
+                             ? &maskByteImg2[static_cast<size_t>(iBand) * nPix]
                              : ((nMasks == 1) ? maskByteImg2 : nullptr);
 
       for (int k = 0, i = 0; i < h; i++)

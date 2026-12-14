@@ -17,12 +17,11 @@ Checks:
   - 'portability-*'
   - 'readability-*'
 
-  # --- Existing failure suppressions for src/LercLib/ (70 checks) ---
-  # Bugprone & Static Analyzer (9)
+  # --- Existing failure suppressions for src/LercLib/ (69 checks) ---
+  # Bugprone & Static Analyzer (8)
   - '-bugprone-assignment-in-if-condition'                   # lib: 5, test: 7
   - '-bugprone-branch-clone'                               # lib: 8, test: 0
   - '-bugprone-easily-swappable-parameters'                # lib: 52, test: 11
-  - '-bugprone-implicit-widening-of-multiplication-result' # lib: 11, test: 116
   - '-bugprone-incorrect-roundings'                        # lib: 6, test: 0
   - '-bugprone-suspicious-string-compare'                  # lib: 1, test: 0
   - '-clang-analyzer-core.BitwiseShift'                    # lib: 1, test: 0

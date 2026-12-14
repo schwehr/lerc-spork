@@ -229,7 +229,8 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
                             // linearly as size grows. A more conservative
                             // scheme would be to use log not sqrt.
 
-  while (count * targetSampleSize > size && (count > 0)) count--;
+  while (count > 0 && static_cast<size_t>(count) * targetSampleSize > size)
+    count--;
 
   const float top_margin = static_cast<float>(
       (static_cast<int>(size) - (count * targetSampleSize)) / (2.0 * count));

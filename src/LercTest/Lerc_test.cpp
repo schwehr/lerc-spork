@@ -137,7 +137,8 @@ void ExpectScalarRoundTripAndConvert(int version) {
           src[idx] = static_cast<T>(static_cast<int>(k) - 10 +
                                     (static_cast<int>(b) * 5) + (m * 2));
         } else {
-          src[idx] = static_cast<T>(k + (b * 7) + (m * 3) + 1);
+          src[idx] = static_cast<T>(k + (b * 7) +
+                                    (static_cast<std::size_t>(m) * 3) + 1);
         }
       }
     }
@@ -450,8 +451,8 @@ TEST(LercTest, ParameterDimensionsBufferSizeAndMaskDifferenceGuards) {
 
     // Size buffers for the largest probed dims (5 * 4 * 3) before rejecting
     // too few masks, too many bands, or mismatched column count.
-    std::vector<int> dst(5 * 4 * 3, -99);
-    std::vector<Byte> out_masks(5 * 4 * 3, 0xAA);
+    std::vector<int> dst(std::size_t{5} * 4 * 3, -99);
+    std::vector<Byte> out_masks(std::size_t{5} * 4 * 3, 0xAA);
     EXPECT_EQ(ErrCode::WrongParam,  // nMasks=1 < blob's 2 differing masks
               Lerc::Decode(blob.data(), static_cast<unsigned int>(blob.size()),
                            /*n_masks=*/1, out_masks.data(), 1, 4, 4, 2,
@@ -582,7 +583,7 @@ TEST(LercTest, Version5NanHandlingInCheckForNanAndReplaceNanValues) {
   // NaN in nDepth=2 double.
   {
     constexpr double kDQNaN = std::numeric_limits<double>::quiet_NaN();
-    std::vector<double> src(2 * 16 * 2, 5.0);
+    std::vector<double> src(std::size_t{2} * 16 * 2, 5.0);
     // Band 1: pixel 0 has (NaN, NaN), pixel 1 has (NaN, 9.5), pixel 2 is masked
     // invalid with NaN.
     src[32 + 0] = kDQNaN;
@@ -610,7 +611,7 @@ TEST(LercTest, Version5NanHandlingInCheckForNanAndReplaceNanValues) {
 
     // Unmasked Band 0 clean (nullptr) -> Band 1 NaN (&maskBuffer[0]) hits
     // MasksDiffer(!p1).
-    std::vector<double> unmasked(2 * 16 * 2, 5.0);
+    std::vector<double> unmasked(std::size_t{2} * 16 * 2, 5.0);
     unmasked[32 + 0] = kDQNaN;
     unmasked[32 + 1] = kDQNaN;
     const std::vector<Byte> ublob =
@@ -968,7 +969,7 @@ TEST(LercTest, DecodesLegacyTwoBandMaskedLerc1BlobAndRejectsBadLerc1) {
 
   // 2. Decode into DT_Float and DT_Int with nMasks=1; nMasks=0 fails
   //    because invalid pixels exist (bMustFillMask).
-  std::vector<float> dst_f(3 * 2 * 3, -1.0F);
+  std::vector<float> dst_f(std::size_t{3} * 2 * 3, -1.0F);
   std::vector<Byte> mask_f(4, 0xAA);
   EXPECT_EQ(ErrCode::Failed,
             Lerc::Decode(lerc1_blob.data(),
