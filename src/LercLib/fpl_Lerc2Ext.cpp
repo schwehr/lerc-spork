@@ -218,7 +218,9 @@ static size_t testBlocksSize(std::vector<TestBlock>& blocks,
 
 int getBestLevel2(const unsigned char* ptr, size_t size,
                   const int max_delta_order) {
-  std::vector<std::pair<size_t, int> > snippets;
+  if (size == 0 || max_delta_order <= 0) return 0;
+
+  std::vector<std::pair<size_t, size_t> > snippets;
 
   const unsigned int targetSampleSize = 1024 * 8;
 
@@ -232,24 +234,30 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
   while (count > 0 && static_cast<size_t>(count) * targetSampleSize > size)
     count--;
 
+  if (count <= 0) return 0;
+
   const float top_margin = static_cast<float>(
-      (static_cast<int>(size) - (count * targetSampleSize)) / (2.0 * count));
+      static_cast<double>(size -
+                          (static_cast<size_t>(count) * targetSampleSize)) /
+      (2.0 * count));
 
   const float delta = (2.0F * top_margin) + targetSampleSize;
 
   for (int i = 0; i < count; i++) {
-    long start =
+    const long raw_start =
         static_cast<long>(top_margin + (delta * static_cast<float>(i)));
-    int len = targetSampleSize;
+    const size_t start = static_cast<size_t>(std::max(raw_start, 0L));
+    if (start < size) {
+      const size_t len =
+          (std::min)(static_cast<size_t>(targetSampleSize), size - start);
 
-    start = std::max(start, 0L);
-    if (start + len > static_cast<int>(size))
-      len = static_cast<int>(static_cast<int>(size) - start);
+      assert(len > 0);
 
-    assert(len > 0);
-
-    if (len > 0) snippets.push_back(std::make_pair(start, len));
+      if (len > 0) snippets.emplace_back(start, len);
+    }
   }
+
+  if (snippets.empty()) return 0;
 
   unsigned char* copy = static_cast<unsigned char*>(malloc(size));
 
@@ -263,12 +271,14 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
 
   for (int l = 0; l <= max_delta_order; l++) {
     if (l > 0) {
+      const size_t delta_order = static_cast<size_t>(l);
       for (const auto& snippet : snippets) {
         const size_t start = snippet.first;
-        const int len = snippet.second;
+        const size_t len = snippet.second;
 
-        for (int i = static_cast<int>(start) + len - 1;
-             i >= static_cast<int>(start) + l; i--) {
+        if (start >= size || len > size - start || len <= delta_order) continue;
+
+        for (size_t i = (start + len) - 1; i >= start + delta_order; i--) {
           copy[i] -= copy[i - 1];
         }
       }
@@ -278,7 +288,9 @@ int getBestLevel2(const unsigned char* ptr, size_t size,
 
     for (const auto& snippet : snippets) {
       const size_t start = snippet.first;
-      const int len = snippet.second;
+      const size_t len = snippet.second;
+
+      if (start >= size || len > size - start) continue;
 
       comp += fpl_Compression::compress_buffer(
           reinterpret_cast<const signed char*>(copy) + start, len, nullptr,

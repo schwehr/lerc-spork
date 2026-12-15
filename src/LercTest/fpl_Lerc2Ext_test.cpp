@@ -313,6 +313,16 @@ TEST(FplLerc2ExtTest, DecodeRejectsMalformedPlaneZeroHeadersAndCoversHelpers) {
            level2.get(), level2.get() + 4))>::value_type>{5, 6, 9, 13}));
 
   EXPECT_EQ(0, getBestLevel(raw_seq.data(), raw_seq.size(), 0));
+  EXPECT_EQ(0, getBestLevel(nullptr, 0, 3));
+  EXPECT_EQ(0, getBestLevel(raw_seq.data(), raw_seq.size(), 3));
+
+  // Ramp larger than targetSampleSize (8192) exercises multi-order snippet
+  // differencing in getBestLevel2 (1st-order delta makes every byte constant).
+  std::vector<unsigned char> ramp(16384U);
+  for (std::size_t i = 0; i < ramp.size(); ++i) {
+    ramp[i] = static_cast<unsigned char>(i & 0xFFU);
+  }
+  EXPECT_GE(getBestLevel(ramp.data(), ramp.size(), 3), 1);
 }
 
 }  // namespace

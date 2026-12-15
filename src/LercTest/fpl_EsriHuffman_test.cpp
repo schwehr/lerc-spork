@@ -222,6 +222,18 @@ TEST(FplEsriHuffmanTest, PackBitsHelpersCoverMaxRunSplitsPreallocAndFailures) {
                              &caller_out_ptr));
   EXPECT_EQ(caller_out, data);
 
+  // Empty input and null-argument edge cases for PackBits encoder/sizer.
+  PackBitsLong empty_limit = 0;
+  EXPECT_EQ(0, getPackBitsSize(nullptr, 0, &empty_limit));
+  unsigned char* empty_packed = nullptr;
+  EXPECT_EQ(0, encodePackBits(nullptr, 0, &empty_packed));
+  const OwnedMallocBytes empty_packed_owned(empty_packed);
+  EXPECT_NE(nullptr, empty_packed_owned.get());
+  EXPECT_EQ(-1, encodePackBits(data.data(), data.size(), nullptr));
+  unsigned char* null_in_packed = nullptr;
+  EXPECT_EQ(-1, encodePackBits(nullptr, 4, &null_in_packed));
+  EXPECT_EQ(nullptr, null_in_packed);
+
   // Bounds overflow checks inside decodePackBits (literal and repeat counts).
   unsigned char* raw_bad = nullptr;
   const std::array<unsigned char, 5> literal_overflow = {3, 1, 2, 3,

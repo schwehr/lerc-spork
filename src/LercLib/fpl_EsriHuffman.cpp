@@ -72,30 +72,28 @@ bool decodePackBits(const unsigned char* ptr, const size_t size,
   return (curr == expected);
 }
 
-long encodePackBits(const unsigned char* ptr, const size_t size,
-                    unsigned char** output) {
-  if (*output == nullptr)
-    *output =
-        static_cast<unsigned char*>(malloc((size * 2) + 1));  // max possible
-
-  if (*output == nullptr) return -1;
-
-  unsigned char* out = *output;
+static long encodePackBitsBounded(const unsigned char* ptr, const size_t size,
+                                  unsigned char* out,
+                                  const size_t out_capacity) {
+  if (out == nullptr) return -1;
+  if (size == 0) return 0;
+  if (ptr == nullptr) return -1;
 
   int repeat_count = 0;
 
   int literal_count = 0;
 
-  int curr = 0;
+  size_t curr = 0;
 
-  int literal_len_pos = -1;
+  size_t literal_len_pos = 0;
+  bool has_literal_len_pos = false;
 
   for (size_t i = 0; i <= size;) {
     const int b = (i == size) ? -1 : ptr[i];
 
     repeat_count = 0;
 
-    while (i < size - 1 && b == ptr[i + 1] && repeat_count < 128) {
+    while (i + 1 < size && b == ptr[i + 1] && repeat_count < 128) {
       i++;
       repeat_count++;
     }
@@ -109,35 +107,66 @@ long encodePackBits(const unsigned char* ptr, const size_t size,
     //    b) if literal_len = 0 then just write sequence
 
     if (repeat_count == 0 && b >= 0) {
-      if (literal_len_pos < 0) {
+      if (!has_literal_len_pos) {
+        if (curr >= out_capacity) return -1;
         literal_len_pos = curr;
+        has_literal_len_pos = true;
         curr++;
       }
 
+      if (curr >= out_capacity) return -1;
       out[curr++] = static_cast<unsigned char>(b);
 
       literal_count++;
 
       if (literal_count == 128) {
+        if (literal_len_pos >= out_capacity) return -1;
         out[literal_len_pos] = static_cast<unsigned char>(literal_count - 1);
         literal_count = 0;
-        literal_len_pos = -1;
+        has_literal_len_pos = false;
       }
     } else {
       if (literal_count > 0) {
+        if (!has_literal_len_pos || literal_len_pos >= out_capacity) return -1;
         out[literal_len_pos] = static_cast<unsigned char>(literal_count - 1);
-        literal_len_pos = -1;
+        has_literal_len_pos = false;
         literal_count = 0;
       }
 
       if (repeat_count > 0) {
+        if (curr >= out_capacity) return -1;
         out[curr++] = static_cast<unsigned char>(127 + repeat_count);
+        if (curr >= out_capacity) return -1;
         out[curr++] = static_cast<unsigned char>(b);
       }
     }
   }
 
-  return curr;
+  if (curr > static_cast<size_t>(LONG_MAX)) return -1;
+  return static_cast<long>(curr);
+}
+
+long encodePackBits(const unsigned char* ptr, const size_t size,
+                    unsigned char** output) {
+  if (output == nullptr) return -1;
+
+  if (size > (SIZE_MAX - 1) / 2) return -1;
+
+  const size_t max_out_size = (size * 2) + 1;  // max possible
+  const bool allocated = (*output == nullptr);
+  if (allocated) {
+    *output = static_cast<unsigned char*>(malloc(max_out_size));
+  }
+
+  if (*output == nullptr) return -1;
+
+  const long written = encodePackBitsBounded(ptr, size, *output, max_out_size);
+  if (written < 0 && allocated) {
+    free(*output);
+    *output = nullptr;
+  }
+
+  return written;
 }
 
 long getPackBitsSize(const unsigned char* ptr, const size_t size, long* limit) {
@@ -158,7 +187,7 @@ long getPackBitsSize(const unsigned char* ptr, const size_t size, long* limit) {
 
     repeat_count = 0;
 
-    while (i < size - 1 && b == ptr[i + 1] && repeat_count < 128) {
+    while (i + 1 < size && b == ptr[i + 1] && repeat_count < 128) {
       i++;
       repeat_count++;
     }
@@ -326,15 +355,21 @@ int fpl_EsriHuffman::EncodeHuffman(const signed char* input, size_t input_len,
         reinterpret_cast<const unsigned char*>(input), input_len, &limit);
     if (rle_len > 0 && (rle_len < numBytes) &&
         (rle_len < static_cast<long>(input_len))) {
-      *ppByte = static_cast<unsigned char*>(malloc(rle_len + 1));
+      const size_t pack_cap = static_cast<size_t>(rle_len);
+      *ppByte = static_cast<unsigned char*>(malloc(pack_cap + 1));
       if (*ppByte == nullptr) return MEMORY_ALLOC_FAIL;
 
       unsigned char* originalPtr = *ppByte;
       originalPtr[0] = HUFFMAN_PACKBITS;
 
-      unsigned char* packed = originalPtr + 1;
-      encodePackBits(reinterpret_cast<const unsigned char*>(input), input_len,
-                     &packed);
+      const long written =
+          encodePackBitsBounded(reinterpret_cast<const unsigned char*>(input),
+                                input_len, originalPtr + 1, pack_cap);
+      if (written != rle_len) {
+        free(originalPtr);
+        *ppByte = nullptr;
+        return HUFF_UNEXPECTED;
+      }
 
       return static_cast<int>(rle_len) + 1;
     }
