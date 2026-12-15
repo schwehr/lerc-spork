@@ -495,10 +495,14 @@ inline int Lerc2::NumBytesTile(
   double maxVal = 0, maxZError = m_headerInfo.maxZError;
   const int nBytesRaw = static_cast<int>(1 + (numValidPixel * sizeof(T)));
 
-  if ((maxZError == 0 && zMax > zMin) ||
-      (maxZError > 0 &&
-       (maxVal = ComputeMaxVal(zMin, zMax, maxZError)) > m_maxValToQuantize)) {
+  if (maxZError == 0 && zMax > zMin) {
     return nBytesRaw;
+  }
+  if (maxZError > 0) {
+    maxVal = ComputeMaxVal(zMin, zMax, maxZError);
+    if (maxVal > m_maxValToQuantize) {
+      return nBytesRaw;
+    }
   }
 
   DataType dtReduced;

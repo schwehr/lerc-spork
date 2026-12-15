@@ -292,10 +292,8 @@ lerc_status lerc_decodeToDouble_4D(const unsigned char* pLercBlob,
     return static_cast<lerc_status>(ErrCode::WrongParam);
 
   Lerc::LercInfo lercInfo;
-  ErrCode errCode;
-  if ((errCode = Lerc::GetLercInfo(pLercBlob, blobSize, lercInfo)) !=
-      ErrCode::Ok)
-    return static_cast<lerc_status>(errCode);
+  ErrCode errCode = Lerc::GetLercInfo(pLercBlob, blobSize, lercInfo);
+  if (errCode != ErrCode::Ok) return static_cast<lerc_status>(errCode);
 
   const Lerc::DataType dt = lercInfo.dt;
   if (dt > Lerc::DT_Double) return static_cast<lerc_status>(ErrCode::Failed);
@@ -305,9 +303,10 @@ lerc_status lerc_decodeToDouble_4D(const unsigned char* pLercBlob,
     return static_cast<lerc_status>(ErrCode::Failed);
 
   if (dt == Lerc::DT_Double) {
-    if ((errCode = Lerc::Decode(pLercBlob, blobSize, nMasks, pValidBytes,
-                                nDepth, nCols, nRows, nBands, dt, pData,
-                                pUsesNoData, noDataValues)) != ErrCode::Ok) {
+    errCode =
+        Lerc::Decode(pLercBlob, blobSize, nMasks, pValidBytes, nDepth, nCols,
+                     nRows, nBands, dt, pData, pUsesNoData, noDataValues);
+    if (errCode != ErrCode::Ok) {
       return static_cast<lerc_status>(errCode);
     }
   } else {
@@ -318,15 +317,15 @@ lerc_status lerc_decodeToDouble_4D(const unsigned char* pLercBlob,
     void* ptrDec = reinterpret_cast<Byte*>(pData) +
                    (nDataValues * (sizeof(double) - sizeofDt[dt]));
 
-    if ((errCode = Lerc::Decode(pLercBlob, blobSize, nMasks, pValidBytes,
-                                nDepth, nCols, nRows, nBands, dt, ptrDec,
-                                pUsesNoData, noDataValues)) != ErrCode::Ok) {
+    errCode =
+        Lerc::Decode(pLercBlob, blobSize, nMasks, pValidBytes, nDepth, nCols,
+                     nRows, nBands, dt, ptrDec, pUsesNoData, noDataValues);
+    if (errCode != ErrCode::Ok) {
       return static_cast<lerc_status>(errCode);
     }
 
-    if ((errCode = Lerc::ConvertToDouble(ptrDec, dt, nDataValues, pData)) !=
-        ErrCode::Ok)
-      return static_cast<lerc_status>(errCode);
+    errCode = Lerc::ConvertToDouble(ptrDec, dt, nDataValues, pData);
+    if (errCode != ErrCode::Ok) return static_cast<lerc_status>(errCode);
   }
 
   return static_cast<lerc_status>(ErrCode::Ok);

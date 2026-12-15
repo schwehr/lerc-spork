@@ -17,9 +17,8 @@ Checks:
   - 'portability-*'
   - 'readability-*'
 
-  # --- Existing failure suppressions for src/LercLib/ (67 checks) ---
-  # Bugprone & Static Analyzer (6)
-  - '-bugprone-assignment-in-if-condition'                   # lib: 5, test: 7
+  # --- Existing failure suppressions for src/LercLib/ (66 checks) ---
+  # Bugprone & Static Analyzer (5)
   - '-bugprone-branch-clone'                               # lib: 8, test: 0
   - '-bugprone-easily-swappable-parameters'                # lib: 52, test: 11
   - '-bugprone-incorrect-roundings'                        # lib: 6, test: 0

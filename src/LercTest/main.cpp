@@ -163,10 +163,9 @@ int main() {
               << ", encode time = " << duration << " ms" << endl;
 
     // decompress
-    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
-                               dataRangeArr.data(), infoArrSize,
-                               dataRangeArrSize)))
-      Failed("lerc_getBlobInfo(...)", cntFailures);
+    hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
+                          dataRangeArr.data(), infoArrSize, dataRangeArrSize);
+    if (hr) Failed("lerc_getBlobInfo(...)", cntFailures);
 
     BlobInfo_Print(infoArr.data());
 
@@ -277,10 +276,9 @@ int main() {
 
     // decode
 
-    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
-                               dataRangeArr.data(), infoArrSize,
-                               dataRangeArrSize)))
-      Failed("lerc_getBlobInfo(...)", cntFailures);
+    hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
+                          dataRangeArr.data(), infoArrSize, dataRangeArrSize);
+    if (hr) Failed("lerc_getBlobInfo(...)", cntFailures);
 
     BlobInfo_Print(infoArr.data());
 
@@ -291,9 +289,9 @@ int main() {
     }
 
     vector<double> zMinVec(3, 0), zMaxVec(3, 0);
-    if ((hr = lerc_getDataRanges(pLercBlob, numBytesBlob, 3, 1, &zMinVec[0],
-                                 &zMaxVec[0])))
-      Failed("lerc_getDataRanges(...)", cntFailures);
+    hr = lerc_getDataRanges(pLercBlob, numBytesBlob, 3, 1, &zMinVec[0],
+                            &zMaxVec[0]);
+    if (hr) Failed("lerc_getDataRanges(...)", cntFailures);
 
     // new data storage
     Byte* byteImg2 = new Byte[nVals];
@@ -301,10 +299,10 @@ int main() {
 
     t0 = high_resolution_clock::now();
 
-    if ((hr = lerc_decode(pLercBlob, numBytesBlob, 0, nullptr, 3, w, h, 1,
-                          static_cast<uint32>(dt_uchar),
-                          static_cast<void*>(byteImg2))))
-      Failed("lerc_decode(...)", cntFailures);
+    hr = lerc_decode(pLercBlob, numBytesBlob, 0, nullptr, 3, w, h, 1,
+                     static_cast<uint32>(dt_uchar),
+                     static_cast<void*>(byteImg2));
+    if (hr) Failed("lerc_decode(...)", cntFailures);
 
     t1 = high_resolution_clock::now();
     duration = duration_cast<milliseconds>(t1 - t0).count();
@@ -406,10 +404,9 @@ int main() {
 
     // decode
 
-    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
-                               dataRangeArr.data(), infoArrSize,
-                               dataRangeArrSize)))
-      Failed("lerc_getBlobInfo(...)", cntFailures);
+    hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
+                          dataRangeArr.data(), infoArrSize, dataRangeArrSize);
+    if (hr) Failed("lerc_getBlobInfo(...)", cntFailures);
 
     BlobInfo_Print(infoArr.data());
 
@@ -438,10 +435,9 @@ int main() {
       memset(maskByteImg2, 0, maskSize);
     }
 
-    if ((hr = lerc_decode(pLercBlob, numBytesBlob, nMasks, maskByteImg2, 1, w,
-                          h, 4, static_cast<uint32>(dt_float),
-                          static_cast<void*>(fImg2))))
-      Failed("lerc_decode(...)", cntFailures);
+    hr = lerc_decode(pLercBlob, numBytesBlob, nMasks, maskByteImg2, 1, w, h, 4,
+                     static_cast<uint32>(dt_float), static_cast<void*>(fImg2));
+    if (hr) Failed("lerc_decode(...)", cntFailures);
 
     t1 = high_resolution_clock::now();
     duration = duration_cast<milliseconds>(t1 - t0).count();
@@ -577,10 +573,9 @@ int main() {
 
     // decode
 
-    if ((hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
-                               dataRangeArr.data(), infoArrSize,
-                               dataRangeArrSize)))
-      Failed("lerc_getBlobInfo(...)", cntFailures);
+    hr = lerc_getBlobInfo(pLercBlob, numBytesBlob, infoArr.data(),
+                          dataRangeArr.data(), infoArrSize, dataRangeArrSize);
+    if (hr) Failed("lerc_getBlobInfo(...)", cntFailures);
 
     BlobInfo_Print(infoArr.data());
 
