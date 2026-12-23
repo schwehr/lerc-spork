@@ -1,0 +1,101 @@
+{
+  "timeout_s": 120,
+  "results": [
+    {
+      "harness": "kani_abs_f64_exact",
+      "solver": "cadical",
+      "exit_code": 0,
+      "wall_ms": 1666,
+      "status": "SUCCESSFUL",
+      "verification_time": "0.048602916s"
+    },
+    {
+      "harness": "kani_abs_f64_exact",
+      "solver": "z3",
+      "exit_code": 0,
+      "wall_ms": 399,
+      "status": "SUCCESSFUL",
+      "verification_time": "0.075639054s"
+    },
+    {
+      "harness": "kani_floor_f64_exact",
+      "solver": "cadical",
+      "exit_code": 0,
+      "wall_ms": 2785,
+      "status": "SUCCESSFUL",
+      "verification_time": "1.1754447s"
+    },
+    {
+      "harness": "kani_floor_f64_exact",
+      "solver": "z3",
+      "exit_code": 0,
+      "wall_ms": 22753,
+      "status": "SUCCESSFUL",
+      "verification_time": "22.427063s"
+    },
+    {
+      "harness": "kani_round_f64_exact",
+      "solver": "cadical",
+      "exit_code": 0,
+      "wall_ms": 3615,
+      "status": "SUCCESSFUL",
+      "verification_time": "2.0141664s"
+    },
+    {
+      "harness": "kani_round_f64_exact",
+      "solver": "z3",
+      "exit_code": 0,
+      "wall_ms": 27419,
+      "status": "SUCCESSFUL",
+      "verification_time": "27.065735s"
+    },
+    {
+      "harness": "kani_sqrt_f64_specials_and_exact_squares",
+      "solver": "cadical",
+      "exit_code": 0,
+      "wall_ms": 15634,
+      "status": "SUCCESSFUL",
+      "verification_time": "13.817759s"
+    },
+    {
+      "harness": "kani_sqrt_f64_specials_and_exact_squares",
+      "solver": "z3",
+      "exit_code": 124,
+      "wall_ms": 120015,
+      "status": "TIMEOUT_120S",
+      "verification_time": null
+    },
+    {
+      "harness": "kani_log2_f64_specials_and_powers_of_two",
+      "solver": "cadical",
+      "exit_code": 0,
+      "wall_ms": 14789,
+      "status": "SUCCESSFUL",
+      "verification_time": "13.161665s"
+    },
+    {
+      "harness": "kani_log2_f64_specials_and_powers_of_two",
+      "solver": "z3",
+      "exit_code": 124,
+      "wall_ms": 120009,
+      "status": "TIMEOUT_120S",
+      "verification_time": null
+    },
+    {
+      "harness": "kani_check_dimensions_sound_and_bounded",
+      "solver": "cadical",
+      "exit_code": 0,
+      "wall_ms": 26672,
+      "status": "SUCCESSFUL",
+      "verification_time": "24.976135s"
+    },
+    {
+      "harness": "kani_check_dimensions_sound_and_bounded",
+      "solver": "z3",
+      "exit_code": 124,
+      "wall_ms": 120009,
+      "status": "TIMEOUT_120S",
+      "verification_time": null
+    }
+  ]
+}

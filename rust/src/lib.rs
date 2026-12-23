@@ -53,6 +53,9 @@ pub mod rle;
 #[path = "test_util_tests.rs"]
 pub(crate) mod test_util;
 
+#[cfg(kani)]
+mod kani_proofs;
+
 /// Prefixes exported C ABI symbols with `rs_` when compiled under `--cfg=prefixed`.
 #[cfg(prefixed)]
 macro_rules! prefix {

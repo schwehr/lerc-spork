@@ -1660,3 +1660,66 @@ fn remap_no_data_typed<T: Lerc2Scalar>(
 #[cfg(test)]
 #[path = "decode_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+mod kani_decode {
+    use super::*;
+    use crate::bitmask::BitMask;
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn kani_remap_no_data_bytes_all_types() {
+        let mut dst: [u8; 32] = kani::any();
+        let mut mask = BitMask::try_new_all_valid(2, 2).unwrap();
+        if kani::any() {
+            mask.set_invalid(1);
+        }
+        let dt_idx: u32 = kani::any();
+        kani::assume(dt_idx <= 7);
+        let dt = DataType::from_u32(dt_idx).unwrap();
+        let elem = dt.size_bytes();
+        let mut hd = Lerc2HeaderInfo::raw_init();
+        hd.version = 6;
+        hd.n_rows = 2;
+        hd.n_cols = 2;
+        hd.n_depth = 1;
+        hd.dt = dt;
+        hd.pass_no_data_values = 1;
+        hd.no_data_val = -99.0;
+        hd.no_data_val_orig = -999.0;
+        let active_len = 4 * elem;
+        let res = remap_no_data_bytes(&mut dst[..active_len], &mask, &hd);
+        assert!(res.is_ok());
+    }
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn kani_write_tile_helpers_all_modes() {
+        let p = TileDecodeParams {
+            can_int_fast: kani::any(),
+            in_type_bounds: true,
+            no_z_max_clamp: kani::any(),
+            no_float_clamp: true,
+            offset_i64: 10,
+            scale_i64: if kani::any() { 1 } else { 2 },
+            z_max_i64: 250,
+            offset: 10.0,
+            inv_scale: 0.5,
+            z_max: 250.0,
+        };
+        let codes = [kani::any::<u32>() & 0xff, kani::any::<u32>() & 0xff];
+
+        let mut dst1 = [0u8; 2];
+        write_tile_all_valid_depth1::<u8>(&mut dst1, &codes, 0, 1, 0, 2, 2, &p).unwrap();
+
+        let mut dst_md = [0u8; 4];
+        write_tile_all_valid_multidepth::<u8>(&mut dst_md, &codes, 0, 1, 0, 2, 2, 2, 1, &p).unwrap();
+
+        let mut mask = BitMask::try_new_all_valid(2, 1).unwrap();
+        if kani::any() {
+            mask.set_invalid(0);
+        }
+        let mut dst_m = [0u8; 2];
+        write_tile_masked_depth1::<u8>(&mask, &codes, &mut dst_m, 0, 1, 0, 2, 2, &p).unwrap();
+    }
+}

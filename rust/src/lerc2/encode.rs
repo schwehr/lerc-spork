@@ -2596,3 +2596,173 @@ fn compute_diff_slice_int<T: Lerc2EncScalar>(
 #[cfg(test)]
 #[path = "encode_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+mod kani_encode {
+    use super::*;
+    use crate::limits::abs_f64;
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_quantize_dequantize_error_bound_float() {
+        let z0: f32 = kani::any();
+        kani::assume(z0.is_finite());
+        let z_min_f32: f32 = -10.5;
+        kani::assume(z0 >= z_min_f32 && z0 <= 1000.0);
+        let z_min = f64::from(z_min_f32);
+        let max_z_err = 0.25_f64;
+
+        let mut enc = Lerc2Encoder::new();
+        enc.header.max_z_error = max_z_err;
+        enc.header.dt = DataType::Float;
+
+        let buf = [z0];
+        let mut quant = Vec::with_capacity(2);
+        enc.quantize_slice(&buf, z_min, false, &mut quant).unwrap();
+        assert_eq!(quant.len(), 1);
+
+        let dec0 = (z_min + f64::from(quant[0]) * (2.0 * max_z_err)) as f32;
+        assert!(abs_f64(f64::from(dec0) - f64::from(z0)) <= max_z_err + 1e-4);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_quantize_dequantize_error_bound_int_shift() {
+        let a: i32 = kani::any();
+        let z_min_i: i32 = kani::any();
+        kani::assume((-10_000..=10_000).contains(&z_min_i));
+        kani::assume((z_min_i..=10_000).contains(&a));
+        let z_min = f64::from(z_min_i);
+        let z_max = f64::from(a);
+        let max_z_err = 2.0_f64;
+
+        let mut enc = Lerc2Encoder::new();
+        enc.header.max_z_error = max_z_err;
+        enc.header.dt = DataType::Int;
+
+        let buf = [a];
+        let mut quant = Vec::with_capacity(2);
+        enc.quantize_slice(&buf, z_min, false, &mut quant).unwrap();
+        assert_eq!(quant.len(), 1);
+
+        let d0 = (z_min + f64::from(quant[0]) * (2.0 * max_z_err)).min(z_max) as i32;
+        assert!(abs_f64(f64::from(d0) - f64::from(a)) <= max_z_err);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_quantize_dequantize_error_bound_int_floatpath() {
+        let a: i32 = kani::any();
+        let z_min_i: i32 = kani::any();
+        kani::assume((-1000..=1000).contains(&z_min_i));
+        kani::assume((z_min_i..=1000).contains(&a));
+        let z_min = f64::from(z_min_i);
+        let z_max = f64::from(a);
+        let max_z_err = 0.25_f64;
+
+        let mut enc = Lerc2Encoder::new();
+        enc.header.max_z_error = max_z_err;
+        enc.header.dt = DataType::Int;
+
+        let buf = [a];
+        let mut quant = Vec::with_capacity(2);
+        enc.quantize_slice(&buf, z_min, false, &mut quant).unwrap();
+        assert_eq!(quant.len(), 1);
+
+        let d0 = (z_min + f64::from(quant[0]) * (2.0 * max_z_err)).min(z_max) as i32;
+        assert!(abs_f64(f64::from(d0) - f64::from(a)) <= max_z_err);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn kani_encoder_helpers_u8_tile_and_stats() {
+        let p0: u8 = kani::any();
+        let p1: u8 = kani::any();
+        let p2: u8 = kani::any();
+        let p3: u8 = kani::any();
+        let data = [p0, p1, p2, p3];
+
+        let mut enc = Lerc2Encoder::new();
+        enc.set(1, 2, 2, None).unwrap();
+        enc.header.dt = DataType::UChar;
+        enc.compute_min_max_ranges::<u8>(&data).unwrap();
+        assert_eq!(enc.z_min_vec.len(), 1);
+        assert!(enc.z_min_vec[0] <= enc.z_max_vec[0]);
+
+        let mut tile_buf = [0u8; 4];
+        let (z_min, z_max, cnt, _) =
+            enc.get_valid_data_and_stats::<u8>(&data, 0, 2, 0, 2, 0, &mut tile_buf).unwrap();
+        assert_eq!(cnt, 4);
+        assert!(z_min <= z_max);
+
+        let mut quant = Vec::with_capacity(4);
+        enc.header.max_z_error = 0.5;
+        enc.quantize_slice(&tile_buf, f64::from(z_min), false, &mut quant).unwrap();
+        assert_eq!(quant.len(), 4);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(18)]
+    fn kani_sort_quant_array_sorted() {
+        let q0: u32 = kani::any();
+        let q1: u32 = kani::any();
+        let q2: u32 = kani::any();
+        let q3: u32 = kani::any();
+        let quant = [q0, q1, q2, q3];
+        let mut sorted = Vec::with_capacity(4);
+        sort_quant_array(&quant, &mut sorted).unwrap();
+        assert_eq!(sorted.len(), 4);
+        for w in sorted.windows(2) {
+            assert!(w[0].0 <= w[1].0);
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn kani_encoder_try_raise_max_z_error_f32() {
+        let f0: f32 = kani::any();
+        let f1: f32 = kani::any();
+        kani::assume(f0.is_finite() && f1.is_finite());
+        kani::assume(f0 >= -100.0 && f0 <= 100.0);
+        kani::assume(f1 >= -100.0 && f1 <= 100.0);
+        let mut fbytes = [0u8; 8];
+        fbytes[0..4].copy_from_slice(&f0.to_le_bytes());
+        fbytes[4..8].copy_from_slice(&f1.to_le_bytes());
+
+        let mut enc = Lerc2Encoder::new();
+        enc.set(1, 2, 1, None).unwrap();
+        enc.header.dt = DataType::Float;
+        let _ = enc.try_raise_max_z_error::<f32>(&fbytes, 0.01).unwrap();
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_encoder_bitplane_guard_u8() {
+        let ibytes: [u8; 4] = kani::any();
+        let mut ienc = Lerc2Encoder::new();
+        ienc.set(1, 2, 2, None).unwrap();
+        ienc.header.dt = DataType::UChar;
+        // Exercise bit-plane guard path (returns Ok(None) cleanly below BIT_PLANE_MIN_CNT).
+        assert_eq!(ienc.try_bit_plane_compression(&ibytes, 0.01).unwrap(), None);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn kani_encoder_num_bytes_tile_simple() {
+        let mut enc = Lerc2Encoder::new();
+        let max_z_err = if kani::any() { 0.0_f64 } else { 0.5_f64 };
+        enc.header.max_z_error = max_z_err;
+        enc.header.dt = DataType::UChar;
+        let z_min_u8: u8 = kani::any();
+        let z_max_u8: u8 = kani::any();
+        kani::assume(z_min_u8 <= z_max_u8);
+        let z_min = f64::from(z_min_u8);
+        let z_max = f64::from(z_max_u8);
+        let (nb, mode) = enc.num_bytes_tile(4, z_min, z_max, DataType::UChar, false, &[]).unwrap();
+        assert!(nb >= 1);
+        if z_min == 0.0 && z_max == 0.0 {
+            assert_eq!(nb, 1);
+            assert_eq!(mode, BlockEncodeMode::RawBinary);
+        }
+    }
+}

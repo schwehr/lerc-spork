@@ -1750,3 +1750,89 @@ fn tree_to_lut(
 #[cfg(test)]
 #[path = "huffman_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+mod kani_huffman {
+    use super::*;
+    use crate::limits::ByteReader;
+
+    fn run_scalar_delta(
+        dec: &mut HuffmanBitDecoder<'_>,
+        dst: &mut [u8],
+        width: usize,
+        height: usize,
+        n_depth: usize,
+        offset: i32,
+    ) -> LercResult<()> {
+        for i_depth in 0..n_depth {
+            let mut row0_prev = 0u8;
+            for i in 0..height {
+                let first_sym = dec.decode_next()? as i32;
+                let mut prev = row0_prev.wrapping_add(first_sym.wrapping_sub(offset) as u8);
+                dst[i * width * n_depth + i_depth] = prev;
+                row0_prev = prev;
+                for j in 1..width {
+                    let sym = dec.decode_next()? as i32;
+                    prev = prev.wrapping_add(sym.wrapping_sub(offset) as u8);
+                    dst[(i * width + j) * n_depth + i_depth] = prev;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[kani::proof]
+    #[kani::unwind(12)]
+    fn kani_decode_delta_fixed_equiv_scalar_stride1() {
+        // 2-symbol canonical Huffman table: sym 0 -> code 0 (len 1), sym 1 -> code 1 (len 1).
+        let mut h = Huffman::new();
+        h.code_table = vec![
+            HuffmanCode { len: 1, code: 0 },
+            HuffmanCode { len: 1, code: 1 },
+        ];
+        h.build_tree_from_codes().unwrap();
+
+        let bytes: [u8; 8] = kani::any();
+        let mut r1 = ByteReader::new(&bytes);
+        let mut r2 = ByteReader::new(&bytes);
+        let mut d_fast = HuffmanBitDecoder::new(&h, &mut r1).unwrap();
+        let mut d_slow = HuffmanBitDecoder::new(&h, &mut r2).unwrap();
+
+        let mut out_fast = [0u8; 4];
+        let mut out_slow = [0u8; 4];
+        let offset: i32 = if kani::any() { 128 } else { 0 };
+        let res_fast = d_fast.decode_delta_all_valid(&mut out_fast, 2, 2, 1, offset);
+        let res_slow = run_scalar_delta(&mut d_slow, &mut out_slow, 2, 2, 1, offset);
+        assert_eq!(res_fast.is_ok(), res_slow.is_ok());
+        if res_fast.is_ok() {
+            assert_eq!(out_fast, out_slow);
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(14)]
+    fn kani_decode_delta_fixed_equiv_scalar_stride3() {
+        let mut h = Huffman::new();
+        h.code_table = vec![
+            HuffmanCode { len: 1, code: 0 },
+            HuffmanCode { len: 2, code: 2 },
+            HuffmanCode { len: 2, code: 3 },
+        ];
+        h.build_tree_from_codes().unwrap();
+
+        let bytes: [u8; 8] = kani::any();
+        let mut r1 = ByteReader::new(&bytes);
+        let mut r2 = ByteReader::new(&bytes);
+        let mut d_fast = HuffmanBitDecoder::new(&h, &mut r1).unwrap();
+        let mut d_slow = HuffmanBitDecoder::new(&h, &mut r2).unwrap();
+
+        let mut out_fast = [0u8; 6];
+        let mut out_slow = [0u8; 6];
+        let res_fast = d_fast.decode_delta_all_valid(&mut out_fast, 2, 1, 3, 0);
+        let res_slow = run_scalar_delta(&mut d_slow, &mut out_slow, 2, 1, 3, 0);
+        assert_eq!(res_fast.is_ok(), res_slow.is_ok());
+        if res_fast.is_ok() {
+            assert_eq!(out_fast, out_slow);
+        }
+    }
+}
