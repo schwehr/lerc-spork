@@ -1245,6 +1245,7 @@ verus! {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl Default for HuffmanBitWriter {
     fn default() -> Self {
         Self::new()

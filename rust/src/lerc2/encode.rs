@@ -246,6 +246,7 @@ verus! {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl Default for Lerc2Encoder {
     fn default() -> Self {
         Self::new()
@@ -1613,7 +1614,11 @@ impl Lerc2Encoder {
         }
     }
 
-    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.inv(),
+            self.header.n_rows > 0 && self.header.n_cols > 0 && self.header.n_depth > 0,
+    ))]
     fn encode_huffman(&self, data_bytes: &[u8], out: &mut Vec<u8>) -> LercResult<()> {
         self.huffman.write_code_table(out, self.header.version)?;
         let codes = self.huffman.codes();
@@ -1622,19 +1627,34 @@ impl Lerc2Encoder {
         let height = self.header.n_rows as usize;
         let width = self.header.n_cols as usize;
         let n_depth = self.header.n_depth as usize;
-        let all_valid = self.header.num_valid_pixel == self.header.n_rows * self.header.n_cols;
+        let n_pix = width.checked_mul(height).ok_or(ErrCode::Failed)?;
+        let all_valid =
+            self.header.num_valid_pixel >= 0 && self.header.num_valid_pixel as usize == n_pix;
+        if !all_valid && (self.bit_mask.width() != width || self.bit_mask.height() != height) {
+            return Err(ErrCode::Failed);
+        }
         let mut writer = HuffmanBitWriter::new();
 
         match self.image_encode_mode {
             ImageEncodeMode::DeltaHuffman if all_valid => {
-                let row_stride = width * n_depth;
+                let row_stride = width.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        writer.spec_bit_pos() < 32,
+                ))]
                 for i_depth in 0..n_depth {
                     let mut prev_val = 0_u8;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        invariant
+                            writer.spec_bit_pos() < 32,
+                    ))]
                     for i in 0..height {
-                        let row_start = i * row_stride + i_depth;
+                        let row_base = i.checked_mul(row_stride).ok_or(ErrCode::Failed)?;
+                        let row_start = row_base.checked_add(i_depth).ok_or(ErrCode::Failed)?;
                         let first_val = *data_bytes.get(row_start).ok_or(ErrCode::Failed)?;
                         let first_ref = if i > 0 {
-                            *data_bytes.get(row_start - row_stride).ok_or(ErrCode::Failed)?
+                            let prev_pos = row_start.checked_sub(row_stride).ok_or(ErrCode::Failed)?;
+                            *data_bytes.get(prev_pos).ok_or(ErrCode::Failed)?
                         } else {
                             prev_val
                         };
@@ -1648,40 +1668,76 @@ impl Lerc2Encoder {
                         }
                         writer.push(out, hc0.code, u32::from(hc0.len))?;
 
-                        if width > 1 {
-                            let tail = data_bytes
-                                .get(row_start + n_depth..row_start + row_stride - n_depth + 1)
+                        #[cfg_attr(verus_keep_ghost, verus_spec(
+                            invariant
+                                writer.spec_bit_pos() < 32,
+                        ))]
+                        for j in 1..width {
+                            let j_off = j.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                            let pos = row_start.checked_add(j_off).ok_or(ErrCode::Failed)?;
+                            let val = *data_bytes.get(pos).ok_or(ErrCode::Failed)?;
+                            let delta = val.wrapping_sub(prev_val);
+                            prev_val = val;
+                            let hc = *codes
+                                .get(usize::from(delta ^ huff_xor))
                                 .ok_or(ErrCode::Failed)?;
-                            for &val in tail.iter().step_by(n_depth) {
-                                let delta = val.wrapping_sub(prev_val);
-                                prev_val = val;
-                                let hc = *codes
-                                    .get(usize::from(delta ^ huff_xor))
-                                    .ok_or(ErrCode::Failed)?;
-                                if hc.len == 0 {
-                                    return Err(ErrCode::Failed);
-                                }
-                                writer.push(out, hc.code, u32::from(hc.len))?;
+                            if hc.len == 0 {
+                                return Err(ErrCode::Failed);
                             }
+                            writer.push(out, hc.code, u32::from(hc.len))?;
                         }
                     }
                 }
             }
             ImageEncodeMode::DeltaHuffman => {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == width,
+                        self.bit_mask.spec_height() == height,
+                        writer.spec_bit_pos() < 32,
+                ))]
                 for i_depth in 0..n_depth {
                     let mut prev_val = 0_u8;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        invariant
+                            self.inv(),
+                            self.bit_mask.spec_width() == width,
+                            self.bit_mask.spec_height() == height,
+                            writer.spec_bit_pos() < 32,
+                    ))]
                     for i in 0..height {
+                        #[cfg_attr(verus_keep_ghost, verus_spec(
+                            invariant
+                                self.inv(),
+                                self.bit_mask.spec_width() == width,
+                                self.bit_mask.spec_height() == height,
+                                i < height,
+                                writer.spec_bit_pos() < 32,
+                        ))]
                         for j in 0..width {
+                            #[cfg(verus_keep_ghost)]
+                            proof! {
+                                assert(
+                                    (i as int) * (width as int) <= (i as int) * (width as int) + (j as int)
+                                    && (i as int) * (width as int) + (j as int) < (width as int) * (height as int)
+                                    && (i > 0 ==> (i as int) * (width as int) >= width as int)
+                                ) by (nonlinear_arith)
+                                    requires i < height, j < width;
+                            }
                             let k = i * width + j;
                             if !self.bit_mask.is_valid_in_bounds(k) {
                                 continue;
                             }
-                            let m = k * n_depth + i_depth;
+                            let m_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                            let m = m_base.checked_add(i_depth).ok_or(ErrCode::Failed)?;
                             let val = *data_bytes.get(m).ok_or(ErrCode::Failed)?;
                             let ref_val = if j > 0 && self.bit_mask.is_valid_in_bounds(k - 1) {
                                 prev_val
                             } else if i > 0 && self.bit_mask.is_valid_in_bounds(k - width) {
-                                *data_bytes.get(m - width * n_depth).ok_or(ErrCode::Failed)?
+                                let stride = width.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                                let up = m.checked_sub(stride).ok_or(ErrCode::Failed)?;
+                                *data_bytes.get(up).ok_or(ErrCode::Failed)?
                             } else {
                                 prev_val
                             };
@@ -1699,8 +1755,13 @@ impl Lerc2Encoder {
                 }
             }
             ImageEncodeMode::Huffman if all_valid => {
-                let total = width * height * n_depth;
+                let total = n_pix.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
                 let slice = data_bytes.get(..total).ok_or(ErrCode::Failed)?;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    it =>
+                    invariant
+                        writer.spec_bit_pos() < 32,
+                ))]
                 for &val in slice {
                     let hc = *codes.get(usize::from(val ^ huff_xor)).ok_or(ErrCode::Failed)?;
                     if hc.len == 0 {
@@ -1710,12 +1771,26 @@ impl Lerc2Encoder {
                 }
             }
             ImageEncodeMode::Huffman => {
-                for k in 0..(width * height) {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == width,
+                        self.bit_mask.spec_height() == height,
+                        n_pix == (width as int) * (height as int),
+                        writer.spec_bit_pos() < 32,
+                ))]
+                for k in 0..n_pix {
                     if !self.bit_mask.is_valid_in_bounds(k) {
                         continue;
                     }
-                    let slice =
-                        data_bytes.get(k * n_depth..(k + 1) * n_depth).ok_or(ErrCode::Failed)?;
+                    let start = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                    let end = start.checked_add(n_depth).ok_or(ErrCode::Failed)?;
+                    let slice = data_bytes.get(start..end).ok_or(ErrCode::Failed)?;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        it =>
+                        invariant
+                            writer.spec_bit_pos() < 32,
+                    ))]
                     for &val in slice {
                         let bin = usize::from(val ^ huff_xor);
                         let hc = *codes.get(bin).ok_or(ErrCode::Failed)?;
