@@ -1,0 +1,5 @@
+name = "lerc_proofs"
+defaultTargets = ["LercProofs"]
+
+[[lean_lib]]
+name = "LercProofs"

@@ -1,0 +1,219 @@
+{
+  "lean_version": "4.37.1",
+  "lake_dependencies": 0,
+  "build_wall_s": 1.668,
+  "total_modules": 5,
+  "total_public_theorems": 23,
+  "sorry_count": 0,
+  "forbidden_axioms_found": 0,
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "modules": [
+    {
+      "module": "Dimensions",
+      "file": "rust/verify/lean4/LercProofs/Dimensions.lean",
+      "lines": 43,
+      "public_theorems": 1
+    },
+    {
+      "module": "Fletcher32",
+      "file": "rust/verify/lean4/LercProofs/Fletcher32.lean",
+      "lines": 122,
+      "public_theorems": 6
+    },
+    {
+      "module": "FloatBits",
+      "file": "rust/verify/lean4/LercProofs/FloatBits.lean",
+      "lines": 67,
+      "public_theorems": 5
+    },
+    {
+      "module": "FplBijection",
+      "file": "rust/verify/lean4/LercProofs/FplBijection.lean",
+      "lines": 418,
+      "public_theorems": 6
+    },
+    {
+      "module": "SqrtExact",
+      "file": "rust/verify/lean4/LercProofs/SqrtExact.lean",
+      "lines": 108,
+      "public_theorems": 5
+    }
+  ],
+  "theorems": [
+    {
+      "name": "LercProofs.SqrtExact.radicand_even",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.SqrtExact.no_exact_halfway",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.SqrtExact.sqrt_bounds",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.SqrtExact.round_nearest_strict_half_ulp",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.SqrtExact.mant_no_exponent_carry",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FloatBits.absBits64_nonneg",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FloatBits.absBits64_idempotent",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FloatBits.absBits64_lt_pow63",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FloatBits.fracMask_lt_pow52",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FloatBits.halfBit_lt_pow52",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "name": "LercProofs.FplBijection.undo_move_left_inverse",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FplBijection.move_undo_right_inverse",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FplBijection.add32_sub32_left_inverse",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FplBijection.sub32_add32_right_inverse",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FplBijection.add64_sub64_left_inverse",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.FplBijection.sub64_add64_right_inverse",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.Fletcher32.foldNat_mod_65535",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.Fletcher32.foldNat_le_max",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.Fletcher32.double_fold_le_65535",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "LercProofs.Fletcher32.chunk_359_no_u32_overflow",
+      "axioms": []
+    },
+    {
+      "name": "LercProofs.Fletcher32.chunk_360_overflows_u32",
+      "axioms": []
+    },
+    {
+      "name": "LercProofs.Fletcher32.bug001_exact_witness",
+      "axioms": [
+        "propext",
+        "Classical.choice"
+      ]
+    },
+    {
+      "name": "LercProofs.Dimensions.checkDimensions_no_u64_overflow",
+      "axioms": [
+        "propext"
+      ]
+    }
+  ]
+}

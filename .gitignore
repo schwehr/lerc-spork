@@ -36,6 +36,7 @@ OtherLanguages/Python/lerc/*.so*
 /rust/target/
 /rust/Cargo.lock
 /rust/verify/**/target/
+/rust/verify/**/Cargo.lock
 /rust/verify/lean4/.lake/
 /papers/verification/.quarto/
 /papers/verification/_freeze/
