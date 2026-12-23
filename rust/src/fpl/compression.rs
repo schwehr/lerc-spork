@@ -17,14 +17,18 @@
 #![forbid(unsafe_code)]
 
 use alloc::vec::Vec;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 use crate::error::LercResult;
 use crate::fpl::esri_huffman::{decode_huffman, encode_huffman};
 use crate::limits::log2_f64;
 
 /// Stride used for fast sampling entropy estimates (`PRIME_MULT`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const PRIME_MULT: usize = 7;
 
+#[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
 const LOG2_INT_TABLE: [f64; 65] = [
     0.0,
     0.0,
@@ -95,10 +99,20 @@ const LOG2_INT_TABLE: [f64; 65] = [
 
 /// Computes sampled Shannon entropy byte-size estimate matching `fpl_Compression::getEntropySize`.
 #[must_use]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        data@.len() == 0 ==> ret == 0,
+))]
 pub fn get_entropy_size(data: &[u8]) -> usize {
     let mut table = [0u64; 256];
     let mut total_count = 0u64;
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        it =>
+        invariant
+            data@.len() == 0 ==> total_count == 0,
+    ))]
     for chunk in data.chunks(PRIME_MULT) {
         if let Some(&byte) = chunk.first() {
             total_count = total_count.wrapping_add(1);
@@ -120,8 +134,10 @@ pub fn get_entropy_size(data: &[u8]) -> usize {
             continue;
         }
         let count_f64 = count as f64;
-        let log2_cnt =
-            LOG2_INT_TABLE.get(count as usize).copied().unwrap_or_else(|| log2_f64(count_f64));
+        let log2_cnt = match LOG2_INT_TABLE.get(count as usize) {
+            Some(&v) => v,
+            None => log2_f64(count_f64),
+        };
         total_bits += (log2_total - log2_cnt) * count_f64;
     }
 
@@ -129,11 +145,20 @@ pub fn get_entropy_size(data: &[u8]) -> usize {
 }
 
 /// Compresses a single byte plane using Esri FPL Huffman/RLE/PackBits (`compress_buffer`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub fn compress_buffer(data: &[u8]) -> LercResult<Vec<u8>> {
     encode_huffman(data, true)
 }
 
 /// Decompresses a single byte plane into `uncompressed_size` bytes (`extract_buffer`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        match ret {
+            Ok(v) => v@.len() == uncompressed_size,
+            Err(_) => true,
+        }
+))]
 pub fn extract_buffer(data: &[u8], uncompressed_size: usize) -> LercResult<Vec<u8>> {
     decode_huffman(data, uncompressed_size)
 }

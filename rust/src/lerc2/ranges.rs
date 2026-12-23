@@ -17,6 +17,10 @@
 #![forbid(unsafe_code)]
 
 use alloc::vec::Vec;
+#[cfg(verus_keep_ghost)]
+use vstd::float::FloatBitsProperties;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 use crate::bitmask::BitMask;
 use crate::error::{DataType, ErrCode, LercResult};
@@ -24,6 +28,8 @@ use crate::lerc1::BandRanges;
 use crate::lerc2::header::{
     peek_header_info, read_header, read_mask, read_variable_data_type, Lerc2HeaderInfo,
 };
+#[cfg(verus_keep_ghost)]
+use crate::lerc2::header::spec_valid_header;
 use crate::limits::{try_resize_zeroed, ByteReader, WriteSlot, MAX_BLOB_BYTES};
 
 /// Aggregated LERC2 blob metadata matching `Lerc::GetLercInfo` (`Lerc.cpp:101-182`).
@@ -31,6 +37,7 @@ use crate::limits::{try_resize_zeroed, ByteReader, WriteSlot, MAX_BLOB_BYTES};
 /// Note: `z_min` and `z_max` contain the aggregated band header bounds directly; `T4.6`
 /// `lerc_getBlobInfo` overrides `dataRangeArray[0..2]` to `-1.0` when `n_depth > 1` and
 /// `n_uses_no_data_value > 0` (`Lerc_c_api_impl.cpp:147-153`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Lerc2BlobInfo {
     pub version: i32,
@@ -48,6 +55,14 @@ pub struct Lerc2BlobInfo {
     pub z_max: f64,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        old(min_out)@.len() == old(max_out)@.len(),
+    ensures
+        final(min_out)@.len() == old(min_out)@.len(),
+        final(max_out)@.len() == old(max_out)@.len(),
+))]
 fn read_min_max_into<S: WriteSlot<f64>>(
     reader: &mut ByteReader<'_>,
     dt: DataType,
@@ -55,14 +70,30 @@ fn read_min_max_into<S: WriteSlot<f64>>(
     max_out: &mut [S],
 ) -> LercResult<()> {
     let count = min_out.len();
-    let need_bytes =
-        count.checked_mul(2).and_then(|c| c.checked_mul(dt.size_bytes())).ok_or(ErrCode::Failed)?;
+    let Some(two_count) = count.checked_mul(2) else {
+        return Err(ErrCode::Failed);
+    };
+    let Some(need_bytes) = two_count.checked_mul(dt.size_bytes()) else {
+        return Err(ErrCode::Failed);
+    };
     if reader.remaining() < need_bytes {
         return Err(ErrCode::Failed);
     }
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        it =>
+        invariant
+            it.seq().len() == count,
+            max_out@.len() == old(max_out)@.len(),
+    ))]
     for slot in min_out.iter_mut() {
         slot.write_slot(read_variable_data_type(reader, dt)?);
     }
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        it =>
+        invariant
+            it.seq().len() == count,
+            min_out@.len() == old(min_out)@.len(),
+    ))]
     for slot in max_out.iter_mut() {
         slot.write_slot(read_variable_data_type(reader, dt)?);
     }
@@ -71,6 +102,11 @@ fn read_min_max_into<S: WriteSlot<f64>>(
 
 /// Reads per-depth `[zMin; nDepth]` then `[zMax; nDepth]` arrays into `z_min_vec`/`z_max_vec`
 /// (`Lerc2::ReadMinMaxRanges`, `Lerc2.cpp:2651-2685`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret is Ok ==> final(z_min_vec)@.len() == n_depth && final(z_max_vec)@.len() == n_depth,
+))]
 pub fn read_min_max_ranges(
     reader: &mut ByteReader<'_>,
     dt: DataType,
@@ -78,10 +114,12 @@ pub fn read_min_max_ranges(
     z_min_vec: &mut Vec<f64>,
     z_max_vec: &mut Vec<f64>,
 ) -> LercResult<()> {
-    let need_bytes = n_depth
-        .checked_mul(2)
-        .and_then(|c| c.checked_mul(dt.size_bytes()))
-        .ok_or(ErrCode::Failed)?;
+    let Some(two_depth) = n_depth.checked_mul(2) else {
+        return Err(ErrCode::Failed);
+    };
+    let Some(need_bytes) = two_depth.checked_mul(dt.size_bytes()) else {
+        return Err(ErrCode::Failed);
+    };
     if reader.remaining() < need_bytes {
         return Err(ErrCode::Failed);
     }
@@ -92,11 +130,44 @@ pub fn read_min_max_ranges(
 
 /// Compares `z_min_vec` and `z_max_vec` bit-for-bit (`memcmp` at `Lerc2.h:736`).
 #[must_use]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret <==> (
+            z_min_vec@.len() == z_max_vec@.len()
+            && forall|i: int| 0 <= i < z_min_vec@.len()
+                ==> #[trigger] z_min_vec@[i].to_bits_spec() == z_max_vec@[i].to_bits_spec()
+        ),
+))]
 pub fn check_min_max_equal(z_min_vec: &[f64], z_max_vec: &[f64]) -> bool {
-    z_min_vec.len() == z_max_vec.len()
-        && z_min_vec.iter().zip(z_max_vec.iter()).all(|(a, b)| a.to_bits() == b.to_bits())
+    if z_min_vec.len() != z_max_vec.len() {
+        return false;
+    }
+    let mut i = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            z_min_vec@.len() == z_max_vec@.len(),
+            i <= z_min_vec@.len(),
+            forall|k: int| 0 <= k < i ==> #[trigger] z_min_vec@[k].to_bits_spec() == z_max_vec@[k].to_bits_spec(),
+        decreases z_min_vec@.len() - i,
+    ))]
+    while i < z_min_vec.len() {
+        let (Some(&a), Some(&b)) = (z_min_vec.get(i), z_max_vec.get(i)) else {
+            return false;
+        };
+        if a.to_bits() != b.to_bits() {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    ensures
+        final(slots)@.len() == old(slots)@.len(),
+))]
 fn fill_write_slots<S: WriteSlot<f64>>(slots: &mut [S], val: f64) {
     for slot in slots.iter_mut() {
         slot.write_slot(val);
@@ -107,6 +178,14 @@ fn fill_write_slots<S: WriteSlot<f64>>(slots: &mut [S], val: f64) {
 /// (`Lerc::GetRanges` + `Lerc2::GetRanges`, `Lerc.cpp:1017-1045`, `Lerc2.cpp:514-573`).
 ///
 /// Intentionally skips Fletcher-32 verification to match C++ `Lerc2::GetRanges`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        old(bit_mask).inv(),
+    ensures
+        final(bit_mask).inv(),
+        ret matches Ok(h) ==> spec_valid_header(h),
+))]
 pub fn get_band_ranges(
     blob: &[u8],
     bit_mask: &mut BitMask,
@@ -116,6 +195,16 @@ pub fn get_band_ranges(
     get_band_ranges_slots(blob, bit_mask, mins, maxs)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        old(bit_mask).inv(),
+    ensures
+        final(bit_mask).inv(),
+        final(mins)@.len() == old(mins)@.len(),
+        final(maxs)@.len() == old(maxs)@.len(),
+        ret matches Ok(h) ==> spec_valid_header(h),
+))]
 fn get_band_ranges_slots<S: WriteSlot<f64>>(
     blob: &[u8],
     bit_mask: &mut BitMask,
@@ -159,6 +248,15 @@ fn get_band_ranges_slots<S: WriteSlot<f64>>(
 }
 
 /// Inspects a single- or multi-band LERC2 blob (`Lerc::GetLercInfo`, `Lerc.cpp:101-182`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret matches Ok(info) ==> (
+            info.n_depth > 0 && info.n_cols > 0 && info.n_rows > 0
+            && info.n_bands >= 1
+            && info.blob_size <= blob@.len()
+        ),
+))]
 pub fn get_blob_info(
     blob: &[u8],
     band_ranges: Option<BandRanges<'_, f64>>,
@@ -167,6 +265,15 @@ pub fn get_blob_info(
 }
 
 /// Inspects a single- or multi-band LERC2 blob, optionally populating write-only range slots.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret matches Ok(info) ==> (
+            info.n_depth > 0 && info.n_cols > 0 && info.n_rows > 0
+            && info.n_bands >= 1
+            && info.blob_size <= blob@.len()
+        ),
+))]
 pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
     blob: &[u8],
     mut band_ranges: Option<BandRanges<'_, S>>,
@@ -192,6 +299,15 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
     let mut try_next = hdr0.version <= 5 || hdr0.n_blobs_more > 0;
     let band_depth = hdr0.n_depth as usize;
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            spec_valid_header(hdr0),
+            bit_mask.inv(),
+            band_depth == hdr0.n_depth as usize,
+            total_blob_size <= blob@.len(),
+            n_bands >= 1,
+        decreases blob@.len() - total_blob_size,
+    ))]
     while try_next {
         let rest = blob.get(total_blob_size..).ok_or(ErrCode::Failed)?;
         let Ok((hd, b_has_mask)) = peek_header_info(rest) else {
@@ -260,6 +376,7 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
 }
 
 #[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(crate) fn c_min_f64(a: f64, b: f64) -> f64 {
     if b < a {
         b
@@ -269,6 +386,7 @@ pub(crate) fn c_min_f64(a: f64, b: f64) -> f64 {
 }
 
 #[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(crate) fn c_max_f64(a: f64, b: f64) -> f64 {
     if b > a {
         b

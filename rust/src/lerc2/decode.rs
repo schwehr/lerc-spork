@@ -18,6 +18,8 @@
 
 use alloc::vec::Vec;
 use core::mem::size_of;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 use crate::bitmask::BitMask;
 use crate::bitstuffer2;
@@ -28,16 +30,24 @@ use crate::lerc2::header::{
     data_type_used, read_header, read_mask, read_variable_data_type, ImageEncodeMode,
     Lerc2HeaderInfo, LERC2_CHECKSUM_OFFSET,
 };
+#[cfg(verus_keep_ghost)]
+use crate::lerc2::header::spec_valid_header;
 use crate::lerc2::ranges::{c_min_f64, check_min_max_equal, read_min_max_ranges};
 use crate::limits::{check_dimensions, check_little_endian, floor_f64, ByteReader, WriteByte};
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 trait Lerc2Scalar: Copy + PartialEq + 'static {
     const ZERO: Self;
     const IS_INT: bool;
     const MIN_I64: i64;
     const MAX_I64: i64;
     fn read_first(src: &[u8]) -> LercResult<Self>;
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            final(dst)@.len() == old(dst)@.len(),
+    ))]
     fn write_first(self, dst: &mut [u8]) -> LercResult<()>;
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn write_exact(self, dst: &mut [u8]);
     fn to_f64(self) -> f64;
     fn from_f64_sat(v: f64) -> Self;
@@ -45,6 +55,7 @@ trait Lerc2Scalar: Copy + PartialEq + 'static {
     fn from_i64_trunc(v: i64) -> Self;
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 trait HuffByte: Lerc2Scalar {
     fn from_huff_i32(v: i32) -> Self;
     fn wrapping_add_scalar(self, rhs: Self) -> Self;
@@ -54,6 +65,7 @@ trait HuffByte: Lerc2Scalar {
 
 macro_rules! impl_lerc2_scalar_int {
     ($ty:ty, $n:expr) => {
+        #[cfg_attr(verus_keep_ghost, verus_verify)]
         impl Lerc2Scalar for $ty {
             const ZERO: Self = 0;
             const IS_INT: bool = true;
@@ -73,6 +85,7 @@ macro_rules! impl_lerc2_scalar_int {
             }
 
             #[inline]
+            #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
             fn write_exact(self, dst: &mut [u8]) {
                 dst.copy_from_slice(&self.to_le_bytes());
             }
@@ -89,7 +102,16 @@ macro_rules! impl_lerc2_scalar_int {
 
             #[inline]
             fn from_i64_clamped(v: i64) -> Self {
-                v.clamp(Self::MIN_I64, Self::MAX_I64) as Self
+                let lo = Self::MIN_I64;
+                let hi = Self::MAX_I64;
+                let clamped = if v < lo {
+                    lo
+                } else if v > hi {
+                    hi
+                } else {
+                    v
+                };
+                clamped as Self
             }
 
             #[inline]
@@ -102,6 +124,7 @@ macro_rules! impl_lerc2_scalar_int {
 
 macro_rules! impl_lerc2_scalar_float {
     ($ty:ty, $n:expr) => {
+        #[cfg_attr(verus_keep_ghost, verus_verify)]
         impl Lerc2Scalar for $ty {
             const ZERO: Self = 0.0;
             const IS_INT: bool = false;
@@ -121,6 +144,7 @@ macro_rules! impl_lerc2_scalar_float {
             }
 
             #[inline]
+            #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
             fn write_exact(self, dst: &mut [u8]) {
                 dst.copy_from_slice(&self.to_le_bytes());
             }
@@ -148,6 +172,7 @@ macro_rules! impl_lerc2_scalar_float {
     };
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl HuffByte for i8 {
     #[inline]
     fn from_huff_i32(v: i32) -> Self {
@@ -170,6 +195,7 @@ impl HuffByte for i8 {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl HuffByte for u8 {
     #[inline]
     fn from_huff_i32(v: i32) -> Self {
@@ -202,16 +228,25 @@ impl_lerc2_scalar_float!(f32, 4);
 impl_lerc2_scalar_float!(f64, 8);
 
 #[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn read_elem<T: Lerc2Scalar>(buf: &[u8], elem_idx: usize) -> LercResult<T> {
-    T::read_first(buf.get(elem_idx * size_of::<T>()..).ok_or(ErrCode::Failed)?)
+    let off = elem_idx.checked_mul(size_of::<T>()).ok_or(ErrCode::Failed)?;
+    T::read_first(buf.get(off..).ok_or(ErrCode::Failed)?)
 }
 
 #[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(buf)@.len() == old(buf)@.len(),
+))]
 fn write_elem<T: Lerc2Scalar>(buf: &mut [u8], elem_idx: usize, val: T) -> LercResult<()> {
-    val.write_first(buf.get_mut(elem_idx * size_of::<T>()..).ok_or(ErrCode::Failed)?)
+    let off = elem_idx.checked_mul(size_of::<T>()).ok_or(ErrCode::Failed)?;
+    val.write_first(buf.get_mut(off..).ok_or(ErrCode::Failed)?)
 }
 
 /// Reusable stateful LERC2 band decoder preserving `BitMask` and tile scratch buffers across bands.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Debug, Default)]
 pub struct Lerc2Decoder {
     bit_mask: BitMask,
@@ -221,9 +256,27 @@ pub struct Lerc2Decoder {
     huffman: Huffman,
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    impl Lerc2Decoder {
+        pub closed spec fn inv(&self) -> bool {
+            self.bit_mask.inv()
+        }
+
+        pub closed spec fn spec_bit_mask(&self) -> BitMask {
+            self.bit_mask
+        }
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl Lerc2Decoder {
     /// Creates an empty `Lerc2Decoder`.
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret.inv(),
+    ))]
     pub const fn new() -> Self {
         Self {
             bit_mask: BitMask::empty(),
@@ -236,12 +289,21 @@ impl Lerc2Decoder {
 
     /// Clears the retained validity mask so this decoder can decode an unrelated blob without
     /// carrying over shared-mask state across separate blobs (`num_bytes_mask == 0`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        ensures
+            final(self).inv(),
+    ))]
     pub fn reset(&mut self) {
         self.bit_mask = BitMask::empty();
     }
 
     /// Returns the most recently decoded band's validity bitmask.
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            *ret == self.spec_bit_mask(),
+            self.inv() ==> ret.inv(),
+    ))]
     pub const fn bit_mask(&self) -> &BitMask {
         &self.bit_mask
     }
@@ -256,6 +318,14 @@ impl Lerc2Decoder {
     /// advances by decoded payload bytes without clamping to `header.blob_size`. Note that
     /// `mask_bytes_out` length mismatch returns `ErrCode::WrongParam`, whereas `dst_bytes` length
     /// mismatch returns `ErrCode::Failed`.
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+            ret matches Ok(h) ==> spec_valid_header(h) && h.version >= 1 && h.dt == expected_dt,
+    ))]
     pub fn decode_band_bytes(
         &mut self,
         reader: &mut ByteReader<'_>,
@@ -267,6 +337,14 @@ impl Lerc2Decoder {
     }
 
     /// Decodes one LERC2 band into pre-zeroed `dst_bytes` and optional write-only mask bytes.
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+            ret matches Ok(h) ==> spec_valid_header(h) && h.version >= 1 && h.dt == expected_dt,
+    ))]
     pub fn decode_band_bytes_prezeroed<B: WriteByte>(
         &mut self,
         reader: &mut ByteReader<'_>,
@@ -277,6 +355,14 @@ impl Lerc2Decoder {
         self.decode_band_bytes_inner(reader, expected_dt, dst_bytes, mask_bytes_out, true)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+            ret matches Ok(h) ==> spec_valid_header(h) && h.version >= 1 && h.dt == expected_dt,
+    ))]
     fn decode_band_bytes_inner<B: WriteByte>(
         &mut self,
         reader: &mut ByteReader<'_>,
@@ -292,13 +378,20 @@ impl Lerc2Decoder {
         if header.version < 1 {
             return Err(ErrCode::Failed);
         }
-        if header.dt != expected_dt {
+        if header.dt.as_u32() != expected_dt.as_u32() {
             return Err(ErrCode::WrongParam);
+        }
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            crate::error::lemma_data_type_bijection(header.dt, header.dt.spec_u32());
+            crate::error::lemma_data_type_bijection(expected_dt, expected_dt.spec_u32());
         }
 
         let elem_size = expected_dt.size_bytes();
-        let num_elems = check_dimensions(header.n_depth, header.n_cols, header.n_rows, elem_size)
-            .map_err(|_| ErrCode::Failed)?;
+        let Ok(num_elems) = check_dimensions(header.n_depth, header.n_cols, header.n_rows, elem_size)
+        else {
+            return Err(ErrCode::Failed);
+        };
         let expected_len = num_elems * elem_size;
         if dst_bytes.len() != expected_len {
             return Err(ErrCode::Failed);
@@ -348,6 +441,16 @@ impl Lerc2Decoder {
         Ok(header)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+            spec_valid_header(*header),
+            old(self).bit_mask.spec_width() == header.n_cols as usize,
+            old(self).bit_mask.spec_height() == header.n_rows as usize,
+        ensures
+            final(self).inv(),
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+    ))]
     fn decode_band_typed<T: Lerc2Scalar>(
         &mut self,
         reader: &mut ByteReader<'_>,
@@ -426,16 +529,28 @@ impl Lerc2Decoder {
         self.read_tiles::<T>(reader, header, dst_bytes)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.inv(),
+            spec_valid_header(*header),
+        ensures
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+    ))]
     fn fill_const_image<T: Lerc2Scalar>(
         &self,
         header: &Lerc2HeaderInfo,
         dst_bytes: &mut [u8],
     ) -> LercResult<()> {
-        let n_pix = (header.n_cols as usize) * (header.n_rows as usize);
+        let n_pix = (header.n_cols as usize).checked_mul(header.n_rows as usize).ok_or(ErrCode::Failed)?;
         let n_depth = header.n_depth as usize;
 
         if n_depth == 1 {
             let z0 = T::from_f64_sat(header.z_min);
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    self.inv(),
+                    dst_bytes@.len() == old(dst_bytes)@.len(),
+            ))]
             for k in 0..n_pix {
                 if self.bit_mask.is_valid(k) {
                     write_elem(dst_bytes, k, z0)?;
@@ -447,8 +562,19 @@ impl Lerc2Decoder {
         let z0 = T::from_f64_sat(header.z_min);
         let per_depth_diff = header.z_min != header.z_max;
 
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                self.inv(),
+                dst_bytes@.len() == old(dst_bytes)@.len(),
+        ))]
         for k in 0..n_pix {
             if self.bit_mask.is_valid(k) {
+                let base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                ))]
                 for m in 0..n_depth {
                     let val = if per_depth_diff {
                         let zm = *self.z_min_vec.get(m).ok_or(ErrCode::Failed)?;
@@ -456,38 +582,63 @@ impl Lerc2Decoder {
                     } else {
                         z0
                     };
-                    write_elem(dst_bytes, k * n_depth + m, val)?;
+                    let idx = base.checked_add(m).ok_or(ErrCode::Failed)?;
+                    write_elem(dst_bytes, idx, val)?;
                 }
             }
         }
         Ok(())
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.inv(),
+            spec_valid_header(*header),
+        ensures
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+    ))]
     fn read_data_one_sweep<T: Lerc2Scalar>(
         &self,
         reader: &mut ByteReader<'_>,
         header: &Lerc2HeaderInfo,
         dst_bytes: &mut [u8],
     ) -> LercResult<()> {
-        let n_pix = (header.n_cols as usize) * (header.n_rows as usize);
+        let n_pix = (header.n_cols as usize).checked_mul(header.n_rows as usize).ok_or(ErrCode::Failed)?;
         let n_depth = header.n_depth as usize;
-        let pixel_bytes = n_depth * size_of::<T>();
+        let pixel_bytes = n_depth.checked_mul(size_of::<T>()).ok_or(ErrCode::Failed)?;
         let n_valid = self.bit_mask.count_valid_bits();
         let total_bytes = n_valid.checked_mul(pixel_bytes).ok_or(ErrCode::Failed)?;
         let raw = reader.read_bytes(total_bytes)?;
-        let mut src_chunks = raw.chunks_exact(pixel_bytes);
+        let mut src_off = 0usize;
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                self.inv(),
+                dst_bytes@.len() == old(dst_bytes)@.len(),
+        ))]
         for k in 0..n_pix {
             if self.bit_mask.is_valid(k) {
-                let src = src_chunks.next().ok_or(ErrCode::Failed)?;
-                let dst = dst_bytes
-                    .get_mut(k * pixel_bytes..(k + 1) * pixel_bytes)
-                    .ok_or(ErrCode::Failed)?;
+                let src_end = src_off.checked_add(pixel_bytes).ok_or(ErrCode::Failed)?;
+                let src = raw.get(src_off..src_end).ok_or(ErrCode::Failed)?;
+                src_off = src_end;
+                let dst_start = k.checked_mul(pixel_bytes).ok_or(ErrCode::Failed)?;
+                let dst_end = dst_start.checked_add(pixel_bytes).ok_or(ErrCode::Failed)?;
+                let dst = dst_bytes.get_mut(dst_start..dst_end).ok_or(ErrCode::Failed)?;
                 dst.copy_from_slice(src);
             }
         }
         Ok(())
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+            spec_valid_header(*header),
+            old(self).bit_mask.spec_width() == header.n_cols as usize,
+            old(self).bit_mask.spec_height() == header.n_rows as usize,
+        ensures
+            final(self).inv(),
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+    ))]
     fn decode_huffman<T: HuffByte>(
         &mut self,
         reader: &mut ByteReader<'_>,
@@ -502,97 +653,182 @@ impl Lerc2Decoder {
         let height = header.n_rows as usize;
         let width = header.n_cols as usize;
         let n_depth = header.n_depth as usize;
-        let all_valid = (header.num_valid_pixel as usize) == width * height;
-        let total_elems = width
-            .checked_mul(height)
-            .and_then(|p| p.checked_mul(n_depth))
-            .ok_or(ErrCode::Failed)?;
-        let dst = dst_bytes.get_mut(..total_elems).ok_or(ErrCode::Failed)?;
+        let n_pix = width.checked_mul(height).ok_or(ErrCode::Failed)?;
+        let all_valid = (header.num_valid_pixel as usize) == n_pix;
+        let total_elems = n_pix.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+        if dst_bytes.len() < total_elems {
+            return Err(ErrCode::Failed);
+        }
         let mut dec = HuffmanBitDecoder::new(&self.huffman, reader)?;
 
         match mode {
             ImageEncodeMode::DeltaHuffman if all_valid && (n_depth == 1 || n_depth == 3) => {
+                let dst = dst_bytes.get_mut(..total_elems).ok_or(ErrCode::Failed)?;
                 dec.decode_delta_all_valid(dst, width, height, n_depth, offset)?;
             }
             ImageEncodeMode::DeltaHuffman if all_valid => {
                 let row_stride = width.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        dec.inv(),
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                        width >= 1,
+                ))]
                 for i_depth in 0..n_depth {
                     let mut prev_val = T::ZERO;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        invariant
+                            self.inv(),
+                            dec.inv(),
+                            dst_bytes@.len() == old(dst_bytes)@.len(),
+                            width >= 1,
+                    ))]
                     for i in 0..height {
-                        let row_start = i * row_stride + i_depth;
+                        let row_base = i.checked_mul(row_stride).ok_or(ErrCode::Failed)?;
+                        let row_start = row_base.checked_add(i_depth).ok_or(ErrCode::Failed)?;
                         let ref_val = if i > 0 {
-                            let top_byte =
-                                *dst.get(row_start - row_stride).ok_or(ErrCode::Failed)?;
+                            let prev_pos = row_start.checked_sub(row_stride).ok_or(ErrCode::Failed)?;
+                            let top_byte = *dst_bytes.get(prev_pos).ok_or(ErrCode::Failed)?;
                             T::from_u8_bits(top_byte)
                         } else {
                             prev_val
                         };
-                        let first_slot = dst.get_mut(row_start).ok_or(ErrCode::Failed)?;
                         let first_sym = dec.decode_next()? as i32;
                         let first_dec =
-                            T::from_huff_i32(first_sym - offset).wrapping_add_scalar(ref_val);
+                            T::from_huff_i32(first_sym.wrapping_sub(offset)).wrapping_add_scalar(ref_val);
+                        let first_slot = dst_bytes.get_mut(row_start).ok_or(ErrCode::Failed)?;
                         *first_slot = first_dec.to_u8_bits();
                         prev_val = first_dec;
 
-                        if width > 1 {
-                            let tail_end = row_start + row_stride - n_depth;
-                            let tail = dst
-                                .get_mut(row_start + n_depth..tail_end + 1)
-                                .ok_or(ErrCode::Failed)?;
-                            for slot in tail.iter_mut().step_by(n_depth) {
-                                let val = dec.decode_next()? as i32;
-                                prev_val =
-                                    T::from_huff_i32(val - offset).wrapping_add_scalar(prev_val);
-                                *slot = prev_val.to_u8_bits();
-                            }
+                        let mut j = 1usize;
+                        #[cfg_attr(verus_keep_ghost, verus_spec(
+                            invariant
+                                self.inv(),
+                                dec.inv(),
+                                dst_bytes@.len() == old(dst_bytes)@.len(),
+                                1 <= j && j <= width,
+                            decreases width - j,
+                        ))]
+                        while j < width {
+                            let off = j.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                            let pos = row_start.checked_add(off).ok_or(ErrCode::Failed)?;
+                            let val = dec.decode_next()? as i32;
+                            prev_val = T::from_huff_i32(val.wrapping_sub(offset))
+                                .wrapping_add_scalar(prev_val);
+                            let slot = dst_bytes.get_mut(pos).ok_or(ErrCode::Failed)?;
+                            *slot = prev_val.to_u8_bits();
+                            j += 1;
                         }
                     }
                 }
             }
             ImageEncodeMode::DeltaHuffman => {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == width,
+                        self.bit_mask.spec_height() == height,
+                        n_pix == (width as int) * (height as int),
+                        dec.inv(),
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                ))]
                 for i_depth in 0..n_depth {
                     let mut prev_val = T::ZERO;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        invariant
+                            self.inv(),
+                            self.bit_mask.spec_width() == width,
+                            self.bit_mask.spec_height() == height,
+                            n_pix == (width as int) * (height as int),
+                            dec.inv(),
+                            dst_bytes@.len() == old(dst_bytes)@.len(),
+                    ))]
                     for i in 0..height {
+                        #[cfg_attr(verus_keep_ghost, verus_spec(
+                            invariant
+                                self.inv(),
+                                self.bit_mask.spec_width() == width,
+                                self.bit_mask.spec_height() == height,
+                                n_pix == (width as int) * (height as int),
+                                i < height,
+                                dec.inv(),
+                                dst_bytes@.len() == old(dst_bytes)@.len(),
+                        ))]
                         for j in 0..width {
+                            #[cfg(verus_keep_ghost)]
+                            proof! {
+                                assert(
+                                    (i as int) * (width as int) <= (i as int) * (width as int) + (j as int)
+                                    && (i as int) * (width as int) + (j as int) < (width as int) * (height as int)
+                                    && (i > 0 ==> (i as int) * (width as int) >= width as int)
+                                ) by (nonlinear_arith)
+                                    requires i < height, j < width;
+                            }
                             let k = i * width + j;
                             if !self.bit_mask.is_valid_in_bounds(k) {
                                 continue;
                             }
                             let val = dec.decode_next()? as i32;
-                            let base = T::from_huff_i32(val - offset);
-                            let m = k * n_depth + i_depth;
+                            let base = T::from_huff_i32(val.wrapping_sub(offset));
+                            let m_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                            let m = m_base.checked_add(i_depth).ok_or(ErrCode::Failed)?;
                             let ref_val = if j > 0 && self.bit_mask.is_valid_in_bounds(k - 1) {
                                 prev_val
                             } else if i > 0 && self.bit_mask.is_valid_in_bounds(k - width) {
-                                T::from_u8_bits(
-                                    *dst.get(m - width * n_depth).ok_or(ErrCode::Failed)?,
-                                )
+                                let stride = width.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                                let up = m.checked_sub(stride).ok_or(ErrCode::Failed)?;
+                                T::from_u8_bits(*dst_bytes.get(up).ok_or(ErrCode::Failed)?)
                             } else {
                                 prev_val
                             };
                             let decoded = base.wrapping_add_scalar(ref_val);
-                            *dst.get_mut(m).ok_or(ErrCode::Failed)? = decoded.to_u8_bits();
+                            *dst_bytes.get_mut(m).ok_or(ErrCode::Failed)? = decoded.to_u8_bits();
                             prev_val = decoded;
                         }
                     }
                 }
             }
             _ if all_valid => {
-                for slot in dst.iter_mut() {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        dec.inv(),
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                ))]
+                for pos in 0..total_elems {
                     let val = dec.decode_next()? as i32;
-                    *slot = T::from_huff_i32(val - offset).to_u8_bits();
+                    let slot = dst_bytes.get_mut(pos).ok_or(ErrCode::Failed)?;
+                    *slot = T::from_huff_i32(val.wrapping_sub(offset)).to_u8_bits();
                 }
             }
             _ => {
                 // ImageEncodeMode::Huffman
-                for k in 0..(width * height) {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == width,
+                        self.bit_mask.spec_height() == height,
+                        n_pix == (width as int) * (height as int),
+                        dec.inv(),
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                ))]
+                for k in 0..n_pix {
                     if !self.bit_mask.is_valid_in_bounds(k) {
                         continue;
                     }
-                    let row = dst.get_mut(k * n_depth..(k + 1) * n_depth).ok_or(ErrCode::Failed)?;
-                    for slot in row {
+                    let row_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        invariant
+                            self.inv(),
+                            dec.inv(),
+                            dst_bytes@.len() == old(dst_bytes)@.len(),
+                    ))]
+                    for m in 0..n_depth {
+                        let pos = row_base.checked_add(m).ok_or(ErrCode::Failed)?;
                         let val = dec.decode_next()? as i32;
-                        *slot = T::from_huff_i32(val - offset).to_u8_bits();
+                        let slot = dst_bytes.get_mut(pos).ok_or(ErrCode::Failed)?;
+                        *slot = T::from_huff_i32(val.wrapping_sub(offset)).to_u8_bits();
                     }
                 }
             }
@@ -601,6 +837,14 @@ impl Lerc2Decoder {
         dec.finish_lerc2(reader)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+            spec_valid_header(*header),
+        ensures
+            final(self).inv(),
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+    ))]
     fn read_tiles<T: Lerc2Scalar>(
         &mut self,
         reader: &mut ByteReader<'_>,
@@ -615,12 +859,62 @@ impl Lerc2Decoder {
         let num_tiles_vert = n_rows.div_ceil(mb_size);
         let num_tiles_hori = n_cols.div_ceil(mb_size);
 
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                self.inv(),
+                spec_valid_header(*header),
+                dst_bytes@.len() == old(dst_bytes)@.len(),
+                1 <= mb_size && mb_size <= 32,
+                n_rows == header.n_rows as usize && n_cols == header.n_cols as usize,
+                num_tiles_vert as int == (n_rows as int) / (mb_size as int)
+                    + (if (n_rows as int) % (mb_size as int) > 0 { 1int } else { 0int }),
+                num_tiles_hori as int == (n_cols as int) / (mb_size as int)
+                    + (if (n_cols as int) % (mb_size as int) > 0 { 1int } else { 0int }),
+        ))]
         for i_tile in 0..num_tiles_vert {
-            let i0 = i_tile * mb_size;
-            let i1 = (i0 + mb_size).min(n_rows);
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                assert((i_tile as int) * (mb_size as int) < n_rows as int) by (nonlinear_arith)
+                    requires
+                        i_tile < num_tiles_vert,
+                        mb_size > 0,
+                        num_tiles_vert as int == (n_rows as int) / (mb_size as int)
+                            + (if (n_rows as int) % (mb_size as int) > 0 { 1int } else { 0int });
+            }
+            let i0 = i_tile.checked_mul(mb_size).ok_or(ErrCode::Failed)?;
+            let i1 = i0.saturating_add(mb_size).min(n_rows);
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    self.inv(),
+                    spec_valid_header(*header),
+                    dst_bytes@.len() == old(dst_bytes)@.len(),
+                    1 <= mb_size && mb_size <= 32,
+                    n_rows == header.n_rows as usize && n_cols == header.n_cols as usize,
+                    num_tiles_hori as int == (n_cols as int) / (mb_size as int)
+                        + (if (n_cols as int) % (mb_size as int) > 0 { 1int } else { 0int }),
+                    i0 <= i1 && i1 <= n_rows,
+            ))]
             for j_tile in 0..num_tiles_hori {
-                let j0 = j_tile * mb_size;
-                let j1 = (j0 + mb_size).min(n_cols);
+                #[cfg(verus_keep_ghost)]
+                proof! {
+                    assert((j_tile as int) * (mb_size as int) < n_cols as int) by (nonlinear_arith)
+                        requires
+                            j_tile < num_tiles_hori,
+                            mb_size > 0,
+                            num_tiles_hori as int == (n_cols as int) / (mb_size as int)
+                                + (if (n_cols as int) % (mb_size as int) > 0 { 1int } else { 0int });
+                }
+                let j0 = j_tile.checked_mul(mb_size).ok_or(ErrCode::Failed)?;
+                let j1 = j0.saturating_add(mb_size).min(n_cols);
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        spec_valid_header(*header),
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                        n_rows == header.n_rows as usize && n_cols == header.n_cols as usize,
+                        i0 <= i1 && i1 <= n_rows,
+                        j0 <= j1 && j1 <= n_cols,
+                ))]
                 for i_depth in 0..n_depth {
                     self.read_tile::<T>(reader, header, dst_bytes, i0, i1, j0, j1, i_depth)?;
                 }
@@ -631,6 +925,17 @@ impl Lerc2Decoder {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+            spec_valid_header(*header),
+            i0 <= i1 && i1 <= header.n_rows as usize,
+            j0 <= j1 && j1 <= header.n_cols as usize,
+        ensures
+            final(self).inv(),
+            final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+    ))]
     fn read_tile<T: Lerc2Scalar>(
         &mut self,
         reader: &mut ByteReader<'_>,
@@ -1008,6 +1313,13 @@ impl Lerc2Decoder {
 }
 
 /// Remaps temporary 4D `noDataVal` pixels back to `noDataValOrig` (`Lerc::RemapNoData`, `Lerc.cpp:1050-1079`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        bit_mask.inv(),
+    ensures
+        final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+))]
 pub fn remap_no_data_bytes(
     dst_bytes: &mut [u8],
     bit_mask: &BitMask,
@@ -1025,14 +1337,23 @@ pub fn remap_no_data_bytes(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        bit_mask.inv(),
+    ensures
+        final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+))]
 fn remap_no_data_typed<T: Lerc2Scalar>(
     dst_bytes: &mut [u8],
     bit_mask: &BitMask,
     header: &Lerc2HeaderInfo,
 ) -> LercResult<()> {
     let elem_size = size_of::<T>();
-    let num_elems = check_dimensions(header.n_depth, header.n_cols, header.n_rows, elem_size)
-        .map_err(|_| ErrCode::Failed)?;
+    let Ok(num_elems) = check_dimensions(header.n_depth, header.n_cols, header.n_rows, elem_size)
+    else {
+        return Err(ErrCode::Failed);
+    };
     if dst_bytes.len() != num_elems * elem_size {
         return Err(ErrCode::Failed);
     }
@@ -1046,19 +1367,36 @@ fn remap_no_data_typed<T: Lerc2Scalar>(
         return Ok(());
     }
 
+    let n_pix = n_cols.checked_mul(n_rows).ok_or(ErrCode::Failed)?;
     let use_mask = bit_mask.width() == n_cols && bit_mask.height() == n_rows;
-    if !use_mask || header.num_valid_pixel as usize == n_cols * n_rows {
-        for chunk in dst_bytes.chunks_exact_mut(elem_size) {
-            if T::read_first(chunk)? == old_nd {
-                new_nd.write_exact(chunk);
+    if !use_mask || (header.num_valid_pixel >= 0 && header.num_valid_pixel as usize == n_pix) {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                dst_bytes@.len() == old(dst_bytes)@.len(),
+        ))]
+        for idx in 0..num_elems {
+            if read_elem::<T>(dst_bytes, idx)? == old_nd {
+                write_elem(dst_bytes, idx, new_nd)?;
             }
         }
         return Ok(());
     }
-    for k in 0..(n_cols * n_rows) {
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            bit_mask.inv(),
+            bit_mask.spec_width() == n_cols && bit_mask.spec_height() == n_rows,
+            n_pix == (n_cols as int) * (n_rows as int),
+            dst_bytes@.len() == old(dst_bytes)@.len(),
+    ))]
+    for k in 0..n_pix {
         if bit_mask.is_valid_in_bounds(k) {
+            let base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    dst_bytes@.len() == old(dst_bytes)@.len(),
+            ))]
             for m in 0..n_depth {
-                let idx = k * n_depth + m;
+                let idx = base.checked_add(m).ok_or(ErrCode::Failed)?;
                 if read_elem::<T>(dst_bytes, idx)? == old_nd {
                     write_elem(dst_bytes, idx, new_nd)?;
                 }

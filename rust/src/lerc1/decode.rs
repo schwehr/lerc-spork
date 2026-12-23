@@ -16,6 +16,9 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
 use crate::error::{DataType, ErrCode, LercResult};
 use crate::lerc1::cntz_image::{
     BandPart, CntZImage, LERC1_HEADER_SIZE_BAND0, LERC1_HEADER_SIZE_BAND1, LERC1_MAX_Z_ERROR_LIMIT,
@@ -23,12 +26,14 @@ use crate::lerc1::cntz_image::{
 use crate::limits::{floor_f64, ByteReader, WriteByte, WriteSlot};
 
 /// Mutable output slices for per-band min/max ranges populated by [`get_blob_info`].
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub struct BandRanges<'a, S = f64> {
     pub mins: &'a mut [S],
     pub maxs: &'a mut [S],
 }
 
 /// Controls whether invalid pixels (`cnt <= 0.0`) fail conversion when no mask slice is supplied.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum MaskPolicy {
     /// Band `> 0` with `nMasks <= 1`: skips invalid pixels without failing.
@@ -38,6 +43,7 @@ pub enum MaskPolicy {
 }
 
 /// Aggregated LERC1 blob metadata matching `Lerc::GetLercInfo` (`Lerc.cpp:187-270`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Lerc1BlobInfo {
     pub width: i32,
@@ -51,6 +57,7 @@ pub struct Lerc1BlobInfo {
     pub z_max: f64,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone)]
 struct InfoAccumulator {
     z_min_all: f64,
@@ -60,26 +67,53 @@ struct InfoAccumulator {
     n_bands: i32,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl InfoAccumulator {
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret.n_bands == 0,
+    ))]
     fn new() -> Self {
         Self {
             z_min_all: f64::from(f32::MAX),
-            z_max_all: f64::from(-f32::MAX),
+            z_max_all: f64::from(f32::MIN),
             last_num_valid_pixel: 0,
             last_n_masks: 0,
             n_bands: 0,
         }
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            img.inv(),
+            old(self).n_bands >= 0,
+        ensures
+            ret is Ok ==> final(self).n_bands == old(self).n_bands + 1,
+            final(self).n_bands >= old(self).n_bands,
+    ))]
     fn record_band<S: WriteSlot<f64>>(
         &mut self,
         img: &CntZImage,
         band_ranges: &mut Option<BandRanges<'_, S>>,
     ) -> LercResult<()> {
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            img.lemma_inv_bounds();
+        }
         let mut valid_count: i32 = 0;
         let mut band_z_min = f32::MAX;
-        let mut band_z_max = -f32::MAX;
-        for px in img.pixels() {
+        let mut band_z_max = f32::MIN;
+        let pixels = img.pixels();
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            it =>
+            invariant
+                img.inv(),
+                pixels@ == img.spec_data(),
+                pixels@.len() <= i32::MAX as usize,
+                it.seq().len() == pixels@.len(),
+                0 <= valid_count && valid_count <= it.index(),
+        ))]
+        for px in pixels {
             if px.cnt > 0.0 {
                 valid_count += 1;
                 if px.z < band_z_min {
@@ -122,6 +156,11 @@ impl InfoAccumulator {
 ///
 /// Matches C++ fixed info semantics (`version = 0, dt = Float, nDepth = 1, nUsesNoData = 0`) and
 /// stops the multi-band scan cleanly via strict `<` on `blob_size + LERC1_HEADER_SIZE_BAND1`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret matches Ok(info) ==> info.n_bands >= 1 && info.blob_size <= blob@.len(),
+))]
 pub fn get_blob_info(
     blob: &[u8],
     band_ranges: Option<BandRanges<'_, f64>>,
@@ -130,6 +169,11 @@ pub fn get_blob_info(
 }
 
 /// Inspects a LERC1 blob (`Lerc.cpp:187-270`), optionally populating write-only per-band ranges.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret matches Ok(info) ==> info.n_bands >= 1 && info.blob_size <= blob@.len(),
+))]
 pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
     blob: &[u8],
     mut band_ranges: Option<BandRanges<'_, S>>,
@@ -146,7 +190,17 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
     let mut blob_size = blob.len() - reader.remaining();
     acc.record_band(&img, &mut band_ranges)?;
 
-    while blob_size + LERC1_HEADER_SIZE_BAND1 < blob.len() {
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            img.inv(),
+            acc.n_bands >= 1,
+            blob_size <= blob@.len(),
+        invariant_except_break
+            reader.spec_buf().len() <= blob@.len(),
+            blob_size == blob@.len() - reader.spec_buf().len(),
+        decreases reader.spec_buf().len(),
+    ))]
+    while blob_size < blob.len() && blob.len() - blob_size > LERC1_HEADER_SIZE_BAND1 {
         let Ok(_) = img.read(&mut reader, LERC1_MAX_Z_ERROR_LIMIT, BandPart::ZOnly) else {
             break;
         };
@@ -174,6 +228,11 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
 /// `ErrCode::DimensionsTooLarge`) must run upfront before calling this internal decoder (matching
 /// `Lerc.cpp:405-412`), and C++ ignores `nDepth > 1` on LERC1 fallback (`Lerc.cpp:511-512`).
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(dst)@.len() == old(dst)@.len(),
+))]
 pub fn decode_bands<B: WriteByte>(
     blob: &[u8],
     n_cols: i32,
@@ -202,15 +261,29 @@ pub fn decode_bands<B: WriteByte>(
 
     if n_masks > 0 {
         let total_mask_bytes = n_pix.checked_mul(n_masks as usize).ok_or(ErrCode::Failed)?;
-        if valid_bytes.as_deref().is_none_or(|mask| mask.len() < total_mask_bytes) {
+        let mask_ok = match &valid_bytes {
+            Some(mask) => mask.len() >= total_mask_bytes,
+            None => false,
+        };
+        if !mask_ok {
             return Err(ErrCode::Failed);
         }
     }
 
     let mut reader = ByteReader::new(blob);
     let mut img = CntZImage::new();
+    let n_bands_usize = n_bands as usize;
 
-    for i_band in 0..(n_bands as usize) {
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            img.inv(),
+            dst@.len() == old(dst)@.len(),
+            total_dst_bytes == (band_bytes as int) * (n_bands_usize as int),
+            dst@.len() >= total_dst_bytes,
+            n_masks <= 0 || n_masks == 1 || n_masks == n_bands,
+            n_masks > 0 ==> (n_pix as int) * (n_masks as int) <= usize::MAX as int,
+    ))]
+    for i_band in 0..n_bands_usize {
         let min_header =
             if i_band == 0 { LERC1_HEADER_SIZE_BAND0 } else { LERC1_HEADER_SIZE_BAND1 };
         if reader.remaining() < min_header {
@@ -223,13 +296,24 @@ pub fn decode_bands<B: WriteByte>(
             return Err(ErrCode::Failed);
         }
 
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert((i_band as int) * (band_bytes as int) + (band_bytes as int) <= total_dst_bytes as int) by (nonlinear_arith)
+                requires
+                    i_band < n_bands_usize,
+                    total_dst_bytes as int == (band_bytes as int) * (n_bands_usize as int);
+        }
         let dst_start = i_band * band_bytes;
         let dst_band = dst.get_mut(dst_start..dst_start + band_bytes).ok_or(ErrCode::Failed)?;
 
         let mask_band = if i_band < (n_masks as usize) {
-            let mask_all = valid_bytes.as_deref_mut().ok_or(ErrCode::Failed)?;
-            let mask_start = i_band * n_pix;
-            Some(mask_all.get_mut(mask_start..mask_start + n_pix).ok_or(ErrCode::Failed)?)
+            let mask_all = match &mut valid_bytes {
+                Some(m) => &mut **m,
+                None => return Err(ErrCode::Failed),
+            };
+            let mask_start = i_band.checked_mul(n_pix).ok_or(ErrCode::Failed)?;
+            let mask_end = mask_start.checked_add(n_pix).ok_or(ErrCode::Failed)?;
+            Some(mask_all.get_mut(mask_start..mask_end).ok_or(ErrCode::Failed)?)
         } else {
             None
         };
@@ -243,6 +327,11 @@ pub fn decode_bands<B: WriteByte>(
 
 /// Converts one decoded `CntZImage` band into little-endian pixel bytes and optional mask bytes
 /// (`Lerc::Convert`, `Lerc.cpp:798-845`), never reading invalid destination slots.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(dst)@.len() == old(dst)@.len(),
+))]
 pub fn convert_band<B: WriteByte>(
     img: &CntZImage,
     data_type: DataType,
@@ -253,7 +342,8 @@ pub fn convert_band<B: WriteByte>(
     let pixels = img.pixels();
     let num_pixels = pixels.len();
     let elem_bytes = data_type.size_bytes();
-    if num_pixels == 0 || dst.len() != num_pixels.checked_mul(elem_bytes).ok_or(ErrCode::Failed)? {
+    let total_bytes = num_pixels.checked_mul(elem_bytes).ok_or(ErrCode::Failed)?;
+    if num_pixels == 0 || dst.len() != total_bytes {
         return Err(ErrCode::Failed);
     }
 
@@ -261,44 +351,98 @@ pub fn convert_band<B: WriteByte>(
         if mask.len() != num_pixels {
             return Err(ErrCode::Failed);
         }
-        for ((px, dst_slot), mask_slot) in
-            pixels.iter().zip(dst.chunks_exact_mut(elem_bytes)).zip(mask.iter_mut())
-        {
+        let mut k = 0usize;
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                num_pixels == pixels@.len(),
+                elem_bytes == data_type.spec_size_bytes(),
+                total_bytes == (num_pixels as int) * (elem_bytes as int),
+                dst@.len() == total_bytes,
+                mask@.len() == num_pixels,
+                k <= num_pixels,
+            decreases num_pixels - k,
+        ))]
+        while k < num_pixels {
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                assert((k as int) * (elem_bytes as int) + (elem_bytes as int) <= (num_pixels as int) * (elem_bytes as int)) by (nonlinear_arith)
+                    requires k < num_pixels, elem_bytes >= 1;
+            }
+            let px = *pixels.get(k).ok_or(ErrCode::Failed)?;
+            let off = k * elem_bytes;
+            let dst_slot = dst.get_mut(off..off + elem_bytes).ok_or(ErrCode::Failed)?;
+            let mask_slot = mask.get_mut(k).ok_or(ErrCode::Failed)?;
             let valid = px.cnt > 0.0;
             if valid {
                 write_pixel(dst_slot, data_type, px.z);
             }
             mask_slot.write_byte(u8::from(valid));
+            k += 1;
         }
     } else {
-        for (px, dst_slot) in pixels.iter().zip(dst.chunks_exact_mut(elem_bytes)) {
+        let mut k = 0usize;
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                num_pixels == pixels@.len(),
+                elem_bytes == data_type.spec_size_bytes(),
+                total_bytes == (num_pixels as int) * (elem_bytes as int),
+                dst@.len() == old(dst)@.len(),
+                dst@.len() == total_bytes,
+                k <= num_pixels,
+            decreases num_pixels - k,
+        ))]
+        while k < num_pixels {
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                assert((k as int) * (elem_bytes as int) + (elem_bytes as int) <= (num_pixels as int) * (elem_bytes as int)) by (nonlinear_arith)
+                    requires k < num_pixels, elem_bytes >= 1;
+            }
+            let px = *pixels.get(k).ok_or(ErrCode::Failed)?;
+            let off = k * elem_bytes;
+            let dst_slot = dst.get_mut(off..off + elem_bytes).ok_or(ErrCode::Failed)?;
             if px.cnt > 0.0 {
                 write_pixel(dst_slot, data_type, px.z);
             } else if mask_policy == MaskPolicy::Required {
                 return Err(ErrCode::Failed);
             }
+            k += 1;
         }
     }
 
     Ok(())
 }
 
+#[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+fn round_lerc1_f32(z: f32) -> f64 {
+    floor_f64(f64::from(z) + 0.5)
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    ensures
+        final(dst)@.len() == old(dst)@.len(),
+))]
 fn write_pixel<B: WriteByte>(dst: &mut [B], data_type: DataType, z: f32) {
-    let rounded = || floor_f64(f64::from(z) + 0.5);
     match data_type {
-        DataType::Char => write_le_bytes(dst, (rounded() as i8).to_le_bytes()),
-        DataType::UChar => write_le_bytes(dst, (rounded() as u8).to_le_bytes()),
-        DataType::Short => write_le_bytes(dst, (rounded() as i16).to_le_bytes()),
-        DataType::UShort => write_le_bytes(dst, (rounded() as u16).to_le_bytes()),
-        DataType::Int => write_le_bytes(dst, (rounded() as i32).to_le_bytes()),
-        DataType::UInt => write_le_bytes(dst, (rounded() as u32).to_le_bytes()),
+        DataType::Char => write_le_bytes(dst, (round_lerc1_f32(z) as i8).to_le_bytes()),
+        DataType::UChar => write_le_bytes(dst, (round_lerc1_f32(z) as u8).to_le_bytes()),
+        DataType::Short => write_le_bytes(dst, (round_lerc1_f32(z) as i16).to_le_bytes()),
+        DataType::UShort => write_le_bytes(dst, (round_lerc1_f32(z) as u16).to_le_bytes()),
+        DataType::Int => write_le_bytes(dst, (round_lerc1_f32(z) as i32).to_le_bytes()),
+        DataType::UInt => write_le_bytes(dst, (round_lerc1_f32(z) as u32).to_le_bytes()),
         DataType::Float => write_le_bytes(dst, z.to_le_bytes()),
         DataType::Double => write_le_bytes(dst, f64::from(z).to_le_bytes()),
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    ensures
+        final(dst)@.len() == old(dst)@.len(),
+))]
 fn write_le_bytes<const N: usize, B: WriteByte>(dst: &mut [B], bytes: [u8; N]) {
-    for (slot, b) in dst.iter_mut().zip(bytes) {
+    for (slot, &b) in dst.iter_mut().zip(bytes.iter()) {
         slot.write_byte(b);
     }
 }

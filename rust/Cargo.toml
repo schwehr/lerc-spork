@@ -25,4 +25,4 @@ name = "lerc_rs"
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(prefixed)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(prefixed)', 'cfg(verus_keep_ghost)', 'cfg(kani)'] }
