@@ -43,18 +43,25 @@ struct UnalignedSlot<const N: usize>([MaybeUninit<u8>; N]);
 impl WriteSlot<u32> for UnalignedSlot<4> {
     #[inline]
     fn write_slot(&mut self, value: u32) {
-        for (dst, byte) in self.0.iter_mut().zip(value.to_ne_bytes()) {
-            dst.write(byte);
-        }
+        let [b0, b1, b2, b3] = value.to_ne_bytes();
+        self.0 = [MaybeUninit::new(b0), MaybeUninit::new(b1), MaybeUninit::new(b2), MaybeUninit::new(b3)];
     }
 }
 
 impl WriteSlot<f64> for UnalignedSlot<8> {
     #[inline]
     fn write_slot(&mut self, value: f64) {
-        for (dst, byte) in self.0.iter_mut().zip(value.to_ne_bytes()) {
-            dst.write(byte);
-        }
+        let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_ne_bytes();
+        self.0 = [
+            MaybeUninit::new(b0),
+            MaybeUninit::new(b1),
+            MaybeUninit::new(b2),
+            MaybeUninit::new(b3),
+            MaybeUninit::new(b4),
+            MaybeUninit::new(b5),
+            MaybeUninit::new(b6),
+            MaybeUninit::new(b7),
+        ];
     }
 }
 
@@ -278,6 +285,14 @@ impl ByteSink for OutBytes<'_> {
 }
 
 fn ffi_guard(f: impl FnOnce() -> LercResult<()>) -> lerc_status {
+    #[cfg(kani)]
+    {
+        match f() {
+            Ok(()) => ErrCode::Ok.as_status(),
+            Err(err) => err.as_status(),
+        }
+    }
+    #[cfg(not(kani))]
     match std::panic::catch_unwind(core::panic::AssertUnwindSafe(f)) {
         Ok(Ok(())) => ErrCode::Ok.as_status(),
         Ok(Err(err)) => err.as_status(),
@@ -1350,3 +1365,7 @@ pub unsafe extern "C" fn lerc_decodeToDouble_4D(
 #[cfg(test)]
 #[path = "ffi_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "ffi_kani.rs"]
+mod ffi_kani;
