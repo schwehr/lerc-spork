@@ -20,11 +20,22 @@ use alloc::vec::Vec;
 
 use crate::error::{ErrCode, LercResult};
 use crate::limits::{try_resize_zeroed, ByteReader};
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::*;
 
 /// Decodes a LERC1 `BitStuffer` payload into `data_vec`, clearing any stale contents.
 ///
 /// Matches `BitStuffer::read` (`BitStuffer.cpp:33-141`), including masking the header byte with
 /// `& 63` (rejecting `>= 32`) and unpacking MSB-first words with big-endian tail padding.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        match ret {
+            Ok(()) => final(data_vec)@.len() <= max_element_count,
+            Err(e) => e == ErrCode::Failed,
+        }
+))]
 pub fn read_into(
     reader: &mut ByteReader<'_>,
     data_vec: &mut Vec<u32>,
@@ -32,6 +43,11 @@ pub fn read_into(
 ) -> LercResult<()> {
     let num_bits_byte = reader.read_u8()?;
     let bits67 = num_bits_byte >> 6;
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        assert((num_bits_byte >> 6u8) <= 3u8) by (bit_vector);
+        assert((num_bits_byte & 63u8) <= 63u8) by (bit_vector);
+    }
     let n_bytes_count = if bits67 == 0 { 4 } else { 3 - usize::from(bits67) };
 
     let num_bits = usize::from(num_bits_byte & 63);
@@ -40,13 +56,22 @@ pub fn read_into(
     }
 
     let num_elements = read_uint(reader, n_bytes_count)?;
-    let num_elements_usize = usize::try_from(num_elements).map_err(|_| ErrCode::Failed)?;
+    let Ok(num_elements_usize) = usize::try_from(num_elements) else {
+        return Err(ErrCode::Failed);
+    };
     if num_elements_usize > max_element_count {
         return Err(ErrCode::Failed);
     }
 
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        assert((num_elements as int) * (num_bits as int) <= u64::MAX as int) by (nonlinear_arith)
+            requires 0 <= num_elements <= u32::MAX, 0 <= num_bits < 32;
+    }
     let total_bits = u64::from(num_elements) * (num_bits as u64);
-    let num_bytes = usize::try_from(total_bits.div_ceil(8)).map_err(|_| ErrCode::Failed)?;
+    let Ok(num_bytes) = usize::try_from(total_bits.div_ceil(8)) else {
+        return Err(ErrCode::Failed);
+    };
     if total_bits > 0 && reader.remaining() < num_bytes {
         return Err(ErrCode::Failed);
     }
@@ -66,31 +91,47 @@ pub fn read_into(
         0
     };
 
-    let word_at =
-        |idx: usize| -> u32 { chunks.get(idx).copied().map_or(last_word, u32::from_le_bytes) };
-
     let mut word_idx: usize = 0;
     let mut bit_pos: usize = 0;
     let rshift = 32 - num_bits;
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        it =>
+        invariant
+            1usize <= num_bits < 32usize,
+            rshift == 32usize - num_bits,
+            bit_pos < 32usize,
+            word_idx <= it.index(),
+            it.seq().len() == num_elements_usize,
+            num_elements_usize <= max_element_count,
+    ))]
     for dst in data_vec.iter_mut() {
         let rem_bits = 32 - bit_pos;
         if rem_bits >= num_bits {
-            *dst = (word_at(word_idx) << bit_pos) >> rshift;
+            *dst = (word_at(chunks, last_word, word_idx) << bit_pos) >> rshift;
             bit_pos += num_bits;
             if bit_pos == 32 {
                 bit_pos = 0;
                 word_idx += 1;
             }
         } else {
-            let hi = (word_at(word_idx) << bit_pos) >> rshift;
+            let hi = (word_at(chunks, last_word, word_idx) << bit_pos) >> rshift;
             word_idx += 1;
             bit_pos -= rshift;
-            *dst = hi | (word_at(word_idx) >> (32 - bit_pos));
+            *dst = hi | (word_at(chunks, last_word, word_idx) >> (32 - bit_pos));
         }
     }
 
     Ok(())
+}
+
+#[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+fn word_at(chunks: &[[u8; 4]], last_word: u32, idx: usize) -> u32 {
+    match chunks.get(idx) {
+        Some(&c) => u32::from_le_bytes(c),
+        None => last_word,
+    }
 }
 
 /// Convenience wrapper allocating a fresh decoded `Vec<u32>`.
@@ -101,6 +142,16 @@ pub fn read(reader: &mut ByteReader<'_>, max_element_count: usize) -> LercResult
     Ok(data_vec)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        match ret {
+            Ok(_) => (num_bytes == 1usize || num_bytes == 2usize || num_bytes == 4usize)
+                && old(reader).spec_buf().len() >= num_bytes
+                && final(reader).spec_buf().len() == old(reader).spec_buf().len() - num_bytes,
+            Err(e) => e == ErrCode::Failed,
+        }
+))]
 fn read_uint(reader: &mut ByteReader<'_>, num_bytes: usize) -> LercResult<u32> {
     match num_bytes {
         1 => Ok(u32::from(reader.read_u8()?)),

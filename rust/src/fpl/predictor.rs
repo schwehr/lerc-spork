@@ -17,13 +17,18 @@
 #![forbid(unsafe_code)]
 
 use crate::error::{ErrCode, LercResult};
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::*;
 
 /// Maximum byte-plane derivative order supported by the FPL codec (`fpl_Predictor.h`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const MAX_DELTA: usize = 5;
 
 /// Predictor applied across floating-point units before byte-plane splitting (`PredictorType`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub enum PredictorType {
     /// No unit-level prediction.
     None = 0,
@@ -33,8 +38,29 @@ pub enum PredictorType {
     RowsCols = 2,
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    impl PredictorType {
+        pub open spec fn spec_u8(self) -> u8 {
+            match self {
+                PredictorType::None => 0u8,
+                PredictorType::Delta1 => 1u8,
+                PredictorType::RowsCols => 2u8,
+            }
+        }
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl PredictorType {
     /// Parses a serialized predictor code byte (`0..=2`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            match ret {
+                Ok(p) => code <= 2u8 && p.spec_u8() == code,
+                Err(e) => code > 2u8 && e == ErrCode::Failed,
+            }
+    ))]
     pub const fn from_u8(code: u8) -> LercResult<Self> {
         match code {
             0 => Ok(Self::None),
@@ -47,6 +73,11 @@ impl PredictorType {
     /// Returns the wire code byte for this predictor (`Predictor::getCode`).
     #[inline]
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == self.spec_u8(),
+            ret <= 2u8,
+    ))]
     pub const fn as_u8(self) -> u8 {
         self as u8
     }
@@ -54,6 +85,11 @@ impl PredictorType {
     /// Returns the initial integer delta count consumed by this predictor (`Predictor::getIntDelta`).
     #[inline]
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == self.spec_u8() as usize,
+            ret <= 2usize,
+    ))]
     pub const fn int_delta(self) -> usize {
         self as usize
     }
@@ -61,6 +97,11 @@ impl PredictorType {
     /// Returns the maximum additional byte-plane derivative order allowed (`Predictor::getMaxByteDelta`).
     #[inline]
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == MAX_DELTA - self.spec_u8() as usize,
+            3usize <= ret <= MAX_DELTA,
+    ))]
     pub const fn max_byte_delta(self) -> usize {
         MAX_DELTA - self.int_delta()
     }

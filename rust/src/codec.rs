@@ -20,6 +20,8 @@
 #![forbid(unsafe_code)]
 
 use alloc::vec::Vec;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 use crate::bitmask::{masks_differ, BitMask};
 use crate::error::{DataType, ErrCode, LercResult};
@@ -35,6 +37,7 @@ use crate::limits::{
 };
 
 /// Normalized blob metadata across LERC2 (`v0..=v6`) and LERC1 (`CntZImage`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BlobInfo {
     pub version: i32,
@@ -52,8 +55,13 @@ pub struct BlobInfo {
     pub z_max: f64,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl BlobInfo {
     /// Zero-fills `out` and writes up to 11 `InfoArrOrder` fields (`Lerc_c_api_impl.cpp:108-135`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        ensures
+            final(out)@.len() == old(out)@.len(),
+    ))]
     pub fn write_info_array<S: WriteSlot<u32>>(&self, out: &mut [S]) {
         for slot in out.iter_mut() {
             slot.write_slot(0);
@@ -71,13 +79,17 @@ impl BlobInfo {
             self.n_depth as u32,
             self.n_uses_no_data_value as u32,
         ];
-        for (dst, val) in out.iter_mut().zip(fields) {
+        for (dst, &val) in out.iter_mut().zip(fields.iter()) {
             dst.write_slot(val);
         }
     }
 
     /// Zero-fills `out` and writes up to 3 `DataRangeArrOrder` fields
     /// (`Lerc_c_api_impl.cpp:139-155`), resetting `zMin`/`zMax` to `-1.0` for mixed 4D noData.
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        ensures
+            final(out)@.len() == old(out)@.len(),
+    ))]
     pub fn write_data_range_array<S: WriteSlot<f64>>(&self, out: &mut [S]) {
         for slot in out.iter_mut() {
             slot.write_slot(0.0);
@@ -88,13 +100,14 @@ impl BlobInfo {
             if uses_nodata { -1.0 } else { self.z_max },
             self.max_z_error,
         ];
-        for (dst, val) in out.iter_mut().zip(fields) {
+        for (dst, &val) in out.iter_mut().zip(fields.iter()) {
             dst.write_slot(val);
         }
     }
 }
 
 /// Scalar raster configuration passed to [`compute_compressed_size`] and [`encode`].
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct EncodeParams {
     pub version: i32,
@@ -108,6 +121,7 @@ pub struct EncodeParams {
 }
 
 /// Optional per-band noData configuration for 4D encode APIs.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone, Debug, Default)]
 pub struct NoDataIn<'a> {
     pub uses_no_data: Option<&'a [u8]>,
@@ -115,6 +129,7 @@ pub struct NoDataIn<'a> {
 }
 
 /// Optional per-band noData output buffers for 4D decode APIs.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug)]
 pub struct NoDataOut<'a, U = u8, F = f64> {
     pub uses_no_data: Option<&'a mut [U]>,
@@ -128,6 +143,11 @@ impl<U, F> Default for NoDataOut<'_, U, F> {
 }
 
 /// Inspects a LERC2 (`v0..=v6`) or LERC1 blob without decoding pixel payloads (`Lerc::GetLercInfo`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret matches Ok(info) ==> info.n_bands >= 1 && info.blob_size <= blob@.len(),
+))]
 pub fn get_blob_info(blob: &[u8]) -> LercResult<BlobInfo> {
     if blob.is_empty() {
         return Err(ErrCode::WrongParam);
@@ -170,6 +190,12 @@ pub fn get_blob_info(blob: &[u8]) -> LercResult<BlobInfo> {
 
 /// Reads per-depth/per-band minimum and maximum bounds (`lerc_getDataRanges`), writing only
 /// populated slots without reading prior output contents.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(mins)@.len() == old(mins)@.len(),
+        final(maxs)@.len() == old(maxs)@.len(),
+))]
 pub fn get_data_ranges<S: WriteSlot<f64>>(
     blob: &[u8],
     n_depth: i32,
@@ -194,6 +220,20 @@ pub fn get_data_ranges<S: WriteSlot<f64>>(
     Ok(())
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret matches Ok((n_pix, band_bytes, n_bands_u)) ==> (
+            n_depth > 0 && n_cols > 0 && n_rows > 0 && n_bands > 0
+            && (n_masks == 0 || n_masks == 1 || n_masks == n_bands)
+            && (n_masks > 0 ==> has_mask_buf)
+            && n_pix as int == (n_cols as int) * (n_rows as int)
+            && band_bytes as int == (n_depth as int) * (n_rows as int) * (n_cols as int) * (elem_size as int)
+            && n_bands_u == n_bands as usize
+            && band_bytes as int <= crate::limits::MAX_BAND_BYTES as int
+            && band_bytes as int <= isize::MAX as int
+        ),
+))]
 fn validate_common_params(
     n_depth: i32,
     n_cols: i32,
@@ -209,8 +249,16 @@ fn validate_common_params(
     if !(n_masks == 0 || n_masks == 1 || n_masks == n_bands) || (n_masks > 0 && !has_mask_buf) {
         return Err(ErrCode::WrongParam);
     }
-    let num_elem_per_band = check_dimensions(n_depth, n_cols, n_rows, elem_size)
-        .map_err(|_| ErrCode::DimensionsTooLarge)?;
+    let Ok(num_elem_per_band) = check_dimensions(n_depth, n_cols, n_rows, elem_size) else {
+        return Err(ErrCode::DimensionsTooLarge);
+    };
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        assert((n_cols as int) * (n_rows as int) == (n_rows as int) * (n_cols as int)) by (nonlinear_arith);
+        assert((num_elem_per_band as int) * (elem_size as int)
+            == (n_depth as int) * (n_rows as int) * (n_cols as int) * (elem_size as int)) by (nonlinear_arith)
+            requires num_elem_per_band as int == (n_depth as int) * (n_rows as int) * (n_cols as int);
+    }
     let n_pix = (n_cols as usize) * (n_rows as usize);
     let band_bytes = num_elem_per_band * elem_size;
     Ok((n_pix, band_bytes, n_bands as usize))
@@ -657,6 +705,7 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
     Ok(if out.is_some() { written as u32 } else { num_bytes_needed as u32 })
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone)]
 enum PrevMaskRef {
     None,
@@ -664,16 +713,25 @@ enum PrevMaskRef {
     Owned,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl PrevMaskRef {
     fn resolve<'a>(&self, valid_bytes: Option<&'a [u8]>, owned: &'a [u8]) -> Option<&'a [u8]> {
         match *self {
             Self::None => None,
-            Self::CallerRange(start, end) => valid_bytes.and_then(|s| s.get(start..end)),
+            Self::CallerRange(start, end) => match valid_bytes {
+                Some(s) => s.get(start..end),
+                None => None,
+            },
             Self::Owned => Some(owned),
         }
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    requires
+        n_masks <= 1 || (i_band as int) * (n_pix as int) + (n_pix as int) <= usize::MAX as int,
+))]
 fn caller_mask_ref(n_masks: i32, n_pix: usize, i_band: usize) -> PrevMaskRef {
     if n_masks <= 0 {
         PrevMaskRef::None
@@ -683,15 +741,20 @@ fn caller_mask_ref(n_masks: i32, n_pix: usize, i_band: usize) -> PrevMaskRef {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn band_mask_slice(
     valid_bytes: Option<&[u8]>,
     n_masks: i32,
     n_pix: usize,
     i_band: usize,
 ) -> Option<&[u8]> {
-    let masks = valid_bytes.filter(|_| n_masks > 0)?;
-    let start = if n_masks > 1 { i_band * n_pix } else { 0 };
-    masks.get(start..start + n_pix)
+    let masks = match valid_bytes {
+        Some(m) if n_masks > 0 => m,
+        _ => return None,
+    };
+    let start = if n_masks > 1 { i_band.checked_mul(n_pix)? } else { 0 };
+    let end = start.checked_add(n_pix)?;
+    masks.get(start..end)
 }
 
 fn check_for_nan(
@@ -1807,13 +1870,12 @@ pub fn decode_to_double_with_info<O: ByteSink + ?Sized, U: WriteSlot<u8>, F: Wri
     })
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn prepare_4d_nodata_out<U: WriteSlot<u8>, F: WriteSlot<f64>>(
     no_data: &mut NoDataOut<'_, U, F>,
     n_bands: usize,
 ) -> LercResult<()> {
-    let (Some(uses), Some(vals)) =
-        (no_data.uses_no_data.as_deref_mut(), no_data.no_data_values.as_deref_mut())
-    else {
+    let (Some(uses), Some(vals)) = (&mut no_data.uses_no_data, &mut no_data.no_data_values) else {
         return Err(ErrCode::HasNoData);
     };
     let (Some(uses_band), Some(vals_band)) = (uses.get_mut(..n_bands), vals.get_mut(..n_bands))
@@ -1829,6 +1891,7 @@ fn prepare_4d_nodata_out<U: WriteSlot<u8>, F: WriteSlot<f64>>(
     Ok(())
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn check_next_lerc2_band_header(
     reader: &ByteReader<'_>,
     n_depth: i32,
@@ -1888,6 +1951,33 @@ fn decode_one_lerc2_band<M: ByteSink + ?Sized, U: WriteSlot<u8>, F: WriteSlot<f6
     Ok(())
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    /// Proves that in-place forward widening (`decodeToDouble`) of `n_data_values` elements of
+    /// width `elem_size in 1..=8` placed at `tail_offset = n_data_values * (8 - elem_size)`
+    /// never overwrites any unread tail element (`idx + 1 .. n_data_values`).
+    pub proof fn lemma_widen_inplace_no_overwrite(
+        n_data_values: nat,
+        elem_size: nat,
+        idx: nat,
+    )
+        requires
+            1 <= elem_size <= 8,
+            idx < n_data_values,
+        ensures
+            (idx + 1) * 8 <= n_data_values * (8 - elem_size) + (idx + 1) * elem_size,
+    {
+        assert((idx + 1) * 8 <= n_data_values * (8 - elem_size) + (idx + 1) * elem_size) by (nonlinear_arith)
+            requires 1 <= elem_size <= 8, idx < n_data_values;
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret is Ok <==> bytes@.len() >= dt.spec_size_bytes(),
+        ret is Err ==> ret.unwrap_err() == ErrCode::Failed,
+))]
 fn widen_elem_to_f64(bytes: &[u8], dt: DataType) -> LercResult<f64> {
     Ok(match dt {
         DataType::Char => (*bytes.first().ok_or(ErrCode::Failed)? as i8) as f64,
@@ -1911,6 +2001,16 @@ fn widen_elem_to_f64(bytes: &[u8], dt: DataType) -> LercResult<f64> {
     })
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        tail_offset == old(prefix)@.len(),
+        dst_start <= usize::MAX - 8,
+    ensures
+        final(prefix)@.len() == old(prefix)@.len(),
+        final(tail)@.len() == old(tail)@.len(),
+        ret is Ok <==> (dst_start + 8 <= old(prefix)@.len() + old(tail)@.len()),
+))]
 fn write_f64_bytes_across_split<B: WriteByte>(
     prefix: &mut [B],
     tail: &mut [u8],
@@ -1921,7 +2021,7 @@ fn write_f64_bytes_across_split<B: WriteByte>(
     let dst_end = dst_start + 8;
     if dst_end <= tail_offset {
         let slice = prefix.get_mut(dst_start..dst_end).ok_or(ErrCode::Failed)?;
-        for (slot, b) in slice.iter_mut().zip(bytes) {
+        for (slot, &b) in slice.iter_mut().zip(bytes.iter()) {
             slot.write_byte(b);
         }
     } else if dst_start >= tail_offset {
