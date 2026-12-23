@@ -1,0 +1,30 @@
+# Bug & Finding Tracker (`lerc-rs` Multi-Layer Verification)
+
+All bugs, latent edge cases, specification divergences, and verification toolchain issues uncovered during multi-layer verification of `lerc-rs` are tracked here in three distinct sections.
+
+---
+
+## 1. `lerc-rs` Bugs & Latent Edge Cases
+
+| ID | Severity | Discovering Tool | Location | Summary | Root Cause & Reproducer | Status |
+|---|---|---|---|---|---|---|
+| **BUG-002** | Low (Latent Overflow) | Verus (Layer 1) | `rust/src/fpl/mod.rs` (`get_best_level`) | Plain `count * BLOCK_TARGET_SIZE` after `count.saturating_mul(BLOCK_TARGET_SIZE)` | When `size == usize::MAX` and `count * BLOCK_TARGET_SIZE > usize::MAX`, `saturating_mul` clamps to `usize::MAX <= size`, exiting the decrement loop immediately and overflowing `count * BLOCK_TARGET_SIZE` on the next line. | **Fixed** (replaced with `let used = count.saturating_mul(BLOCK_TARGET_SIZE); let remaining = size.saturating_sub(used);`) |
+
+---
+
+## 2. Upstream Esri C++ `LercLib/` Bugs & Undocumented Divergences
+
+| ID | Severity | Discovering Tool | Location | Summary | Root Cause & Reproducer | Status |
+|---|---|---|---|---|---|---|
+| **BUG-001** | Medium (Spec / Checksum Anomaly) | Verus (Layer 1) & Lean 4 (Layer 3) | `src/LercLib/Lerc2.cpp:1025-1032` (`Lerc2::ComputeChecksumFletcher32`) | 17-bit odd-straggler carry into `sum2` LSB | After the 359-pair chunk loop, the single fold `sum1 = (sum1 & 0xffff) + (sum1 >> 16)` only bounds `sum1 <= 0x1_fffe` (17 bits). Adding an odd trailing byte `b << 8` (`<= 0xff00`) and folding only once yields `sum1 <= 0x1_0000` (17 bits). When `sum2` is even, bit 16 of `sum1` ORs into the LSB of `sum2` in `(sum2 << 16) \| sum1`. **Reproducer (515 bytes):** `b"\xff\xff" * 256 + b"\x01\x00" + b"\xff"` produces `0x0101_0000` instead of textbook `0x0101_0001`. | **Documented & Preserved** (`lerc-rs` matches Esri C++ bit-for-bit for LERC2 wire compatibility; exact single-fold spec verified in Verus & Lean 4) |
+
+---
+
+## 3. Verification Toolchain Bugs & Limitations
+
+| ID | Tool | Component | Summary | Details & Workaround | Status |
+|---|---|---|---|---|---|
+| **TOOL-001** | Verus `0.2026.12.20` | `builtin_macros/src/attr_rewrite.rs:627` | Proc-macro panic on `Pat::Wild` in closures | Calling `.ok_or_else(\|_\| ErrCode::Failed)` inside `#[verus_spec]` panics with `unexpected pattern in closure argument: Pat::Wild`. Workaround: use `.ok_or(...)` or named parameter `\|_e\|`. | Active workaround |
+| **TOOL-002** | Verus `0.2026.12.20` | `rust_verify/src/verifier.rs:748` | `--profile` ICE on quantified functions | Running `--profile` on `checksum::compute_checksum_fletcher32` crashes with `Failed to find quantifier user_no_function_0`. | Active workaround (avoid `--profile` on quantified modules) |
+| **TOOL-003** | Verus `0.2026.12.20` | `rust_verify` + `pub const fn` | `--cfg verus_keep_ghost_body` breaks `const fn` | Passing `--cfg verus_keep_ghost_body` manually causes `#[verus_spec]` on `pub const fn` (`error.rs`) to fail with Rust `E0015`. Workaround: pass `--cfg verus_keep_ghost` only. | Active workaround in `rust/verus_verify.sh` |
+| **TOOL-004** | Verus + Clippy (Rust 2024) | Edition 2024 `let`-chains | Catch-22 between Verus and Clippy | Verus rejects `if a && let Some(x) = b`; nesting `if` triggers `clippy::collapsible_if`; `match` triggers `clippy::single_match`. Workaround: `let ... else` or guarded `match Some(x) if cond`. Also `RangeInclusive::contains` lacks a `vstd` spec, forcing `#[allow(clippy::manual_range_contains)]`. | Active workaround |
