@@ -23,6 +23,8 @@
 use core::ffi::{c_double, c_int, c_uchar, c_uint, c_void};
 use core::mem::{size_of, MaybeUninit};
 use core::slice;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 use crate::c_types::lerc_status;
 use crate::codec::{self, EncodeParams, NoDataIn, NoDataOut};
@@ -56,10 +58,39 @@ impl WriteSlot<f64> for UnalignedSlot<8> {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone)]
 struct ByteRange {
     start: usize,
     end: usize,
+}
+
+#[cfg(verus_keep_ghost)]
+verus! {
+    spec fn spec_ranges_overlap(a: ByteRange, b: ByteRange) -> bool {
+        a.start < b.end && b.start < a.end
+    }
+
+    spec fn spec_mut_disjoint_from_mut(mut_ranges: Seq<Option<ByteRange>>) -> bool {
+        forall|i: int, j: int|
+            0 <= i < mut_ranges.len() && 0 <= j < mut_ranges.len() && i != j ==>
+            match (#[trigger] mut_ranges[i], #[trigger] mut_ranges[j]) {
+                (Some(a), Some(b)) => !spec_ranges_overlap(a, b),
+                _ => true,
+            }
+    }
+
+    spec fn spec_mut_disjoint_from_read(
+        mut_ranges: Seq<Option<ByteRange>>,
+        read_ranges: Seq<Option<ByteRange>>,
+    ) -> bool {
+        forall|i: int, j: int|
+            0 <= i < mut_ranges.len() && 0 <= j < read_ranges.len() ==>
+            match (#[trigger] mut_ranges[i], #[trigger] read_ranges[j]) {
+                (Some(a), Some(r)) => !spec_ranges_overlap(a, r),
+                _ => true,
+            }
+    }
 }
 
 impl ByteRange {
@@ -70,34 +101,97 @@ impl ByteRange {
     }
 
     #[inline]
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == spec_ranges_overlap(self, other),
+    ))]
     const fn overlaps(self, other: Self) -> bool {
         self.start < other.end && other.start < self.end
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret is Ok <==> (
+            spec_mut_disjoint_from_mut(mut_ranges@)
+            && spec_mut_disjoint_from_read(mut_ranges@, read_ranges@)
+        ),
+        ret is Err ==> ret.unwrap_err() == ErrCode::WrongParam,
+))]
 fn ensure_disjoint(
     mut_ranges: &[Option<ByteRange>],
     read_ranges: &[Option<ByteRange>],
 ) -> LercResult<()> {
-    for (i, &a_opt) in mut_ranges.iter().enumerate() {
-        let Some(a) = a_opt else {
-            continue;
-        };
-        for (j, &b_opt) in mut_ranges.iter().enumerate() {
-            if i != j
-                && let Some(b) = b_opt
-                && a.overlaps(b)
-            {
-                return Err(ErrCode::WrongParam);
+    let mut i = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            i <= mut_ranges@.len(),
+            forall|ii: int, jj: int|
+                0 <= ii < i && 0 <= jj < mut_ranges@.len() && ii != jj ==>
+                match (#[trigger] mut_ranges@[ii], #[trigger] mut_ranges@[jj]) {
+                    (Some(a), Some(b)) => !spec_ranges_overlap(a, b),
+                    _ => true,
+                },
+            forall|ii: int, jj: int|
+                0 <= ii < i && 0 <= jj < read_ranges@.len() ==>
+                match (#[trigger] mut_ranges@[ii], #[trigger] read_ranges@[jj]) {
+                    (Some(a), Some(r)) => !spec_ranges_overlap(a, r),
+                    _ => true,
+                },
+        decreases mut_ranges@.len() - i,
+    ))]
+    while i < mut_ranges.len() {
+        if let Some(Some(a)) = mut_ranges.get(i).copied() {
+            let mut j = 0usize;
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    i < mut_ranges@.len(),
+                    mut_ranges@[i as int] == Some(a),
+                    j <= mut_ranges@.len(),
+                    forall|jj: int|
+                        0 <= jj < j && i as int != jj ==>
+                        match #[trigger] mut_ranges@[jj] {
+                            Some(b) => !spec_ranges_overlap(a, b),
+                            None => true,
+                        },
+                decreases mut_ranges@.len() - j,
+            ))]
+            while j < mut_ranges.len() {
+                match mut_ranges.get(j).copied() {
+                    Some(Some(b)) if i != j && a.overlaps(b) => {
+                        return Err(ErrCode::WrongParam);
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+            let mut k = 0usize;
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    i < mut_ranges@.len(),
+                    mut_ranges@[i as int] == Some(a),
+                    k <= read_ranges@.len(),
+                    forall|kk: int|
+                        0 <= kk < k ==>
+                        match #[trigger] read_ranges@[kk] {
+                            Some(r) => !spec_ranges_overlap(a, r),
+                            None => true,
+                        },
+                decreases read_ranges@.len() - k,
+            ))]
+            while k < read_ranges.len() {
+                match read_ranges.get(k).copied() {
+                    Some(Some(r)) if a.overlaps(r) => {
+                        return Err(ErrCode::WrongParam);
+                    }
+                    _ => {}
+                }
+                k += 1;
             }
         }
-        for &r_opt in read_ranges {
-            if let Some(r) = r_opt
-                && a.overlaps(r)
-            {
-                return Err(ErrCode::WrongParam);
-            }
-        }
+        i += 1;
     }
     Ok(())
 }

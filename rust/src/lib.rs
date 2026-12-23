@@ -29,6 +29,13 @@
 
 extern crate alloc;
 
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::*;
+
+#[cfg(verus_keep_ghost)]
+pub(crate) mod verus_std_specs;
+
 pub mod bitmask;
 pub mod bitstuffer2;
 pub mod c_types;
