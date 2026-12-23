@@ -589,4 +589,14 @@ fn ranges_error_paths_and_edge_cases() {
     // 5. Missing trailing band stops loop cleanly when n_blobs_more > 0.
     let missing_band2 = make_v6_band(1, 4, 94, 1, 0, 1.0, 1.0);
     assert!(get_blob_info(&missing_band2, None).is_ok());
+
+    // 6. BUG-003 regression: `num_valid_pixel` must track the max across all bands
+    // (`Lerc.cpp:221-223`), never band 0 alone (e.g., band 0 all-invalid, band 1 valid).
+    let mut multi_band_valid_max = make_v6_band(1, 0, 94, 2, 0, 0.0, 0.0);
+    multi_band_valid_max.extend_from_slice(&make_v6_band(1, 3, 94, 1, 0, 1.0, 3.0));
+    multi_band_valid_max.extend_from_slice(&make_v6_band(1, 1, 94, 0, 0, 2.0, 2.0));
+    let mb_info = get_blob_info(&multi_band_valid_max, None).unwrap();
+    assert_eq!(mb_info.n_bands, 3);
+    assert_eq!(mb_info.num_valid_pixel, 3);
+    assert_eq!(mb_info.n_masks, 3);
 }

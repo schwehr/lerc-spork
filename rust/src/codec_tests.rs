@@ -1252,9 +1252,9 @@ fn decode_mismatched_dims_and_dt_never_zeroes_or_overflows_tight_dst() {
 
 #[test]
 fn codec_internal_helper_guard_paths() {
-    assert_eq!(check_for_nan_chunks::<4>(&[0u8; 4], 1, 2, None, |_| false), Err(ErrCode::Failed));
+    assert_eq!(check_for_nan_typed::<f32, 4>(&[0u8; 4], 1, 2, None), Err(ErrCode::Failed));
     assert_eq!(
-        check_for_nan_chunks::<4>(&[0u8; 8], 1, 2, Some(&[1]), |_| false),
+        check_for_nan_typed::<f32, 4>(&[0u8; 8], 1, 2, Some(&[1])),
         Err(ErrCode::Failed)
     );
     assert_eq!(
@@ -1262,7 +1262,7 @@ fn codec_internal_helper_guard_paths() {
         Err(ErrCode::Failed)
     );
     assert_eq!(
-        replace_nan_chunks::<4>(&mut [0u8; 4], &mut [1, 1], 1, 2, |_| false, [0; 4]),
+        replace_nan_typed::<f32, 4>(&mut [0u8; 4], &mut [1, 1], 1, 2, [0; 4]),
         Err(ErrCode::Failed)
     );
     assert!(matches!(

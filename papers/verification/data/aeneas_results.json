@@ -1,0 +1,34 @@
+{
+  "full_crate": {
+    "crate": "lerc-rs (rust/Cargo.toml)",
+    "charon_llbc_bytes": 2545940779,
+    "aeneas_status": "stalled_oom_timeout",
+    "bug_id": "TOOL-008"
+  },
+  "isolated_kernel_crate": {
+    "crate": "lerc_aeneas_extract (rust/verify/aeneas_extract)",
+    "charon_wall_s": 0.295,
+    "charon_llbc_bytes": 342484,
+    "aeneas_wall_s": 1.201,
+    "lean_output_file": "LercAeneasExtract.lean",
+    "lean_output_lines": 184,
+    "lean_output_bytes": 6993,
+    "requires_external_aeneas_lean_pkg": true,
+    "transparent_functions": 8,
+    "transparent_function_names": [
+      "move_bits_to_front_u32",
+      "undo_move_bits_to_front_u32",
+      "sub32_bit_flt",
+      "add32_bit_flt",
+      "sub64_bit_dbl",
+      "add64_bit_dbl",
+      "fletcher_fold_u32",
+      "check_dimensions_u64"
+    ],
+    "extracted_external_axioms": 2,
+    "extracted_axiom_names": [
+      "core.option.Option.Insts.CoreOpsTry_traitTry.branch",
+      "core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual"
+    ]
+  }
+}

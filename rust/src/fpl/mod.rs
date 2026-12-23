@@ -22,6 +22,8 @@ pub mod predictor;
 pub mod unit_types;
 
 use alloc::vec::Vec;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 use crate::error::{ErrCode, LercResult};
 use crate::fpl::compression::{compress_buffer, extract_buffer, get_entropy_size, PRIME_MULT};
@@ -34,14 +36,17 @@ use crate::limits::{
     round_f64, sqrt_f64, try_extend_from_slice, try_push, try_vec_zeroed, ByteReader,
 };
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 const BLOCK_TARGET_SIZE: usize = 8 * 1024;
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy)]
 struct TestBlock {
     top: usize,
     height: usize,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug)]
 struct EncodedPlane {
     byte_index: u8,
@@ -50,20 +55,177 @@ struct EncodedPlane {
 }
 
 /// Stateful encoder and stateless decoder for Esri's LERC2 floating-point lossless (FPL) extension.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Default)]
 pub struct LosslessFpCompression {
     predictor_code: u8,
     planes: Vec<EncodedPlane>,
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    /// Sum of serialized byte lengths for a sequence of FPL byte planes (`6 + plane.compressed.len()` each).
+    closed spec fn spec_planes_bytes(planes: Seq<EncodedPlane>) -> int
+        decreases planes.len(),
+    {
+        if planes.len() == 0 {
+            0int
+        } else {
+            spec_planes_bytes(planes.drop_last()) + (planes.last().compressed@.len() as int) + 6int
+        }
+    }
+
+    impl LosslessFpCompression {
+        pub closed spec fn spec_predictor_code(&self) -> u8 {
+            self.predictor_code
+        }
+
+        pub closed spec fn spec_planes_len(&self) -> nat {
+            self.planes@.len()
+        }
+
+        pub closed spec fn spec_serialized_len(&self) -> int {
+            1int + spec_planes_bytes(self.planes@)
+        }
+    }
+
+    proof fn lemma_planes_bytes_nonneg(planes: Seq<EncodedPlane>)
+        ensures
+            spec_planes_bytes(planes) >= 0,
+        decreases planes.len(),
+    {
+        if planes.len() > 0 {
+            lemma_planes_bytes_nonneg(planes.drop_last());
+        }
+    }
+
+    /// One-step byte-level forward difference starting at index `level`.
+    pub open spec fn spec_derivative_step(s: Seq<u8>, level: nat) -> Seq<u8> {
+        if level == 0 || level > s.len() {
+            s
+        } else {
+            Seq::new(s.len(), |i: int|
+                if i < level {
+                    s[i]
+                } else {
+                    sub(s[i], s[i - 1])
+                }
+            )
+        }
+    }
+
+    /// Iterated `level`-order byte-level forward difference (`set_derivative`).
+    pub open spec fn spec_derivative_n(s: Seq<u8>, level: nat) -> Seq<u8>
+        decreases level,
+    {
+        if level == 0 {
+            s
+        } else {
+            spec_derivative_step(spec_derivative_n(s, (level - 1) as nat), level)
+        }
+    }
+
+    /// Recursive prefix-sum element at index `i` for one inverse difference pass at `level`.
+    pub open spec fn spec_restore_at(s: Seq<u8>, level: nat, i: int) -> u8
+        decreases i,
+    {
+        if i <= 0 || i < level || level == 0 || level > s.len() {
+            s[i]
+        } else {
+            add(spec_restore_at(s, level, i - 1), s[i])
+        }
+    }
+
+    /// One-step byte-level prefix-sum inverse starting at index `level`.
+    pub open spec fn spec_restore_step(s: Seq<u8>, level: nat) -> Seq<u8> {
+        if level == 0 || level > s.len() {
+            s
+        } else {
+            Seq::new(s.len(), |i: int| spec_restore_at(s, level, i))
+        }
+    }
+
+    /// Iterated `level`-order byte-level inverse (`restore_sequence`).
+    pub open spec fn spec_restore_n(s: Seq<u8>, level: nat) -> Seq<u8>
+        decreases level,
+    {
+        if level == 0 {
+            s
+        } else {
+            spec_restore_n(spec_restore_step(s, level), (level - 1) as nat)
+        }
+    }
+
+    proof fn lemma_restore_at_inverts_step(orig: Seq<u8>, level: nat, i: int)
+        requires
+            1 <= level <= orig.len(),
+            0 <= i < orig.len(),
+        ensures
+            spec_restore_at(spec_derivative_step(orig, level), level, i) == orig[i],
+        decreases i,
+    {
+        let d = spec_derivative_step(orig, level);
+        assert(d.len() == orig.len());
+        if i < level {
+            assert(d[i] == orig[i]);
+        } else {
+            lemma_restore_at_inverts_step(orig, level, i - 1);
+            let prev = orig[i - 1];
+            let cur = orig[i];
+            assert(d[i] == sub(cur, prev));
+            assert(add(prev, sub(cur, prev)) == cur) by (bit_vector);
+        }
+    }
+
+    /// Proves one pass of `restore_sequence` is the exact left-inverse of `set_derivative_slice`.
+    pub proof fn lemma_restore_step_inverts_derivative_step(orig: Seq<u8>, level: nat)
+        ensures
+            spec_restore_step(spec_derivative_step(orig, level), level) =~= orig,
+    {
+        if 1 <= level <= orig.len() {
+            let d = spec_derivative_step(orig, level);
+            let r = spec_restore_step(d, level);
+            assert(r.len() == orig.len());
+            assert forall|i: int| 0 <= i < orig.len() implies r[i] == orig[i] by {
+                lemma_restore_at_inverts_step(orig, level, i);
+            }
+        }
+    }
+
+    /// Proves `restore_sequence(set_derivative(orig, level), level) == orig` for every buffer and order.
+    pub proof fn lemma_restore_n_inverts_derivative_n(orig: Seq<u8>, level: nat)
+        ensures
+            spec_restore_n(spec_derivative_n(orig, level), level) =~= orig,
+        decreases level,
+    {
+        if level > 0 {
+            let prev = spec_derivative_n(orig, (level - 1) as nat);
+            lemma_restore_step_inverts_derivative_step(prev, level);
+            assert(spec_restore_step(spec_derivative_step(prev, level), level) =~= prev);
+            lemma_restore_n_inverts_derivative_n(orig, (level - 1) as nat);
+        }
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl LosslessFpCompression {
     /// Creates an empty `LosslessFpCompression` instance.
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret.spec_predictor_code() == 0,
+            ret.spec_planes_len() == 0,
+    ))]
     pub const fn new() -> Self {
         Self { predictor_code: 0, planes: Vec::new() }
     }
 
     /// Releases any previously encoded byte planes.
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        ensures
+            final(self).spec_predictor_code() == 0,
+            final(self).spec_planes_len() == 0,
+    ))]
     pub fn clear(&mut self) {
         self.predictor_code = 0;
         self.planes.clear();
@@ -73,6 +235,10 @@ impl LosslessFpCompression {
     ///
     /// Note: Unconditionally clears prior slice state even on error or multi-band (`depth > 1`)
     /// inputs to avoid leaking stale planes (`spec/lerc_format_spec.md` §1.2).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret is Err ==> final(self).spec_planes_len() == 0,
+    ))]
     pub fn compute_huffman_codes_flt(
         &mut self,
         input_le_bytes: &[u8],
@@ -99,38 +265,94 @@ impl LosslessFpCompression {
     }
 
     /// Returns total serialized byte length of the currently prepared FPL payload.
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            match ret {
+                Ok(n) => {
+                    &&& self.spec_planes_len() > 0
+                    &&& n as int == self.spec_serialized_len()
+                },
+                Err(e) => e == ErrCode::Failed,
+            }
+    ))]
     pub fn compressed_length(&self) -> LercResult<usize> {
         if self.planes.is_empty() {
             return Err(ErrCode::Failed);
         }
         let mut total = 1usize; // predictor code
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            it =>
+            invariant
+                it.seq().unref() == self.planes@,
+                total as int == 1 + spec_planes_bytes(self.planes@.subrange(0, it.index())),
+        ))]
         for plane in &self.planes {
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                let prefix = self.planes@.subrange(0, it.index() + 1);
+                assert(prefix.drop_last() =~= self.planes@.subrange(0, it.index()));
+                assert(prefix.last() == *plane);
+            }
             let plane_total = plane.compressed.len().checked_add(6).ok_or(ErrCode::Failed)?;
             total = total.checked_add(plane_total).ok_or(ErrCode::Failed)?;
+        }
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert(self.planes@.subrange(0, self.planes@.len() as int) =~= self.planes@);
         }
         Ok(total)
     }
 
     /// Appends the prepared FPL payload to `out` (`EncodeHuffmanFlt`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret is Ok ==> final(out)@.len() == old(out)@.len() + self.spec_serialized_len(),
+    ))]
     pub fn encode_huffman_flt(&self, out: &mut Vec<u8>) -> LercResult<()> {
         if self.planes.is_empty() {
             return Err(ErrCode::Failed);
         }
         let needed = self.compressed_length()?;
-        out.try_reserve(needed).map_err(|_| ErrCode::Failed)?;
+        if out.try_reserve(needed).is_err() {
+            return Err(ErrCode::Failed);
+        }
 
+        #[cfg(verus_keep_ghost)]
+        proof_decl! { let ghost orig_len: nat = out@.len(); }
         try_push(out, self.predictor_code)?;
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            it =>
+            invariant
+                it.seq().unref() == self.planes@,
+                out@.len() as int == orig_len + 1 + spec_planes_bytes(self.planes@.subrange(0, it.index())),
+        ))]
         for plane in &self.planes {
-            let comp_len = u32::try_from(plane.compressed.len()).map_err(|_| ErrCode::Failed)?;
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                let prefix = self.planes@.subrange(0, it.index() + 1);
+                assert(prefix.drop_last() =~= self.planes@.subrange(0, it.index()));
+                assert(prefix.last() == *plane);
+            }
+            let Ok(comp_len) = u32::try_from(plane.compressed.len()) else {
+                return Err(ErrCode::Failed);
+            };
             try_push(out, plane.byte_index)?;
             try_push(out, plane.best_level)?;
             try_extend_from_slice(out, &comp_len.to_le_bytes())?;
             try_extend_from_slice(out, &plane.compressed)?;
         }
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert(self.planes@.subrange(0, self.planes@.len() as int) =~= self.planes@);
+        }
         Ok(())
     }
 
     /// Decodes an FPL payload from `reader` into little-endian float/double bytes (`DecodeHuffmanFlt`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            final(out_le_bytes)@.len() == old(out_le_bytes)@.len(),
+    ))]
     pub fn decode_huffman_flt(
         reader: &mut ByteReader<'_>,
         out_le_bytes: &mut [u8],
@@ -153,6 +375,12 @@ impl LosslessFpCompression {
         }
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).planes@.len() == 0,
+        ensures
+            ret is Err ==> final(self).planes@.len() == 0,
+    ))]
     fn compute_huffman_codes_flt_slice(
         &mut self,
         input_le_bytes: &[u8],
@@ -195,8 +423,19 @@ impl LosslessFpCompression {
         let max_delta = predictor.max_byte_delta().min(MAX_DELTA);
         let mut block_buff = try_vec_zeroed::<u8>(block_size)?;
         let mut planes = Vec::new();
-        planes.try_reserve(unit_size).map_err(|_| ErrCode::Failed)?;
+        if planes.try_reserve(unit_size).is_err() {
+            return Err(ErrCode::Failed);
+        }
 
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                unit_size == 4 || unit_size == 8,
+                max_delta <= MAX_DELTA,
+                block_buff@.len() == block_size,
+                block_values@.len() == total_bytes,
+                total_bytes == (block_size as int) * (unit_size as int),
+                self.planes@.len() == 0,
+        ))]
         for byte_idx in 0..unit_size {
             copy_byte_plane(&block_values, byte_idx, unit_size, &mut block_buff)?;
             let best_level = get_best_level(&block_buff, max_delta)?;
@@ -222,6 +461,14 @@ impl LosslessFpCompression {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret < 3usize,
+        vals@[ret as int] <= vals@[0],
+        vals@[ret as int] <= vals@[1],
+        vals@[ret as int] <= vals@[2],
+))]
 fn min_index_of_3(vals: [usize; 3]) -> usize {
     let mut best_idx = 0usize;
     let mut best_val = vals[0];
@@ -235,6 +482,12 @@ fn min_index_of_3(vals: [usize; 3]) -> usize {
     best_idx
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(dst)@.len() == old(dst)@.len(),
+        ret is Err ==> ret.unwrap_err() == ErrCode::Failed,
+))]
 fn copy_byte_plane(
     src: &[u8],
     byte_idx: usize,
@@ -318,15 +571,34 @@ fn copy_byte_plane(
             }
         }
         _ => {
-            let tail = exact.get(byte_idx..).ok_or(ErrCode::Failed)?;
-            for (slot, &b) in dst.iter_mut().zip(tail.iter().step_by(unit_size)) {
+            let mut i = 0usize;
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    byte_idx < unit_size,
+                    dst@.len() == old(dst)@.len(),
+                    needed == (dst@.len() as int) * (unit_size as int),
+                    exact@.len() == needed,
+                    i <= dst@.len(),
+                decreases dst@.len() - i,
+            ))]
+            while i < dst.len() {
+                #[cfg(verus_keep_ghost)]
+                proof! {
+                    assert((i as int) * (unit_size as int) + (byte_idx as int) < (dst@.len() as int) * (unit_size as int)) by (nonlinear_arith)
+                        requires i < dst@.len(), byte_idx < unit_size;
+                }
+                let src_pos = i * unit_size + byte_idx;
+                let b = *exact.get(src_pos).ok_or(ErrCode::Failed)?;
+                let slot = dst.get_mut(i).ok_or(ErrCode::Failed)?;
                 *slot = b;
+                i += 1;
             }
         }
     }
     Ok(())
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn generate_list_of_test_blocks(width: usize, height: usize) -> LercResult<Vec<TestBlock>> {
     let size = width.checked_mul(height).ok_or(ErrCode::Failed)?;
     if size == 0 {
@@ -337,19 +609,24 @@ fn generate_list_of_test_blocks(width: usize, height: usize) -> LercResult<Vec<T
     let mut count = round_f64(sqrt_f64(t + 1.0)) as usize;
     let block_height = (BLOCK_TARGET_SIZE / width).max(4);
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        decreases count,
+    ))]
     while count.saturating_mul(block_height) > height && count > 1 {
         count -= 1;
     }
 
-    let top_margin = (((height as isize) - (count as isize) * (block_height as isize)) as f64
+    let top_margin = (((height as isize).wrapping_sub((count as isize).wrapping_mul(block_height as isize))) as f64
         / (2.0 * (count as f64))) as f32;
     let delta = 2.0_f32 * top_margin + (block_height as f32);
 
     let mut blocks = Vec::new();
-    blocks.try_reserve(count).map_err(|_| ErrCode::Failed)?;
+    if blocks.try_reserve(count).is_err() {
+        return Err(ErrCode::Failed);
+    }
     for i in 0..count {
         let raw_top = (top_margin + delta * (i as f32)) as isize;
-        let top = usize::try_from(raw_top.max(0)).unwrap_or(0);
+        let top = if raw_top > 0 { raw_top as usize } else { 0 };
         let h = block_height.min(height.saturating_sub(top));
         if h > 0 {
             try_push(&mut blocks, TestBlock { top, height: h })?;
@@ -358,51 +635,152 @@ fn generate_list_of_test_blocks(width: usize, height: usize) -> LercResult<Vec<T
     Ok(blocks)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    ensures
+        final(data)@.len() == old(data)@.len(),
+))]
 fn set_derivative_prime(data: &mut [u8]) {
-    let mut iter = data.chunks_mut(PRIME_MULT);
-    let Some(first) = iter.next() else {
+    if data.len() <= PRIME_MULT {
         return;
-    };
-    let mut prev_tail = first.last().copied().unwrap_or(0);
-    for chunk in iter {
-        if let Some(head) = chunk.first_mut() {
+    }
+    let mut off = PRIME_MULT;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            data@.len() == old(data)@.len(),
+            PRIME_MULT <= off,
+            off <= data@.len() + PRIME_MULT,
+        decreases (data@.len() + PRIME_MULT) - off,
+    ))]
+    while off < data.len() {
+        let Some(&prev_tail) = data.get(off - 1) else {
+            off = off.saturating_add(PRIME_MULT);
+            continue;
+        };
+        if let Some(head) = data.get_mut(off) {
             *head = head.wrapping_sub(prev_tail);
         }
-        prev_tail = chunk.last().copied().unwrap_or(0);
+        off = off.saturating_add(PRIME_MULT);
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    requires
+        level >= 1usize,
+    ensures
+        final(slice)@ =~= spec_derivative_step(old(slice)@, level as nat),
+))]
 fn set_derivative_slice(slice: &mut [u8], level: usize) {
-    let Some((head, tail)) = slice.split_at_mut_checked(level) else {
+    if level >= slice.len() {
+        return;
+    }
+    let Some(&first_prev) = slice.get(level - 1) else {
         return;
     };
-    let mut prev = head.last().copied().unwrap_or(0);
-    for slot in tail {
-        let orig = *slot;
-        *slot = orig.wrapping_sub(prev);
-        prev = orig;
+    let mut prev = first_prev;
+    let mut idx = level;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            1usize <= level && level < old(slice)@.len(),
+            slice@.len() == old(slice)@.len(),
+            level <= idx && idx <= slice@.len(),
+            prev == old(slice)@[idx - 1],
+            forall|k: int| 0 <= k < level ==> slice@[k] == old(slice)@[k],
+            forall|k: int| level <= k < idx ==> slice@[k] == sub(old(slice)@[k], old(slice)@[k - 1]),
+            forall|k: int| idx <= k < slice@.len() ==> slice@[k] == old(slice)@[k],
+        decreases slice@.len() - idx,
+    ))]
+    while idx < slice.len() {
+        if let Some(slot) = slice.get_mut(idx) {
+            let orig = *slot;
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                assert(orig.wrapping_sub(prev) == sub(orig, prev)) by (bit_vector);
+            }
+            *slot = orig.wrapping_sub(prev);
+            prev = orig;
+        }
+        idx += 1;
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    ensures
+        final(data)@.len() == old(data)@.len(),
+        final(data)@ =~= spec_derivative_n(old(data)@, level as nat),
+))]
 fn set_derivative(data: &mut [u8], level: usize) {
-    for l in 1..=level {
+    let mut l = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            l <= level,
+            data@.len() == old(data)@.len(),
+            data@ =~= spec_derivative_n(old(data)@, l as nat),
+        decreases level - l,
+    ))]
+    while l < level {
+        l += 1;
         set_derivative_slice(data, l);
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    ensures
+        final(data)@ =~= spec_restore_n(old(data)@, level as nat),
+))]
 fn restore_sequence(data: &mut [u8], level: usize) {
-    for l in (1..=level).rev() {
-        let Some((head, tail)) = data.split_at_mut_checked(l) else {
-            continue;
-        };
-        let mut acc = head.last().copied().unwrap_or(0);
-        for slot in tail {
-            acc = acc.wrapping_add(*slot);
-            *slot = acc;
+    let mut l = level;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            l <= level,
+            data@.len() == old(data)@.len(),
+            spec_restore_n(data@, l as nat) =~= spec_restore_n(old(data)@, level as nat),
+        decreases l,
+    ))]
+    while l >= 1 {
+        #[cfg(verus_keep_ghost)]
+        proof_decl! { let ghost before = data@; }
+        match data.get(l - 1) {
+            Some(&first_acc) if l < data.len() => {
+                let mut acc = first_acc;
+                let mut idx = l;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        1usize <= l && l < before.len(),
+                        data@.len() == before.len(),
+                        l <= idx && idx <= before.len(),
+                        acc == spec_restore_at(before, l as nat, idx - 1),
+                        forall|k: int| 0 <= k < idx ==> data@[k] == #[trigger] spec_restore_at(before, l as nat, k),
+                        forall|k: int| idx <= k < before.len() ==> data@[k] == #[trigger] before[k],
+                    decreases before.len() - idx,
+                ))]
+                while idx < data.len() {
+                    if let Some(slot) = data.get_mut(idx) {
+                        let d = *slot;
+                        #[cfg(verus_keep_ghost)]
+                        proof! {
+                            assert(acc.wrapping_add(d) == add(acc, d)) by (bit_vector);
+                        }
+                        acc = acc.wrapping_add(d);
+                        *slot = acc;
+                    }
+                    idx += 1;
+                }
+            }
+            _ => {}
         }
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert(data@ =~= spec_restore_step(before, l as nat));
+        }
+        l -= 1;
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn test_blocks_size(
     blocks: &[TestBlock],
     unit_type: UnitType,
@@ -410,20 +788,32 @@ fn test_blocks_size(
     raster_width: usize,
 ) -> LercResult<usize> {
     let unit_size = unit_type.byte_size();
-    let max_len = blocks.iter().map(|b| b.height.saturating_mul(raster_width)).max().unwrap_or(0);
+    let mut max_len = 0usize;
+    for tb in blocks {
+        let cand = tb.height.saturating_mul(raster_width);
+        if cand > max_len {
+            max_len = cand;
+        }
+    }
     let mut plane_buffer = try_vec_zeroed::<u8>(max_len)?;
     let mut total = 0usize;
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            unit_size == 4 || unit_size == 8,
+            plane_buffer@.len() == max_len,
+    ))]
     for tb in blocks {
-        let start = tb
-            .top
-            .checked_mul(raster_width)
-            .and_then(|p| p.checked_mul(unit_size))
-            .ok_or(ErrCode::Failed)?;
+        let p = tb.top.checked_mul(raster_width).ok_or(ErrCode::Failed)?;
+        let start = p.checked_mul(unit_size).ok_or(ErrCode::Failed)?;
         let length = tb.height.checked_mul(raster_width).ok_or(ErrCode::Failed)?;
         let buf = plane_buffer.get_mut(..length).ok_or(ErrCode::Failed)?;
         let src_slice = data.get(start..).ok_or(ErrCode::Failed)?;
 
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                unit_size == 4 || unit_size == 8,
+        ))]
         for byte_idx in 0..unit_size {
             copy_byte_plane(src_slice, byte_idx, unit_size, buf)?;
             let est1 = get_entropy_size(buf);
@@ -436,6 +826,7 @@ fn test_blocks_size(
     Ok(total)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn select_initial_linear_or_cross_delta(
     unit_type: UnitType,
     block_values: &[u8],
@@ -457,6 +848,13 @@ fn select_initial_linear_or_cross_delta(
     Ok([stat0, stat1, stat2])
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        max_delta_order <= MAX_DELTA,
+    ensures
+        ret matches Ok(lvl) ==> lvl <= max_delta_order,
+))]
 fn get_best_level(data: &[u8], max_delta_order: usize) -> LercResult<usize> {
     if max_delta_order == 0 {
         return Ok(0);
@@ -465,6 +863,9 @@ fn get_best_level(data: &[u8], max_delta_order: usize) -> LercResult<usize> {
     let size = data.len();
     let t = round_f64((size as f64) / (BLOCK_TARGET_SIZE as f64));
     let mut count = round_f64(sqrt_f64(t + 1.0)) as usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        decreases count,
+    ))]
     while count.saturating_mul(BLOCK_TARGET_SIZE) > size && count > 0 {
         count -= 1;
     }
@@ -472,29 +873,44 @@ fn get_best_level(data: &[u8], max_delta_order: usize) -> LercResult<usize> {
         return Ok(0);
     }
 
-    let top_margin = (((size - count * BLOCK_TARGET_SIZE) as f64) / (2.0 * (count as f64))) as f32;
+    let used = count.saturating_mul(BLOCK_TARGET_SIZE);
+    let top_margin = (((size.saturating_sub(used)) as f64) / (2.0 * (count as f64))) as f32;
     let delta = 2.0_f32 * top_margin + (BLOCK_TARGET_SIZE as f32);
 
     let mut snippets_buf = Vec::new();
     let mut ranges = Vec::new();
-    ranges.try_reserve(count).map_err(|_| ErrCode::Failed)?;
+    if ranges.try_reserve(count).is_err() {
+        return Err(ErrCode::Failed);
+    }
     let total_snippet_bytes = count.saturating_mul(BLOCK_TARGET_SIZE).min(size);
-    snippets_buf.try_reserve(total_snippet_bytes).map_err(|_| ErrCode::Failed)?;
+    if snippets_buf.try_reserve(total_snippet_bytes).is_err() {
+        return Err(ErrCode::Failed);
+    }
     for i in 0..count {
         let start = ((top_margin + delta * (i as f32)) as isize).max(0) as usize;
         let len = BLOCK_TARGET_SIZE.min(size.saturating_sub(start));
         if len > 0 {
-            let src = data.get(start..start + len).ok_or(ErrCode::Failed)?;
+            let end = start.checked_add(len).ok_or(ErrCode::Failed)?;
+            let src = data.get(start..end).ok_or(ErrCode::Failed)?;
             let buf_start = snippets_buf.len();
+            let buf_end = buf_start.checked_add(len).ok_or(ErrCode::Failed)?;
             try_extend_from_slice(&mut snippets_buf, src)?;
-            try_push(&mut ranges, (buf_start, buf_start + len))?;
+            try_push(&mut ranges, (buf_start, buf_end))?;
         }
     }
 
     let mut best_comp = usize::MAX;
     let mut best_level = 0usize;
 
-    for l in 0..=max_delta_order {
+    let mut l = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            max_delta_order <= MAX_DELTA,
+            l <= max_delta_order + 1usize,
+            best_level <= max_delta_order,
+        decreases (max_delta_order + 1usize) - l,
+    ))]
+    while l <= max_delta_order {
         let mut comp = 0usize;
         for &(buf_start, buf_end) in &ranges {
             let slice = snippets_buf.get_mut(buf_start..buf_end).ok_or(ErrCode::Failed)?;
@@ -510,11 +926,17 @@ fn get_best_level(data: &[u8], max_delta_order: usize) -> LercResult<usize> {
         } else {
             break;
         }
+        l += 1;
     }
 
     Ok(best_level)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(out_le_bytes)@.len() == old(out_le_bytes)@.len(),
+))]
 fn decode_huffman_flt_slice(
     reader: &mut ByteReader<'_>,
     out_le_bytes: &mut [u8],
@@ -533,6 +955,10 @@ fn decode_huffman_flt_slice(
     let predictor = PredictorType::from_u8(reader.read_u8()?)?;
 
     let mut planes: [Option<Vec<u8>>; 8] = [None, None, None, None, None, None, None, None];
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            unit_size == 4 || unit_size == 8,
+    ))]
     for _ in 0..unit_size {
         let byte_index = usize::from(reader.read_u8()?);
         let plane_slot = planes.get_mut(byte_index).ok_or(ErrCode::Failed)?;
@@ -552,10 +978,22 @@ fn decode_huffman_flt_slice(
         *plane_slot = Some(extracted);
     }
 
-    let p0 = planes[0].as_deref().ok_or(ErrCode::Failed)?;
-    let p1 = planes[1].as_deref().ok_or(ErrCode::Failed)?;
-    let p2 = planes[2].as_deref().ok_or(ErrCode::Failed)?;
-    let p3 = planes[3].as_deref().ok_or(ErrCode::Failed)?;
+    let p0 = match &planes[0] {
+        Some(v) => v.as_slice(),
+        None => return Err(ErrCode::Failed),
+    };
+    let p1 = match &planes[1] {
+        Some(v) => v.as_slice(),
+        None => return Err(ErrCode::Failed),
+    };
+    let p2 = match &planes[2] {
+        Some(v) => v.as_slice(),
+        None => return Err(ErrCode::Failed),
+    };
+    let p3 = match &planes[3] {
+        Some(v) => v.as_slice(),
+        None => return Err(ErrCode::Failed),
+    };
 
     if unit_type == UnitType::Float {
         let (chunks, _) = out_le_bytes.as_chunks_mut::<4>();
@@ -565,10 +1003,22 @@ fn decode_huffman_flt_slice(
             *chunk = [b0, b1, b2, b3];
         }
     } else {
-        let p4 = planes[4].as_deref().ok_or(ErrCode::Failed)?;
-        let p5 = planes[5].as_deref().ok_or(ErrCode::Failed)?;
-        let p6 = planes[6].as_deref().ok_or(ErrCode::Failed)?;
-        let p7 = planes[7].as_deref().ok_or(ErrCode::Failed)?;
+        let p4 = match &planes[4] {
+            Some(v) => v.as_slice(),
+            None => return Err(ErrCode::Failed),
+        };
+        let p5 = match &planes[5] {
+            Some(v) => v.as_slice(),
+            None => return Err(ErrCode::Failed),
+        };
+        let p6 = match &planes[6] {
+            Some(v) => v.as_slice(),
+            None => return Err(ErrCode::Failed),
+        };
+        let p7 = match &planes[7] {
+            Some(v) => v.as_slice(),
+            None => return Err(ErrCode::Failed),
+        };
         let (chunks, _) = out_le_bytes.as_chunks_mut::<8>();
         let (c0, r0) = p0.as_chunks::<4>();
         let (c1, r1) = p1.as_chunks::<4>();

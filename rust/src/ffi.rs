@@ -23,6 +23,8 @@
 use core::ffi::{c_double, c_int, c_uchar, c_uint, c_void};
 use core::mem::{size_of, MaybeUninit};
 use core::slice;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 use crate::c_types::lerc_status;
 use crate::codec::{self, EncodeParams, NoDataIn, NoDataOut};
@@ -41,25 +43,61 @@ struct UnalignedSlot<const N: usize>([MaybeUninit<u8>; N]);
 impl WriteSlot<u32> for UnalignedSlot<4> {
     #[inline]
     fn write_slot(&mut self, value: u32) {
-        for (dst, byte) in self.0.iter_mut().zip(value.to_ne_bytes()) {
-            dst.write(byte);
-        }
+        let [b0, b1, b2, b3] = value.to_ne_bytes();
+        self.0 = [MaybeUninit::new(b0), MaybeUninit::new(b1), MaybeUninit::new(b2), MaybeUninit::new(b3)];
     }
 }
 
 impl WriteSlot<f64> for UnalignedSlot<8> {
     #[inline]
     fn write_slot(&mut self, value: f64) {
-        for (dst, byte) in self.0.iter_mut().zip(value.to_ne_bytes()) {
-            dst.write(byte);
-        }
+        let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_ne_bytes();
+        self.0 = [
+            MaybeUninit::new(b0),
+            MaybeUninit::new(b1),
+            MaybeUninit::new(b2),
+            MaybeUninit::new(b3),
+            MaybeUninit::new(b4),
+            MaybeUninit::new(b5),
+            MaybeUninit::new(b6),
+            MaybeUninit::new(b7),
+        ];
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone)]
 struct ByteRange {
     start: usize,
     end: usize,
+}
+
+#[cfg(verus_keep_ghost)]
+verus! {
+    spec fn spec_ranges_overlap(a: ByteRange, b: ByteRange) -> bool {
+        a.start < b.end && b.start < a.end
+    }
+
+    spec fn spec_mut_disjoint_from_mut(mut_ranges: Seq<Option<ByteRange>>) -> bool {
+        forall|i: int, j: int|
+            0 <= i < mut_ranges.len() && 0 <= j < mut_ranges.len() && i != j ==>
+            match (#[trigger] mut_ranges[i], #[trigger] mut_ranges[j]) {
+                (Some(a), Some(b)) => !spec_ranges_overlap(a, b),
+                _ => true,
+            }
+    }
+
+    spec fn spec_mut_disjoint_from_read(
+        mut_ranges: Seq<Option<ByteRange>>,
+        read_ranges: Seq<Option<ByteRange>>,
+    ) -> bool {
+        forall|i: int, j: int|
+            0 <= i < mut_ranges.len() && 0 <= j < read_ranges.len() ==>
+            match (#[trigger] mut_ranges[i], #[trigger] read_ranges[j]) {
+                (Some(a), Some(r)) => !spec_ranges_overlap(a, r),
+                _ => true,
+            }
+    }
 }
 
 impl ByteRange {
@@ -70,41 +108,106 @@ impl ByteRange {
     }
 
     #[inline]
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == spec_ranges_overlap(self, other),
+    ))]
     const fn overlaps(self, other: Self) -> bool {
         self.start < other.end && other.start < self.end
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret is Ok <==> (
+            spec_mut_disjoint_from_mut(mut_ranges@)
+            && spec_mut_disjoint_from_read(mut_ranges@, read_ranges@)
+        ),
+        ret is Err ==> ret.unwrap_err() == ErrCode::WrongParam,
+))]
 fn ensure_disjoint(
     mut_ranges: &[Option<ByteRange>],
     read_ranges: &[Option<ByteRange>],
 ) -> LercResult<()> {
-    for (i, &a_opt) in mut_ranges.iter().enumerate() {
-        let Some(a) = a_opt else {
-            continue;
-        };
-        for (j, &b_opt) in mut_ranges.iter().enumerate() {
-            if i != j
-                && let Some(b) = b_opt
-                && a.overlaps(b)
-            {
-                return Err(ErrCode::WrongParam);
+    let mut i = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            i <= mut_ranges@.len(),
+            forall|ii: int, jj: int|
+                0 <= ii < i && 0 <= jj < mut_ranges@.len() && ii != jj ==>
+                match (#[trigger] mut_ranges@[ii], #[trigger] mut_ranges@[jj]) {
+                    (Some(a), Some(b)) => !spec_ranges_overlap(a, b),
+                    _ => true,
+                },
+            forall|ii: int, jj: int|
+                0 <= ii < i && 0 <= jj < read_ranges@.len() ==>
+                match (#[trigger] mut_ranges@[ii], #[trigger] read_ranges@[jj]) {
+                    (Some(a), Some(r)) => !spec_ranges_overlap(a, r),
+                    _ => true,
+                },
+        decreases mut_ranges@.len() - i,
+    ))]
+    while i < mut_ranges.len() {
+        if let Some(Some(a)) = mut_ranges.get(i).copied() {
+            let mut j = 0usize;
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    i < mut_ranges@.len(),
+                    mut_ranges@[i as int] == Some(a),
+                    j <= mut_ranges@.len(),
+                    forall|jj: int|
+                        0 <= jj < j && i as int != jj ==>
+                        match #[trigger] mut_ranges@[jj] {
+                            Some(b) => !spec_ranges_overlap(a, b),
+                            None => true,
+                        },
+                decreases mut_ranges@.len() - j,
+            ))]
+            while j < mut_ranges.len() {
+                match mut_ranges.get(j).copied() {
+                    Some(Some(b)) if i != j && a.overlaps(b) => {
+                        return Err(ErrCode::WrongParam);
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+            let mut k = 0usize;
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    i < mut_ranges@.len(),
+                    mut_ranges@[i as int] == Some(a),
+                    k <= read_ranges@.len(),
+                    forall|kk: int|
+                        0 <= kk < k ==>
+                        match #[trigger] read_ranges@[kk] {
+                            Some(r) => !spec_ranges_overlap(a, r),
+                            None => true,
+                        },
+                decreases read_ranges@.len() - k,
+            ))]
+            while k < read_ranges.len() {
+                match read_ranges.get(k).copied() {
+                    Some(Some(r)) if a.overlaps(r) => {
+                        return Err(ErrCode::WrongParam);
+                    }
+                    _ => {}
+                }
+                k += 1;
             }
         }
-        for &r_opt in read_ranges {
-            if let Some(r) = r_opt
-                && a.overlaps(r)
-            {
-                return Err(ErrCode::WrongParam);
-            }
-        }
+        i += 1;
     }
     Ok(())
 }
 
 /// Safe zero-UB wrapper around uninitialized caller byte buffers (`&'a mut [MaybeUninit<u8>]`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(crate) struct OutBytes<'a>(&'a mut [MaybeUninit<u8>]);
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl<'a> OutBytes<'a> {
     #[inline]
     pub(crate) fn new(buf: &'a mut [MaybeUninit<u8>]) -> Self {
@@ -112,6 +215,7 @@ impl<'a> OutBytes<'a> {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl ByteSink for OutBytes<'_> {
     type Byte = MaybeUninit<u8>;
 
@@ -125,6 +229,7 @@ impl ByteSink for OutBytes<'_> {
         self.0
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn with_zeroed_range<R>(
         &mut self,
         range: core::ops::Range<usize>,
@@ -140,6 +245,7 @@ impl ByteSink for OutBytes<'_> {
         f(bytes)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn with_prefix_and_zeroed_tail<R>(
         &mut self,
         tail_offset: usize,
@@ -159,6 +265,7 @@ impl ByteSink for OutBytes<'_> {
     }
 
     #[inline]
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn copy_from_slice_at(&mut self, offset: usize, src: &[u8]) -> LercResult<()> {
         let end = offset.checked_add(src.len()).ok_or(ErrCode::BufferTooSmall)?;
         let dst = self.0.get_mut(offset..end).ok_or(ErrCode::BufferTooSmall)?;
@@ -178,6 +285,14 @@ impl ByteSink for OutBytes<'_> {
 }
 
 fn ffi_guard(f: impl FnOnce() -> LercResult<()>) -> lerc_status {
+    #[cfg(kani)]
+    {
+        match f() {
+            Ok(()) => ErrCode::Ok.as_status(),
+            Err(err) => err.as_status(),
+        }
+    }
+    #[cfg(not(kani))]
     match std::panic::catch_unwind(core::panic::AssertUnwindSafe(f)) {
         Ok(Ok(())) => ErrCode::Ok.as_status(),
         Ok(Err(err)) => err.as_status(),
@@ -1250,3 +1365,7 @@ pub unsafe extern "C" fn lerc_decodeToDouble_4D(
 #[cfg(test)]
 #[path = "ffi_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "ffi_kani.rs"]
+mod ffi_kani;

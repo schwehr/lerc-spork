@@ -17,6 +17,9 @@
 #![forbid(unsafe_code)]
 
 use crate::c_types::lerc_status;
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::*;
 
 /// Convenience result alias returning [`ErrCode`] on failure.
 pub type LercResult<T> = Result<T, ErrCode>;
@@ -25,6 +28,7 @@ pub type LercResult<T> = Result<T, ErrCode>;
 #[must_use]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 #[repr(u32)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub enum ErrCode {
     Ok = 0,
     Failed = 1,
@@ -35,9 +39,34 @@ pub enum ErrCode {
     DimensionsTooLarge = 6,
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    impl ErrCode {
+        /// Ghost discriminant mapping for `ErrCode`.
+        pub open spec fn spec_status(self) -> lerc_status {
+            match self {
+                ErrCode::Ok => 0u32,
+                ErrCode::Failed => 1u32,
+                ErrCode::WrongParam => 2u32,
+                ErrCode::BufferTooSmall => 3u32,
+                ErrCode::NaN => 4u32,
+                ErrCode::HasNoData => 5u32,
+                ErrCode::DimensionsTooLarge => 6u32,
+            }
+        }
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl ErrCode {
     /// Converts this status code to the C ABI `lerc_status` integer value.
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == self.spec_status(),
+            ret <= 6u32,
+            (ret == 0u32) <==> (self == ErrCode::Ok),
+    ))]
     pub const fn as_status(self) -> lerc_status {
         self as lerc_status
     }
@@ -45,6 +74,15 @@ impl ErrCode {
 
 /// Converts a `LercResult<()>` to `lerc_status`.
 #[must_use]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        match res {
+            Ok(()) => ret == 0u32,
+            Err(code) => ret == code.spec_status(),
+        },
+        ret <= 6u32,
+))]
 pub const fn result_to_status(res: LercResult<()>) -> lerc_status {
     match res {
         Ok(()) => ErrCode::Ok.as_status(),
@@ -55,6 +93,7 @@ pub const fn result_to_status(res: LercResult<()>) -> lerc_status {
 /// Pixel scalar data types matching `LercNS::DataType` in `Lerc_types.h`.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 #[repr(u32)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub enum DataType {
     Char = 0,
     UChar = 1,
@@ -66,9 +105,68 @@ pub enum DataType {
     Double = 7,
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    impl DataType {
+        /// Ghost discriminant mapping for `DataType` (`0..=7`).
+        pub open spec fn spec_u32(self) -> u32 {
+            match self {
+                DataType::Char => 0u32,
+                DataType::UChar => 1u32,
+                DataType::Short => 2u32,
+                DataType::UShort => 3u32,
+                DataType::Int => 4u32,
+                DataType::UInt => 5u32,
+                DataType::Float => 6u32,
+                DataType::Double => 7u32,
+            }
+        }
+
+        /// Ghost inverse of `spec_u32`.
+        pub open spec fn spec_from_u32(value: u32) -> Option<Self> {
+            match value {
+                0u32 => Some(DataType::Char),
+                1u32 => Some(DataType::UChar),
+                2u32 => Some(DataType::Short),
+                3u32 => Some(DataType::UShort),
+                4u32 => Some(DataType::Int),
+                5u32 => Some(DataType::UInt),
+                6u32 => Some(DataType::Float),
+                7u32 => Some(DataType::Double),
+                _ => None,
+            }
+        }
+
+        /// Ghost element width in bytes (`1`, `2`, `4`, or `8`).
+        pub open spec fn spec_size_bytes(self) -> usize {
+            match self {
+                DataType::Char | DataType::UChar => 1usize,
+                DataType::Short | DataType::UShort => 2usize,
+                DataType::Int | DataType::UInt | DataType::Float => 4usize,
+                DataType::Double => 8usize,
+            }
+        }
+
+        /// Ghost floating-point predicate.
+        pub open spec fn spec_is_float(self) -> bool {
+            match self {
+                DataType::Float | DataType::Double => true,
+                _ => false,
+            }
+        }
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl DataType {
     /// Parses a `u32` ABI parameter into a `DataType`, rejecting values outside `0..=7`.
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == Self::spec_from_u32(value),
+            ret is Some <==> value <= 7u32,
+            ret is Some ==> ret.unwrap().spec_u32() == value,
+    ))]
     pub const fn from_u32(value: u32) -> Option<Self> {
         match value {
             0 => Some(Self::Char),
@@ -85,6 +183,12 @@ impl DataType {
 
     /// Parses an `i32` header field into a `DataType`, rejecting negative or `>= 8` values.
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret is Some <==> (0i32 <= value && value <= 7i32),
+            ret is Some ==> ret == Self::spec_from_u32(value as u32),
+            ret is Some ==> ret.unwrap().spec_u32() as i32 == value,
+    ))]
     pub const fn from_i32(value: i32) -> Option<Self> {
         if value < 0 {
             None
@@ -95,12 +199,23 @@ impl DataType {
 
     /// Returns the numeric discriminant (`0..=7`).
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == self.spec_u32(),
+            ret <= 7u32,
+    ))]
     pub const fn as_u32(self) -> u32 {
         self as u32
     }
 
     /// Returns the element size in bytes (`1`, `2`, `4`, or `8`).
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == self.spec_size_bytes(),
+            ret == 1usize || ret == 2usize || ret == 4usize || ret == 8usize,
+            1usize <= ret <= 8usize,
+    ))]
     pub const fn size_bytes(self) -> usize {
         match self {
             Self::Char | Self::UChar => 1,
@@ -112,15 +227,41 @@ impl DataType {
 
     /// Returns `true` for IEEE floating-point formats (`Float` and `Double`).
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == self.spec_is_float(),
+    ))]
     pub const fn is_float(self) -> bool {
         matches!(self, Self::Float | Self::Double)
     }
 
     /// Returns `true` for signed/unsigned integer formats (`Char..=UInt`).
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret == !self.spec_is_float(),
+    ))]
     pub const fn is_int(self) -> bool {
         !self.is_float()
     }
+}
+
+#[cfg(verus_keep_ghost)]
+verus! {
+    /// Proves `DataType::spec_from_u32` and `DataType::spec_u32` form a bijection on `0..=7`.
+    pub proof fn lemma_data_type_bijection(dt: DataType, v: u32)
+        ensures
+            DataType::spec_from_u32(dt.spec_u32()) == Some(dt),
+            v <= 7u32 ==> DataType::spec_from_u32(v).unwrap().spec_u32() == v,
+    {}
+
+    /// Proves `ErrCode::spec_status` is injective.
+    pub proof fn lemma_err_code_injective(a: ErrCode, b: ErrCode)
+        requires
+            a.spec_status() == b.spec_status(),
+        ensures
+            a == b,
+    {}
 }
 
 #[cfg(test)]

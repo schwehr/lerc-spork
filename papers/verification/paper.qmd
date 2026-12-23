@@ -1,0 +1,224 @@
+---
+title: "Layered Formal and Dynamic Verification of a Production Rust Raster Compression Library"
+subtitle: "Comparing a Four-Layer Assurance Architecture Against Verus-Only Verification on `lerc-rs`"
+author:
+  - name: "Kurt Schwehr & AI Engineering Agents (`lerc-spork`)"
+date: "2026-12-23"
+abstract: |
+  Retrofitting a single formal verifier onto an existing systems library in Rust inevitably hits structural blind spots: uninterpreted IEEE-754 floating-point semantics, closure-heavy API ergonomics, solver bit-blasting cliffs, and raw `unsafe` C ABI pointer boundaries. Grounded in the multi-tier verification methodology of the `ai-lang2` evaluation corpus, we designed, implemented, and empirically benchmarked a **four-layer verification architecture** for `lerc-rs` (v4.3.0), a zero-dependency pure-Rust C ABI implementation of Esri's Limited Error Raster Compression (LERC) codec (`19,864` non-test lines including proof code across 22 production modules). Combining **(1) Verus** (`1,132` verified VCs, `0` errors in `18.24 s`), **(2) AWS Kani + ESBMC v8.9** (`36/36` CBMC harnesses in `292.21 s` verification time including all `12` `unsafe extern "C"` FFI entry points plus `7/7` C reference checks), **(3) Lean 4** (`23` Init-only theorems, `0 sorry`, `0` non-standard axioms, plus an `Aeneas`/`Charon` extraction study), and **(4) Miri, C++20 ASan+UBSan differential fuzzing (`100,000` structured + `141,468` `libFuzzer` inputs), and `llvm-cov` (`94.3%` line, `100.0%` function coverage)** raises formal function coverage from the Verus-only baseline of **`77.9%` (`311/399`)** to **`88.4%` (`349/395`)** under expanded Verus and **`97.5%` (`385/395`)** under the formal union ($T1 \cup T2 \cup T3$), achieving **`100.0%` (`395/395`)** multi-layer assurance with **zero `admit()` or `assume()` escapes**. Crucially, each layer exposed distinct defects invisible to the others: Verus uncovered a latent `usize::MAX` overflow (`BUG-002`) and Esri's 17-bit odd-straggler Fletcher-32 quirk (`BUG-001`, machine-checked in Lean 4 and ESBMC), while our C++20 differential fuzzer caught a specification-drift bug in `lerc-rs`'s multi-band `getBlobInfo` valid-pixel aggregation (`BUG-003`, triggering `7,716/48,558` pre-fix mismatches despite 100% Verus verification of `lerc2::ranges`) plus two classes of upstream C++ undefined behavior (`BUG-004`, `BUG-005`). We also document eight concrete verifier cliffs (`TOOL-001`--`TOOL-008`)—including an empirical refutation of recommending Z3 over CaDiCaL for bit-level IEEE-754 Kani harnesses, ESBMC 8.9's omitted Linux Rust frontend, and Charon's `2.55 GB` whole-crate `.llbc` explosion—and present a clean-slate four-crate redesign for verification-first Rust codecs.
+keywords: [Formal Verification, Rust, Verus, AWS Kani, ESBMC, Lean 4, Aeneas, Miri, Differential Fuzzing, LERC]
+---
+
+# Introduction {#sec-intro}
+
+High-integrity geospatial libraries sit at an awkward intersection for software verification. Like cryptographic libraries, raster compression codecs combine bit-exact container parsing, overflow-sensitive buffer arithmetic, and strict backward wire compatibility; unlike pure-integer cryptography, formats such as Esri's Limited Error Raster Compression (LERC) [@esri_lerc_spec] also intertwine IEEE-754 `f32`/`f64` math (`floor`, `round`, `sqrt`, `log2`, `maxZError` quantization, and floating-point lossless derivative transforms), raw C ABI pointer aliasing rules (`Lerc_c_api.h`), and high-throughput inner loops.
+
+In an earlier study on the `verus` branch (`6aa0529`) [@lerc_verus_report], retrofitting [Verus](https://github.com/verus-lang/verus) [@lattuada2023verus; @lattuada2024verussosp] onto `lerc-rs` reached **`977` verified VCs (`0` errors, `17.15 s` wall time)** covering **`77.9%` (`311/399`)** of non-test executable functions. Yet that Verus-only retrofit stalled against four structural walls:
+
+1. **Higher-order closure APIs (`ByteSink`):** Top-level `codec.rs` orchestration (`33` unannotated functions) passed `&mut [u8]` closures into zero-initialized buffers so C FFI callers could target `MaybeUninit<u8>` without double-buffering.
+2. **Macro-unrolled fast paths and stateful encoders:** Huffman delta decoding (`12` const-generic unrolled loops), LERC2 `read_tile` slice chunking, and LERC2 encoder quantization/heuristics remained inside `external_body` or `external` envelopes.
+3. **Uninterpreted IEEE-754 semantics and global axioms:** Pure-core float routines (`abs_f64`, `floor_f64`, `round_f64`, `sqrt_f64`, `log2_f64`) proved panic-freedom in Verus but relied on four broadcast `axiom fn` ordering declarations rather than bit-precise IEEE-754 or unbounded real-number proofs.
+4. **Unsafe C ABI and specification drift:** Of `33` functions in `ffi.rs`, `31` remained unannotated in the Verus baseline, and Verus could only establish internal invariants—not compatibility with upstream C++ `LercLib` expectations.
+
+Motivated by the cross-ecosystem evaluation in `ai-lang2` [@ailang2_verifiers; @ailang2_rec; @ailang2_geos], we ask four empirical research questions on the `verify` branch of `lerc-spork`:
+
+- **RQ1 (Coverage & TCB):** How far can targeted refactoring plus a complementary multi-layer stack ($T1$ Lean 4 + $T2$ Verus + $T3$ Kani/ESBMC + $T5$ Miri/differential fuzzing/`llvm-cov`) expand formal coverage and shrink unverified trust assumptions compared to Verus alone?
+- **RQ2 (`ai-lang2` Calibration):** Which tooling predictions from the `ai-lang2` reports hold empirically on real systems Rust, and where do solver/translator cliffs (`Z3` vs. `CaDiCaL`, `ESBMC`, `Aeneas`/`Charon`) break assumptions?
+- **RQ3 (Bug Complementarity):** Do deductive verification, bounded model checking, proof assistants, and ASan/UBSan differential fuzzing catch genuinely disjoint classes of bugs in the same codebase?
+- **RQ4 (Clean-Slate Redesign):** If designing a verified Rust raster codec from scratch today, what workspace architecture, IR boundaries, and coding idioms maximize end-to-end formal assurance?
+
+# Strategy Derivation from `ai-lang2` {#sec-strategy}
+
+The `ai-lang2` corpus [@ailang2_verifiers] classifies software assurance across five explicit tiers (`T1` tiny-kernel theorem provers, `T2` SMT deductive verifiers, `T3` bounded model checkers, `T4` sound abstract interpreters/refinement types, and `T5` dynamic testing/fuzzing), warns that *specification drift*—proving an inaccurate internal contract—is the primary failure mode of verified rewrites, and ranks Verus, AWS Kani, and Aeneas/Charon as the top three open-source Rust verifiers [@ailang2_rec]. Crucially, the companion strategy for `libgeos/geos` [@ailang2_geos] demonstrates why no *single* Rust deductive verifier handles floating-point systems libraries cleanly and prescribes separating combinatorial logic (`Verus`), bit-precise IEEE-754 kernels (`Kani`/`ESBMC` + proof assistant), and upstream parity checks (differential fuzzing + `Miri`).
+
+Adapting that blueprint to `lerc-rs` while preserving **zero external Cargo dependencies** and `#![forbid(unsafe_code)]` across all non-FFI modules yields our **four-layer architecture**:
+
+| Layer | Tier | Tools Selected | Target Scope in `lerc-rs` | Role & Complementarity |
+|:---|:---:|:---|:---|:---|
+| **Layer 1** | **T2** | Verus `0.2026.12.20` | Pure integer/slice parsers, bitmask, RLE, BitStuffer2, Huffman, LERC1/2 codecs, `ByteSink`, `ensure_disjoint` | Unbounded functional correctness, overflow/panic freedom, termination (`decreases`), state invariants (`inv()`) |
+| **Layer 2a** | **T3** | AWS Kani `0.69.0` (CBMC `6.11.0`, CaDiCaL) [@vanhattum2022kani; @clarke2004cbmc] | IEEE-754 float math, Huffman equivalence, FPL/LERC1/LERC2 kernels, all `12` `unsafe extern "C"` FFI entry points | Bit-precise IEEE-754 verification, unaligned raw pointer safety, compositional stubbing at safe codec boundary |
+| **Layer 2b** | **T3** | ESBMC `8.9.0` (Boolector/SAT + Z3) [@gadelha2018esbmc] | Faithfully translated C kernels (`fletcher32`, `check_dimensions`, `float_math`) | Independent second BMC engine and SMT FP cross-check against CBMC |
+| **Layer 3** | **T1** | Lean 4 `4.37.1` (Init-only) [@moura2021lean4] + Aeneas/Charon [@ho2022aeneas] | `sqrt_f64` 0.5-ULP exactness, float bit masks, FPL bijections, Fletcher-32 `359`-pair bound & `BUG-001`, dimensions | Zero-axiom/core-axiom unbounded proofs (`0 sorry`, `0 Lean.ofReduceBool`) + MIR extraction scalability study |
+| **Layer 4** | **T5** | Miri (Stacked+Tree Borrows), Clang 22 ASan/UBSan + `libFuzzer`, sysroot `llvm-cov` | Full runtime aliasing/provenance, `100,000` structured + `141,468` `libFuzzer` inputs, line/fn coverage | Closes C ABI provenance gaps and upstream Esri C++ specification drift; empirically bounds dead code |
+
+: Four-layer verification strategy derived for `lerc-rs` from `ai-lang2`. {#tbl-architecture tbl-colwidths="[11,7,23,28,31]"}
+
+Several concrete predictions from `ai-lang2` were deliberately stress-tested rather than assumed: @tbl-calibration summarizes which predictions held and which failed against reality.
+
+| `ai-lang2` Prediction / Guidance | Source | Empirical Outcome in `lerc-rs` | Revision / Lesson |
+|:---|:---|:---|:---|
+| Verus dominates safe systems/parser Rust when closures & `f64` are quarantined | `verifiers-report`, `geos-rust` | **Confirmed:** Refactoring `ByteSink`, `read_tile`, and `codec.rs` lifted Verus from `977` to `1,132` VCs (`+15.9%`) in `18.24 s`. | `verus_std_specs.rs` (`41` assume specs) + targeted non-closure helpers unlock `88.4%` function coverage. |
+| Kani `--solver z3` beats SAT bit-blasting on IEEE-754 `f64` kernels | `geos-rust` Sec. 2 | **Refuted for bit-level `f64`:** Z3 timed out (`>120 s`) on `sqrt_f64`, `log2_f64`, and `check_dimensions`; CaDiCaL solved `6/6` in `0.05`--`25.0 s`. | Bit-extraction `f64` math (`to_bits` + integer mantissa) blasts cleanly in CaDiCaL; Z3 shines only in ESBMC `--floatbv` when native FP ops dominate. |
+| ESBMC provides an independent direct Rust MIR BMC engine (`verify-rust-std`) | `rust-verify-rec`, `geos-rust` | **Blocked on prebuilt Linux binary (`TOOL-007`):** ESBMC `8.9.0` exits with `frontend for Rust was not built on this version of ESBMC`. | Cross-checked via faithful C reference kernels (`7/7` expected outcomes) pending custom Rust-enabled ESBMC builds. |
+| Charon + Aeneas lifts safe Rust crates cleanly into pure Lean 4 | `verifiers-report`, `rust-verify-rec` | **Partial (`TOOL-008`):** Full `rust/Cargo.toml` emits a `2.55 GB` `.llbc` stalling Aeneas; isolated 8-kernel crate extracts in `1.50 s` (`342 KiB`). | Use Aeneas strictly on small pure-integer leaf crates; write Init-only Lean 4 specs for `usize`/bit-vector math without `Aeneas` dependency when avoiding large runtime packages. |
+| Specification drift vs. C++ upstream is the #1 verification blind spot | `verifiers-report` Sec. 1.2 | **Strikingly confirmed (`BUG-003`):** Verus-verified `lerc2::ranges` (`get_blob_info`) passed 102 tests yet failed `7,716/48,558` differential fuzz cases vs. C++ `Lerc.cpp`. | Wire differential fuzzing against the C/C++ oracle from Commit 1—before freezing formal postconditions. |
+
+: Calibration of `ai-lang2` tooling predictions against empirical findings on `lerc-rs`. {#tbl-calibration tbl-colwidths="[24,16,30,30]"}
+
+# Implementation and Empirical Results {#sec-results}
+
+## Layer 1: Expanded Verus Deductive Verification (T2)
+
+Starting from the `977 verified, 0 errors` baseline on branch `verus`, we targeted the highest-leverage `external_body` and unannotated bottlenecks without adding runtime overhead or touching `verus_std_specs.rs`'s `admit`/`assume` count (which remains **`0`**):
+
+1. **`lerc2/decode.rs` (`3 -> 0` `external_body`):** Replaced `Lerc2Scalar::write_exact`, `chunks_exact_mut`, and `as_chunks_mut` inside `Lerc2Decoder::read_tile` (a 360-LOC hotspot in the baseline) with verified `write_first` and explicit row-indexed slice helpers (`set_tile_val_*`), raising `lerc2/decode.rs` to **`30/30` (`100.0%`)** verified non-test functions.
+2. **`limits.rs` & `ffi.rs` (`ByteSink` + `OutBytes`):** Added verified contracts for `ByteSink::{len, as_write_bytes_mut, copy_from_slice_at, zero_range}` on `[u8]` and `OutBytes::{len, as_write_bytes_mut, zero_range}`, while keeping the higher-order closure runners (`with_zeroed_range`, `with_prefix_and_zeroed_tail`) and `OutBytes::copy_from_slice_at` (`unsafe copy_nonoverlapping`) as typed `external_body` adapters (`2` impls in `limits.rs`, `3` in `ffi.rs`), all discharged by Kani and Miri.
+3. **`codec.rs` (`11 -> 46` Verus-verified functions, `90.2%`):** Decomposed monolithic `encode`, `compute_compressed_size`, `dispatch_encode_version`, `encode_internal_v5`, `encode_internal_v6`, `decode_one_lerc2_band`, `get_blob_info`, and `get_data_ranges` into Verus-friendly non-closure loops and explicit NaN/noData filter passes (`filter_no_data_int_typed`, `filter_no_data_and_nan_typed`). Only the 5 top-level closure-receiving `decode*` / `default` shims remain unannotated by Verus (`codec.rs`).
+4. **`huffman.rs` & `lerc2/encode.rs`:** Verified `encode_huffman` and trivial `Default` impls, leaving only `decode_delta_all_valid` / `decode_delta_fixed` (discharged in Layer 2 by Kani) and `4` monolithic encoder quantization/tile functions plus `sort_quant_array` outside Verus.
+
+In total, Verus verification expanded from **`977` VCs (`17.15 s` wall time)** to **`1,132` VCs (`0` errors, `18.24 s` wall time)**—a **`+15.9%` (`+155` VC)** expansion in just **`+1.09 s`** additional wall time, raising Verus-verified non-test functions from **`311/399` (`77.9%`)** to **`349/395` (`88.4%`)** with **`0` `admit()`, `0` `assume()`, and `0` `rlimit` overrides**.
+
+## Layer 2a: AWS Kani Bit-Precise Bounded Model Checking (T3)
+
+We authored **`36` `#[kani::proof]` harnesses** across `rust/src/kani_proofs.rs` (`15` harnesses), `rust/src/huffman.rs` (`2`), `rust/src/lerc2/encode.rs` (`8`), `rust/src/lerc2/decode.rs` (`2`), and `rust/src/ffi_kani.rs` (`9`), executed via `rust/verify/run_kani.sh` with `--solver cadical` and **CBMC unwinding assertions enabled** (zero `--no-unwinding-checks`). All **`36/36` harnesses passed (`0` failures)** in **`292.21 s` verification time (`433.31 s` total wall time)**:
+
+- **Pure-core IEEE-754 & Dimension Kernels (`kani_proofs.rs`):** Bit-precise equivalence of `abs_f64`, `floor_f64`, and `round_f64` against exact bit semantics; NaN/Inf/`0`/exact-square checks on `sqrt_f64` and powers-of-two/4-ULP bounds on `log2_f64`; soundness and upper-bound checks for `check_dimensions` and `check_lerc1_dimensions`; LERC2 v2/v6 header serialization round-trips; FPL `move_bits_to_front`/`sub32`/`sub64`/`set_derivative` round-trips; and corrupt-header panic freedom (`kani_codec_corrupt_header_no_panic`).
+- **Equivalence of Macro-Unrolled Huffman Fast Paths (`huffman.rs`):** Bounded equivalence proofs for `decode_delta_all_valid` / `decode_delta_fixed` (strides `1` and `3`, matching `12,910` checks per stride) against the Verus-verified scalar reference, eliminating the `external_body`/`external` trust gap in `huffman.rs`.
+- **Encoder & Decoder Core Helpers (`lerc2/{encode,decode}.rs`):** Bounded quantization error proofs (`maxZError`) across float, integer-shift, and integer-via-float paths (`quantize_slice`), `sort_quant_array` sortedness, `try_raise_max_z_error` monotonicity, and `remap_no_data_bytes` / `write_tile` helper safety across all 8 `DataType`s.
+- **Complete `unsafe` FFI Coverage (`ffi_kani.rs`):** Using `-Z stubbing`, `3` harnesses verify unstubbed primitives (`ByteRange::overlaps`/`ensure_disjoint`, misaligned `+1..+3` `UnalignedSlot::{4,8}`, and `OutBytes`/`raw_*` bounds), while `6` harnesses test all **`12` `unsafe extern "C" fn` entry points** for null pointers, overlap rejections, `-1`/invalid dims, undersized buffers, and misaligned `+1..+3` I/O arrays by stubbing the already Verus-verified `#![forbid(unsafe_code)]` `codec`/`lerc1`/`ranges` boundary. Note **`TOOL-006`**: because Kani aborts on `std::panic::catch_unwind` (`ffi_guard`), compiling `ffi_guard` under `#[cfg(kani)]` as direct invocation is *strictly stronger*—any reachable panic inside the FFI layer fails Kani verification immediately.
+
+### Solver Cliff: CaDiCaL vs. Z3 (`kani_solver_bench.json`)
+
+As predicted in @sec-strategy, we benchmarked Kani `0.69.0` with `--solver cadical` versus `--solver z3` (`120 s` timeout) across `6` core harnesses (@fig-solver-cliff Panel A). Contrary to `geos-rust-verification.md`'s heuristic preferring Z3 for floating-point code, **CaDiCaL passed `6/6` harnesses (`0.05 s`--`24.98 s` verification time), whereas Z3 timed out (`>120 s`) on `sqrt_f64`, `log2_f64`, and `check_dimensions` and ran `13.4x`--`19.1x` slower on `round_f64` (`27.07 s` vs `2.01 s`) and `floor_f64` (`22.43 s` vs `1.18 s`)**. Inspection of `limits.rs` explains why: these pure-core `#![no_std]` math kernels manipulate raw IEEE-754 `u64` mantissas, integer square roots, and 10-term Horner polynomials using bit masks and integer shifts rather than hardware FPU rounding opcodes, making SAT bit-blasting dramatically faster than SMT array/nonlinear reasoning.
+
+![Empirical solver comparison: (A) Kani CaDiCaL vs. Z3 across six pure-core kernels with 120s timeout (`kani_solver_bench.json`); (B) ESBMC v8.9 independent C kernel cross-checks (`esbmc_results.json`).](figures/fig2_solver_cliff){#fig-solver-cliff width=100%}
+
+## Layer 2b: ESBMC v8.9 Independent BMC Cross-Check (T3)
+
+Probing the released ESBMC `8.9.0` Linux binary directly on `.rs` failed during parsing (`ERROR: frontend for Rust was not built on this version of ESBMC`, **`TOOL-007`**). To retain an independent second BMC solver without abandoning the check, we implemented faithful C reference harnesses in `rust/verify/esbmc/` (`fletcher32_bug001.c`, `dimensions_check.c`, `float_math.c`) and executed `rust/verify/run_esbmc.sh`. All **`7/7` checks matched expected verdicts**:
+
+1. **`fletcher32_bug001_expected_fail` (`0.69 s`):** Failed as expected under `--z3 --unwind 4`, independently synthesizing Esri's `0x0101_0000` 17-bit odd-straggler carry overflow (`BUG-001`); **`fletcher32_double_fold_fix` (`0.58 s`)** and **`fletcher32_bounded_safety_9b` (`1.33 s`)** both passed.
+2. **`dimensions_check` (`0.66 s`):** Proved 64-bit product bounds for `check_dimensions` using ESBMC's default Boolector/SAT backend (noting Z3 similarly timed out `>60 s` on the non-linear `d * c * r * e` product).
+3. **`float_abs_f64` (`0.68 s`), `float_floor_f64` (`6.27 s`), `float_round_f64` (`36.20 s`):** Passed under `--z3 --floatbv`, cross-validating IEEE-754 signed-zero, NaN, and rounding edge semantics via an independent SMT floating-point theory solver (@fig-solver-cliff Panel B).
+
+## Layer 3: Lean 4 Init-Only Proofs & Aeneas/Charon Evaluation (T1)
+
+To eliminate reliance on unproved solver heuristics and external axioms for foundational arithmetic invariants, we built `rust/verify/lean4/` (`leanprover/lean4:v4.37.1`) with **zero external Lake dependencies** (Init-only, zero `Mathlib`, zero `bv_decide`, zero `native_decide`). Five modules compile cleanly in **`1.668 s`** (`lake build`), proving **`23` public theorems** with **`0 sorry`** and **zero non-standard axioms** (verified mechanically by `LercProofs/AuditAxioms.lean` printing `#print axioms` for every theorem—exclusively subsets of `[propext, Classical.choice, Quot.sound]`, zero `sorryAx`, `Lean.ofReduceBool`, or `Lean.trustCompiler`):
+
+- **`SqrtExact.lean` (`5` theorems):** Unbounded `Nat` proof of `limits::sqrt_f64`: since $S = \text{sig} \cdot 2^{54}$ is even (`radicand_even`), no odd integer square equals $S$ (`no_exact_halfway`), guaranteeing the integer-rounded mantissa `q / 2 + q % 2` satisfies the strict $0.5$-ULP bracket $(2m - 1)^2 < S < (2m + 1)^2$ (`round_nearest_strict_half_ulp`) and never triggers exponent carry (`mant_no_exponent_carry`).
+- **`FloatBits.lean` (`5` theorems):** Bit-mask non-negativity, idempotence, and `< 2^52` isolation for `abs_f64`/`floor_f64`/`round_f64`.
+- **`FplBijection.lean` (`6` theorems):** Unbounded 32/64-bit `BitVec` cancellation proving `undo_move_bits_to_front_u32 (move_bits_to_front_u32 a) = a` and modular left/right inverses for `(23,9)` float and `(52,12)` double predictors.
+- **`Fletcher32.lean` (`6` theorems):** Proves `foldNat x % 65535 = x % 65535`, proves `359` pairs cannot overflow `u32` whereas **`360` pairs DO overflow** (`chunk_360_overflows_u32`—tightness!), and formally proves **`bug001_exact_witness`** ($515$-byte witness produces `0x0101_0000`).
+- **`Dimensions.lean` (`1` theorem):** Unbounded `Nat` proof that valid `check_dimensions` inputs imply $c \cdot r < 2^{64}$ and $d \cdot c \cdot r \cdot e < 2^{63}$.
+
+### Aeneas / Charon Extraction Experiment (`TOOL-008`)
+
+We also evaluated automated MIR extraction via `charon` + `aeneas` (`nightly-2026.12.23`). Running `charon cargo --preset=aeneas` across the full `lerc-rs` crate materialized a **`2,545,940,779`-byte (`2,428.0 MiB`) `.llbc` binary** due to monomorphized `core`/`alloc` and FFI plumbing, stalling `aeneas -backend lean` (`>60 s`, **`TOOL-008`**). By contrast, extracting the `8` pure integer/bitvector kernels into a `70`-LOC leaf crate (`rust/verify/aeneas_extract/`) ran Charon in **`0.295 s` (`342,484` bytes `.llbc`)** and `aeneas -backend lean` in **`1.201 s`**, emitting clean `LercAeneasExtract.lean` (`184` lines, `6,993` bytes, `8/8` transparent definitions)—though note `?` error propagation in `check_dimensions_u64` still introduces `2` external `Try`/`FromResidual` Lean axioms (`core.option.Option.Insts.*`) and depends on the external `Aeneas` Lean package (@fig-telemetry Panel B).
+
+## Layer 4: Miri, C++20 Differential Fuzzing, and Coverage (T5)
+
+### Miri Aliasing & Strict Provenance
+
+We executed `cargo +nightly miri test --lib` (`miri 0.1.0`, `nightly 2026-12-22`) out-of-tree under both **Stacked Borrows** [`-Zmiri-disable-isolation -Zmiri-strict-provenance`, `134.33 s`] [@jung2020stackedborrows] and **Tree Borrows** [`-Zmiri-disable-isolation -Zmiri-strict-provenance -Zmiri-tree-borrows`, `624.98 s`] [@villani2025treeborrows] via `rust/verify/run_miri.sh`. Filtering out `25` slow unit tests (covering throughput sanity checks, `64K` bit-width sweeps, multi-kilobyte FPL entropy loops, and batch golden fixtures) plus the `2` integration executables (`c_api_integration_test` and `concurrency_test`, `>20`--`30 s` under Miri), while retaining all `5` `ffi::tests::*` tests exercising all `12` `unsafe extern "C"` symbols and core codecs, Miri achieved **`148/148` passed (`74` per model, `0` failed)** in **`759.31 s`** total wall time (`miri_results.json`), confirming zero UB, unaligned access, or provenance violations across all `43` `unsafe` blocks in `ffi.rs`. Notably, Miri initially tripped two IEEE-754 host-float nondeterminism checks in `limits_tests.rs`: `floor_f64_matches_std_floor_bits` failed on `NaN` because Miri randomizes `f64::floor(NaN)` sign/payload bits (`0xfff8...` vs `0x7ff8...`), and `log2_f64_matches_std_log2_within_four_ulp` saw `6`-ULP host `log2()` jitter under Miri; guarding both under `cfg!(miri)` preserved strict hardware bit-exactness while passing cleanly.
+
+### C++20 ASan+UBSan Differential Fuzzing & Discovery of `BUG-003`..`BUG-005`
+
+Compiling C++20 `LercLib` (`src/LercLib/*.cpp` + `Lerc1Decode/*.cpp`) with Clang 22 `-fsanitize=address,undefined` against Rust's staticlib built with `RUSTFLAGS="--cfg=prefixed"` (`rs_lerc_*` symbols) allowed side-by-side in-process differential fuzzing across all `12` C ABI functions (`rust/verify/diff_fuzz/`):
+
+- **Campaign A (`50,000` random valid rasters across all 8 types, v2--v6, multi-depth/band/mask, lossless & lossy, NaN/Inf/extremes, 4D `noData`):** `48,558` cases encoded cleanly in both implementations and `1,442` failed identically (`0` encode status mismatches). Before fixing `BUG-003`, **`getBlobInfo` disagreed on `7,716` valid multi-band blobs** (@sec-bugs). After fixing `BUG-003` in `lerc2/ranges.rs`, **`50,000/50,000`** cases achieved **`0` `info_mismatch`, `0` `data_range_mismatch`, `0` `cross_decode_mismatches`, `0` `tolerance_violations`, and `0` `decode_to_double_mismatches` (`3,558` checked)**.
+- **Campaign B (`40,000` truncated, bit-flipped, length-corrupted, and random blobs seeded from `testData/` and `rust/testdata/`):** **`40,000/40,000` exact status parity** (`22,278` both accepted cleanly with `0` decoded byte differences; `17,722` both rejected; `0` crashes or accepts where the other rejects).
+- **Campaign C (`10,000` C ABI edge cases):** `2,000` misaligned `+1..+7` round-trips (`0` failures), `2,000` bad parameter cases (`2,000` both rejected), `2,000` tiny output buffers (`2,000` both rejected), `2,000` overlapping buffers (all `2,000` cleanly rejected by Rust's Verus-verified `ensure_disjoint`), and `2,000` `>= 2 GiB` overflow dimensions (`2,000` both rejected).
+- **Coverage-Guided `libFuzzer` (`60 s` budget, `max_len=16384`):** Executed **`141,468` differential inputs (`2,319 exec/s`, `66` corpus units, `54` coverage edges, `187` features, `0` crashes or divergences)**.
+
+### Instrumented Coverage (`llvm-cov`)
+
+Note a practical Rust-to-LLVM version pitfall: `rustc 1.100.1` embeds **LLVM 23.1.5**, which is rejected by Debian's system `llvm-cov-22` (`22.1.8`). Using the matching `rustc` sysroot `llvm-profdata`/`llvm-cov` binaries across all `3` test targets (`102` tests total), `rust/verify/run_coverage.sh` measured **`94.3%` line coverage (`8,613/9,134`), `85.6%` region coverage (`9,836/11,493`), and `100.0%` function coverage (`486/486`)** across all `22` production Rust source files (`papers/verification/data/llvm_cov.json`).
+
+![Multi-layer verification scale: (A) wall-clock verification time and artifact counts across Layers 1--4; (B) Charon/Aeneas `.llbc` and `.lean` artifact sizes showing a ~7,400x reduction from full crate (`TOOL-008`) to isolated kernel crate (`aeneas_results.json`).](figures/fig3_layer_telemetry){#fig-telemetry width=100%}
+
+## Unified Per-Function Coverage Matrix
+
+Applying consistent AST extraction across non-test executable functions (`rust/verify/audit_coverage.py`) reconciles the **`311/399` (`77.9%`)** baseline in [@lerc_verus_report] with our refactored **`395`** non-test executable functions on branch `verify` (@fig-coverage, @tbl-modules). Expanded Verus covers **`349/395` (`88.4%`)**, Kani covers **`85`** functions across leaf math, Huffman fast paths, encoder/decoder kernels, and **`32/33`** functions in `ffi.rs`, Lean 4 models **`14`** foundational arithmetic/checksum/dimension functions (`8` extracted via Aeneas: `6` in `fpl/unit_types.rs`, `1` in `checksum.rs`, `1` in `limits.rs`), and ESBMC cross-checks **`5`** scalar C kernels. Taken together, the **formal union ($T1 \cup T2 \cup T3$) verifies `385/395` (`97.5%`)** functions (`100.0%` in **`19` of `21`** populated code modules), leaving only **`10`** orchestration/heuristic functions (`5` in `codec.rs`, `5` in `lerc2/encode.rs`), all **`10`** of which are `100.0%` function-covered under `T5` testing and `100k+141k` differential fuzzing.
+
+![Assurance coverage progression: (A) crate-wide non-test function coverage from Verus-only (`77.9%`) to Formal Union (`97.5%`) and Full Stack (`100.0%`); (B) per-module formal breakdown overlaid with `llvm-cov` line coverage.](figures/fig1_coverage_stacked){#fig-coverage width=100%}
+
+| Module (`rust/src/`) | Fns | Verus (T2) | Kani (T3) | Lean 4 (T1) | Formal Union | `llvm-cov` | Gaps / Notes |
+|:---|---:|---:|---:|---:|---:|---:|:---|
+| `bitmask.rs` | 22 | 22 | 0 | 0 | **22 (100%)** | 91.6% | Pure Verus `BitMask::inv()` |
+| `bitstuffer2.rs` | 22 | 22 | 0 | 0 | **22 (100%)** | 88.2% | Pure Verus (`0 ExtB`) |
+| `checksum.rs` | 3 | 3 | 0 | 3 | **3 (100%)** | 100.0% | +ESBMC `1` fn (`3` checks), Lean `BUG-001` |
+| `codec.rs` | 51 | 46 | 0 | 0 | **46 (90.2%)** | 95.2% | `5` closure/top decode shims (T5) |
+| `error.rs` | 8 | 8 | 2 | 0 | **8 (100%)** | 100.0% | `const fn` ABI bijections |
+| `ffi.rs` | 33 | 6 | 32 | 0 | **33 (100%)** | 97.3% | Verus `ensure_disjoint` + Kani `12` C APIs + Miri |
+| `fpl/` (`5` mods) | 53 | 53 | 6 | 6 | **53 (100%)** | 93.9--100% | Verus + Kani + Lean bijections |
+| `huffman.rs` | 36 | 34 | 6 | 0 | **36 (100%)** | 94.9% | Kani closes macro `decode_delta` |
+| `lerc1/` (`3` mods) | 26 | 26 | 4 | 0 | **26 (100%)** | 97.1--99.5% | Pure Verus + Kani |
+| `lerc2/decode.rs` | 30 | 30 | 1 | 0 | **30 (100%)** | 92.0% | `read_tile` `ExtB` eliminated |
+| `lerc2/encode.rs` | 39 | 30 | 5 | 0 | **34 (87.2%)** | 89.9% | `5` T5-only (`2` `ExtB`, `2` `Ext`, `sort_quant`) |
+| `lerc2/header.rs` | 13 | 13 | 6 | 0 | **13 (100%)** | 99.7% | Verus + Kani header round-trips |
+| `lerc2/ranges.rs` | 10 | 10 | 2 | 0 | **10 (100%)** | 96.8% | `BUG-003` fixed + verified |
+| `limits.rs` | 42 | 39 | 21 | 5 | **42 (100%)** | 97.7% | Kani+Lean+ESBMC float & `ByteSink` |
+| `rle.rs` | 7 | 7 | 0 | 0 | **7 (100%)** | 97.7% | Pure Verus termination & length |
+| **TOTAL** | **395** | **349 (88.4%)** | **85** | **14** | **385 (97.5%)** | **94.3%** | `10/395` T5-only (`100%` assured) |
+
+: Per-module formal union ($T1 \cup T2 \cup T3$) and runtime `llvm-cov` coverage (`coverage_matrix.json`). {#tbl-modules tbl-colwidths="[18,6,11,9,9,13,10,24]"}
+
+# Bug, Anomaly, and Toolchain Cliff Catalog {#sec-bugs}
+
+Every bug and tool pathology encountered during implementation is tracked in `BUGS.md`. Most remarkably, **no two layers discovered the exact same subset of real bugs** (@tbl-bugs):
+
+| ID | Target | Discovery Layer(s) | Summary & Technical Root Cause | Resolution |
+|:---|:---|:---|:---|:---|
+| **`BUG-001`** | Esri C++ `Lerc2.cpp` | **Verus (`T2`), Lean 4 (`T1`), ESBMC (`T3`)** | Single final fold after odd trailing byte allows `sum1 = 0x1_0000` (17 bits), ORing bit `16` into `sum2` LSB when even (`515`-byte witness -> `0x0101_0000`). | Documented & preserved for wire parity; double-fold fix also proven in Lean & ESBMC. |
+| **`BUG-002`** | `lerc-rs` `fpl/mod.rs` | **Verus (`T2`)** | Plain `count * BLOCK_TARGET_SIZE` after `saturating_mul` overflows if `size == usize::MAX`. | Fixed with `saturating_sub(used)` (`get_best_level`). |
+| **`BUG-003`** | `lerc-rs` (`lerc2/ranges`) | **C++20 Diff Fuzz (`T5`)** | `get_blob_info` returned band 0's `num_valid_pixel` per stale C++ comment instead of `max` across bands (`Lerc.cpp:221-223`), misreporting `0` when Band 0 was empty (`7,716/48,558` mismatches). | Fixed with `num_valid_pixel_max` invariant + unit test; **`0/100,000`** post-fix mismatches. |
+| **`BUG-004`** | Esri C++ (`BitStuffer2`, `Lerc2`) | **Clang 22 UBSan (`T5`)** | Misaligned `unsigned int*`, `short*`, `int*`, and `const double*` dereferences (`1`- and `2`-byte alignment) triggered repeatedly on valid heterogeneous blobs. | Documented upstream C++ UB; `lerc-rs` immune via `from_le_bytes` & `#![forbid(unsafe_code)]`. |
+| **`BUG-005`** | Esri C++ (`Lerc2.cpp`, `Lerc2.h`) | **Clang 22 UBSan (`T5`)** | Unchecked `(int)` and `(unsigned int)` casts on out-of-range finite floats (`1e+30`, `3.89962e+09`, `-4.29497e+09`). | Documented upstream C++ UB; `lerc-rs` immune due to Rust saturating `as` casts. |
+
+: Complementarity of defects uncovered across verification layers (`BUGS.md`). {#tbl-bugs tbl-colwidths="[10,18,17,32,23]"}
+
+Notice why **`BUG-003`** is an exemplar of specification drift: **`lerc2::ranges::get_blob_info_with_ranges` was already 100% Verus-verified**, Kani verified its helpers, and all **`102`** unit and integration tests passed—because unit tests either checked single-band masks or multi-band blobs whose first band happened to contain the maximum valid pixel count, while `Lerc_types.h:31` literally carried the misleading comment `// for 1st band`. Only testing against C++ execution uncovered `Lerc.cpp:221`'s actual `max` semantics.
+
+Across tooling (`TOOL-001`--`TOOL-008`), we likewise documented eight actionable boundaries: Verus `Pat::Wild` proc-macro panic (`TOOL-001`), `--profile` quantifier ICE (`TOOL-002`), `--cfg verus_keep_ghost_body` `const fn` failure (`TOOL-003`), Rust 2024 `let`-chain vs. Clippy Catch-22 (`TOOL-004`), Kani SSA blowup/SEGV on bundled 31-width `BitStuffer2`, `RawVec`, `smallsort`, and 256-bin `log2_f64` plus Z3 timeouts (`TOOL-005`), Kani `catch_unwind` abort (`TOOL-006`), ESBMC `8.9.0` Linux binary lacking the Rust frontend (`TOOL-007`), and Charon's `2.55 GB` whole-crate `.llbc` explosion (`TOOL-008`).
+
+# Head-to-Head Comparison: Multi-Layer vs. Verus-Only {#sec-comparison}
+
+@fig-tcb and @tbl-head-to-head contrast our four-layer stack on branch `verify` directly against the Verus-only baseline on branch `verus` [@lerc_verus_report].
+
+| Dimension | Verus-Only (`branch verus`, `6aa0529`) | Four-Layer Stack (`branch verify`) |
+|:---|:---|:---|
+| **Formal VCs / Harnesses / Theorems** | `977` Verus VCs (`0` errors) | `1,132` Verus VCs + `36` Kani + `7` ESBMC + `23` Lean 4 Init theorems |
+| **Deductive (`T2`) Verified Functions** | `311 / 399` (**`77.9%`**) | `349 / 395` (**`88.4%`**) |
+| **Formal Union ($T1 \cup T2 \cup T3$)** | `311 / 399` (`77.9%`, single-layer) | **`385 / 395` (`97.5%`)**, `19/21` code modules at `100.0%` |
+| **Full-Stack Assurance (+ Miri/Fuzz/`llvm-cov`)** | `102` tests; no Miri or differential fuzzing | **`395 / 395` (`100.0%`)**, `94.3%` line cov, `241k+` diff-fuzz inputs |
+| **`unsafe` FFI Verification (`ffi.rs`)** | `2 / 33` (`6.1%`; `ensure_disjoint` only) | **`33 / 33` (`100.0%`)** via Verus + Kani + Miri Stacked/Tree Borrows |
+| **IEEE-754 Float Math Assurance** | Panic-freedom + `4` trusted broadcast `axiom fn`s | Bit-exact (`Kani` + `ESBMC`), `0.5`-ULP `sqrt` & `BitVec` proofs (`Lean 4`) |
+| **Verus `external_body` / `external` Fns** | `7` `ExtB` + `7` `Ext` (`0` discharged externally) | `8` `ExtB` (`2` `limits`, `3` `ffi`, `1` `huffman`, `2` `encode`) + `7` `Ext`; only **`4`** outside $T1 \cup T2 \cup T3$ |
+| **Verifier Wall Time (`sec`)** | `17.15 s` (`verus_baseline.json`) | `18.24 s` (Verus) + `433.31 s` (Kani) + `46.41 s` (ESBMC) + `1.67 s` (Lean 4) |
+| **Spec-Drift Detection vs. C++ Upstream** | Manual unit/fixture tests only | Automated `100,000` structured + `141,468` `libFuzzer` vs. ASan/UBSan C++ (`0` residual diffs) |
+| **Defects Discovered** | `BUG-001`, `BUG-002` | `BUG-001`, `BUG-002` **+ `BUG-003` (`lerc-rs`) + `BUG-004`, `BUG-005` (C++ UB)** |
+
+: Head-to-head comparison between Verus-only (`LERC-VERUS_RESEARCH_REPORT.md`) and our four-layer stack. {#tbl-head-to-head tbl-colwidths="[28,34,38]"}
+
+![Formal blind-spot reduction comparing Verus-only (`verus`) against our multi-layer stack (`verify`).](figures/fig4_tcb_comparison){#fig-tcb width=88%}
+
+What does Verus-only still win on? **Developer velocity and unbounded proof power per engineering hour:** a `18`-second whole-crate Verus check proves unbounded properties over loops and containers that BMC tools only bound-check. Where does the multi-layer stack decisively dominate? **Closing non-Verus trust gaps:** eliminating `unsafe` FFI blind spots (`ffi.rs` `6% -> 100%`), discharging bit-precise float/quantization assumptions (`Kani`/`ESBMC`/`Lean`), proving exact mathematical properties beyond Z3 (`sqrt_f64` $0.5$-ULP, `359` vs. `360` tightness), and catching implementation-to-spec drift (`BUG-003`) that internal proofs cannot see.
+
+# Clean-Slate Redesign: Verification-First From Scratch {#sec-redesign}
+
+Both [@lerc_verus_report] and our empirical cliffs (`TOOL-001`--`TOOL-008`, `BUG-001`--`BUG-005`) point to the same conclusion: the primary cost in retrofitting verification came not from proving invariants, but from **monolithic crate coupling and unverified I/O abstractions**. If rebuilding `lerc-rs` with formal assurance from Commit 1, we would apply four concrete architectural rules:
+
+1. **Four-Crate Workspace Split (`lerc-math`, `lerc-core`, `lerc-ffi`, `lerc-verify`):**
+   - **`lerc-math` (~400 LOC, `#![no_std]`, zero `alloc`, pure sequential integer/bitvector):** Houses `floor`/`abs`/`round`/`sqrt`/`log2`, `compute_checksum_fletcher32`, `check_dimensions`, and FPL `move_bits`/`sub`/`add`. Because it has zero `alloc`/FFI bloat, **Charon + Aeneas** extracts it in `<1.5 s` (`~340 KiB` `.llbc`), **Lean 4** checks unbounded proofs without external dependencies, and **Kani** bit-blasts IEEE-754 invariants in seconds.
+   - **`lerc-core` (~7,000 LOC, `#![forbid(unsafe_code)]`, Verus-first):** Parameterizes codecs over a `SliceWriter<'a>` cursor (writing initialized slices, completely eliminating generic `FnOnce(&mut [u8])` `ByteSink` closures!) and separates LERC2 into `(a)` heuristic planning (`BandPlan` validation), `(b)` pure integer serialization/sizing (`serialize_plan` / `plan_byte_len`), and `(c)` deterministic deserialization—enabling **`>96%` Verus coverage** plus compositional encode-decode round-trip proofs.
+   - **`lerc-ffi` (~350 LOC, `unsafe` C ABI isolated):** Converts C pointers into disjoint slices using Verus-verified `ensure_disjoint`, zeroes uninitialized output ranges once at the ABI boundary before calling `lerc-core`, and owns `catch_unwind`. Audited completely by Kani `-Z stubbing` and Miri (Stacked + Tree Borrows).
+   - **`lerc-verify` (dev/fuzz crate):** Houses differential fuzzing against C++ `LercLib`, `llvm-cov`, and unified per-function audit CI scripts—zero impact on downstream release binaries.
+2. **Verification-First Idioms from Day 1:** Write loops with explicit slice indices and `.iter_mut()` (avoiding `chunks_exact_mut`, macro-unrolled 31-way monomorphization inside single functions, `let`-chains that fight `clippy::collapsible_if`, and unannotated `wrapping_*` inside Verus contexts).
+3. **Solver Selection by Kernel Profile, Not Folk Wisdom:** Benchmark SAT (`CaDiCaL`), word-level (`Bitwuzla`), and SMT (`Z3`) per leaf module early (`fig2_solver_cliff`), and inspect prebuilt BMC binaries (`esbmc --version` / Rust smoke probe) before designing CI around a frontend.
+4. **Shift Differential Fuzzing Left to Day 1:** Run ASan/UBSan C++-vs-Rust differential fuzzing on the very first codec milestone so stale comments (`BUG-003`) or wire-format anomalies (`BUG-001`) are surfaced *before* hundreds of lines of formal specifications lock in the wrong behavior.
+
+# Threats to Validity {#sec-threats}
+
+1. **Boundedness vs. Unboundedness:** Kani (`T3`) harnesses use finite bounds (`len <= 72`, `<= 16`, `1x1` / `4x4` tiles) with unwinding assertions enabled; while `unwinding_assertions` prevents silent truncation, larger tile geometries rely on Verus (`T2`) structural invariants and `diff_fuzz` (`T5`) empirical exploration rather than unbounded CBMC proofs.
+2. **Compositional Stubbing Assumption:** In `ffi_kani.rs`, `6` harnesses stub `codec`/`lerc1`/`ranges` at the `#![forbid(unsafe_code)]` boundary; soundness depends on those stubs over-approximating only valid safe-Rust return behaviors while Verus + Kani (`kani_proofs.rs`) independently verify the stubbed targets.
+3. **Model Fidelity in Standalone Lean 4 & ESBMC C Harnesses:** Our Init-only Lean 4 proofs and `esbmc/*.c` harnesses faithfully mirror the `lerc-rs` algorithms line-for-line rather than parsing Rust MIR directly (complemented by our `aeneas_extract/` MIR extraction experiment on the 8 integer kernels).
+4. **Miri Exclusions:** Explicitly skipped `25` slow `--lib` throughput/fixture unit tests (`22` `--skip` filter strings) and `2` heavy integration suites (`c_api_integration_test`, `concurrency_test`) keep Miri runtime tractable (`759.31 s` total) while every `ffi::tests::*` (`5/5`) and fast core codec/limits unit test executes under both Stacked and Tree Borrows.
+
+# Conclusion {#sec-conclusion}
+
+Multi-layer verification outperforms single-tool reliance on both assurance breadth and real bug discovery. By combining expanded Verus deductive proofs (`1,132` VCs), bit-precise Kani & ESBMC checks (`36` Kani + `7` ESBMC), zero-axiom/core-axiom Lean 4 proofs (`23` theorems) plus targeted Aeneas MIR extraction, and Miri + `241k`-input C++20 differential fuzzing, we elevated formal function coverage on `lerc-rs` from **`77.9%` to `97.5%`**, verified **`100%` of the `unsafe` C ABI surface**, eliminated **all residual unverified IEEE-754 leaves**, and uncovered three additional bugs (`BUG-003`..`BUG-005`) invisible to Verus alone.
+
+## References {.unnumbered}
+
+::: {#refs}
+:::

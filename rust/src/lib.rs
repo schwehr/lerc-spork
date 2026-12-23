@@ -16,7 +16,7 @@
 
 #![deny(unsafe_code)]
 #![cfg_attr(
-    not(test),
+    not(any(test, kani)),
     deny(
         clippy::unwrap_used,
         clippy::expect_used,
@@ -28,6 +28,13 @@
 )]
 
 extern crate alloc;
+
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::*;
+
+#[cfg(verus_keep_ghost)]
+pub(crate) mod verus_std_specs;
 
 pub mod bitmask;
 pub mod bitstuffer2;
@@ -45,6 +52,9 @@ pub mod rle;
 #[cfg(test)]
 #[path = "test_util_tests.rs"]
 pub(crate) mod test_util;
+
+#[cfg(kani)]
+mod kani_proofs;
 
 /// Prefixes exported C ABI symbols with `rs_` when compiled under `--cfg=prefixed`.
 #[cfg(prefixed)]

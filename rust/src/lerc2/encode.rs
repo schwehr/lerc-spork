@@ -18,6 +18,8 @@
 
 use alloc::vec::Vec;
 use core::mem::size_of;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 use crate::bitmask::BitMask;
 use crate::bitstuffer2;
@@ -35,10 +37,14 @@ use crate::limits::{
 };
 use crate::rle;
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 const DEFAULT_MICRO_BLOCK_SIZE: i32 = 8;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 const BIT_PLANE_MIN_CNT: u64 = 5000;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 const MAX_CACHED_TILES_BYTES: usize = 64 * 1024 * 1024;
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 enum BlockEncodeMode {
     RawBinary = 0,
@@ -46,11 +52,16 @@ enum BlockEncodeMode {
     BitStuffLut = 2,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 trait Lerc2EncScalar: Copy + Default + PartialOrd + 'static {
     const ZERO: Self;
     const IS_INT: bool;
     fn read_first(src: &[u8]) -> LercResult<Self>;
     fn read_exact(src: &[u8]) -> Self;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        ensures
+            final(out)@.len() >= old(out)@.len(),
+    ))]
     fn append_le(self, out: &mut Vec<u8>);
     fn to_f64(self) -> f64;
     fn to_i64(self) -> i64;
@@ -58,6 +69,7 @@ trait Lerc2EncScalar: Copy + Default + PartialOrd + 'static {
 
 macro_rules! impl_enc_scalar_int {
     ($ty:ty, $n:expr) => {
+        #[cfg_attr(verus_keep_ghost, verus_verify)]
         impl Lerc2EncScalar for $ty {
             const ZERO: Self = 0;
             const IS_INT: bool = true;
@@ -97,6 +109,7 @@ macro_rules! impl_enc_scalar_int {
 
 macro_rules! impl_enc_scalar_float {
     ($ty:ty, $n:expr) => {
+        #[cfg_attr(verus_keep_ghost, verus_verify)]
         impl Lerc2EncScalar for $ty {
             const ZERO: Self = 0.0;
             const IS_INT: bool = false;
@@ -144,11 +157,14 @@ impl_enc_scalar_float!(f32, 4);
 impl_enc_scalar_float!(f64, 8);
 
 #[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn read_elem<T: Lerc2EncScalar>(buf: &[u8], elem_idx: usize) -> LercResult<T> {
-    T::read_first(buf.get(elem_idx * size_of::<T>()..).ok_or(ErrCode::Failed)?)
+    let off = elem_idx.checked_mul(size_of::<T>()).ok_or(ErrCode::Failed)?;
+    T::read_first(buf.get(off..).ok_or(ErrCode::Failed)?)
 }
 
 #[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn scan_tile_stats<T: Lerc2EncScalar>(vals: &[T]) -> (T, T, usize) {
     let Some((&first, rest)) = vals.split_first() else {
         return (T::ZERO, T::ZERO, 0);
@@ -172,9 +188,11 @@ fn scan_tile_stats<T: Lerc2EncScalar>(vals: &[T]) -> (T, T, usize) {
 }
 
 #[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn read_int_bits_at(data: &[u8], elem_idx: usize, dt: DataType) -> LercResult<u32> {
     let sz = dt.size_bytes();
-    let s = data.get(elem_idx * sz..).ok_or(ErrCode::Failed)?;
+    let off = elem_idx.checked_mul(sz).ok_or(ErrCode::Failed)?;
+    let s = data.get(off..).ok_or(ErrCode::Failed)?;
     Ok(match dt {
         DataType::Char => (*s.first().ok_or(ErrCode::Failed)? as i8 as i32) as u32,
         DataType::UChar => u32::from(*s.first().ok_or(ErrCode::Failed)?),
@@ -194,6 +212,7 @@ fn read_int_bits_at(data: &[u8], elem_idx: usize, dt: DataType) -> LercResult<u3
 ///
 /// Precondition (`spec/lerc_format_spec.md` §1.2): callers encoding float/double arrays must mask
 /// out any `NaN` pixels via the validity `BitMask` prior to invoking [`Lerc2Encoder`].
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug)]
 pub struct Lerc2Encoder {
     micro_block_size: i32,
@@ -214,15 +233,36 @@ pub struct Lerc2Encoder {
     has_cached_tiles: bool,
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    impl Lerc2Encoder {
+        pub closed spec fn inv(&self) -> bool {
+            self.bit_mask.inv()
+        }
+
+        pub closed spec fn spec_header(&self) -> Lerc2HeaderInfo {
+            self.header
+        }
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl Default for Lerc2Encoder {
     fn default() -> Self {
         Self::new()
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl Lerc2Encoder {
     /// Creates a v6 `Lerc2Encoder` with `micro_block_size = 8`.
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret.inv(),
+            ret.spec_header().version == LERC2_CURRENT_VERSION,
+            ret.spec_header().micro_block_size == 8i32,
+    ))]
     pub const fn new() -> Self {
         let mut header = Lerc2HeaderInfo::raw_init();
         header.version = LERC2_CURRENT_VERSION;
@@ -249,13 +289,28 @@ impl Lerc2Encoder {
 
     /// Returns the encoder's current band header metadata.
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            *ret == self.spec_header(),
+    ))]
     pub const fn header(&self) -> &Lerc2HeaderInfo {
         &self.header
     }
 
     /// Targets an older LERC2 wire version (`2..=6`) (`Lerc2::SetEncoderToOldVersion`).
+    #[allow(clippy::manual_range_contains)] // Verus vstd lacks RangeInclusive::contains
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+            ret is Ok ==> (
+                2 <= version && version <= LERC2_CURRENT_VERSION
+                && final(self).spec_header().version == version
+            ),
+    ))]
     pub fn set_encoder_to_old_version(&mut self, version: i32) -> LercResult<()> {
-        if !(2..=LERC2_CURRENT_VERSION).contains(&version) {
+        if version < 2 || version > LERC2_CURRENT_VERSION {
             return Err(ErrCode::WrongParam);
         }
         if version < 4 && self.header.n_depth > 1 {
@@ -269,6 +324,19 @@ impl Lerc2Encoder {
     }
 
     /// Configures dimensions and validity bitmask for the band (`Lerc2::Set`, `Lerc2.cpp:83-112`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+            mask matches Some(m) ==> m.inv(),
+        ensures
+            final(self).inv(),
+            ret is Ok ==> (
+                n_depth > 0 && n_cols > 0 && n_rows > 0
+                && final(self).spec_header().n_depth == n_depth
+                && final(self).spec_header().n_cols == n_cols
+                && final(self).spec_header().n_rows == n_rows
+            ),
+    ))]
     pub fn set(
         &mut self,
         n_depth: i32,
@@ -288,7 +356,9 @@ impl Lerc2Encoder {
         if n_depth > 1 && self.header.version < 4 {
             return Err(ErrCode::Failed);
         }
-        let _ = check_dimensions(n_depth, n_cols, n_rows, 1).map_err(|_| ErrCode::Failed)?;
+        if check_dimensions(n_depth, n_cols, n_rows, 1).is_err() {
+            return Err(ErrCode::Failed);
+        }
         let w = n_cols as usize;
         let h = n_rows as usize;
 
@@ -297,11 +367,24 @@ impl Lerc2Encoder {
                 return Err(ErrCode::Failed);
             }
             let valid = m.count_valid_bits();
-            let valid_i32 = i32::try_from(valid).map_err(|_| ErrCode::Failed)?;
+            let Ok(valid_i32) = i32::try_from(valid) else {
+                return Err(ErrCode::Failed);
+            };
             self.bit_mask = m.try_clone()?;
             self.header.num_valid_pixel = valid_i32;
         } else {
-            let valid_i32 = i32::try_from(w * h).map_err(|_| ErrCode::Failed)?;
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                assert((w as int) * (h as int) == (n_rows as int) * (n_cols as int)) by (nonlinear_arith)
+                    requires
+                        n_cols > 0,
+                        n_rows > 0,
+                        w == n_cols as usize,
+                        h == n_rows as usize;
+            }
+            let Ok(valid_i32) = i32::try_from(w * h) else {
+                return Err(ErrCode::Failed);
+            };
             self.bit_mask = BitMask::try_new_all_valid(w, h)?;
             self.header.num_valid_pixel = valid_i32;
         }
@@ -313,6 +396,13 @@ impl Lerc2Encoder {
     }
 
     /// Configures v6 temporary/original 4D noData values (`Lerc2::SetNoDataValues`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+            ret is Ok <==> old(self).spec_header().version >= 6,
+    ))]
     pub fn set_no_data_values(
         &mut self,
         needs_no_data: bool,
@@ -329,6 +419,13 @@ impl Lerc2Encoder {
     }
 
     /// Sets v6 `nBlobsMore` header field (`Lerc2::SetNumBlobsMoreToCome`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+            ret is Ok <==> old(self).spec_header().version >= 6,
+    ))]
     pub fn set_num_blobs_more_to_come(&mut self, n_blobs_more: i32) -> LercResult<()> {
         if self.header.version < 6 {
             return Err(ErrCode::Failed);
@@ -338,6 +435,13 @@ impl Lerc2Encoder {
     }
 
     /// Sets v6 `bIsInt` header flag (`Lerc2::SetIsAllInt`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+            ret is Ok <==> old(self).spec_header().version >= 6,
+    ))]
     pub fn set_is_all_int(&mut self, is_all_int: bool) -> LercResult<()> {
         if self.header.version < 6 {
             return Err(ErrCode::Failed);
@@ -347,14 +451,15 @@ impl Lerc2Encoder {
     }
 
     /// Overrides depth-1 min/max range bounds (`Lerc2::SetMinMax`, `Lerc2.cpp:154-166`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+    ))]
     pub fn set_min_max(&mut self, n_depth: i32, min_val: f64, max_val: f64) -> LercResult<()> {
         self.clear_min_max();
-        if n_depth != 1
-            || !matches!(
-                min_val.partial_cmp(&max_val),
-                Some(core::cmp::Ordering::Less | core::cmp::Ordering::Equal)
-            )
-        {
+        if n_depth != 1 || min_val > max_val || min_val.is_nan() || max_val.is_nan() {
             return Err(ErrCode::Failed);
         }
         resize_vec_reuse(&mut self.z_min_vec, 1, 0.0)?;
@@ -366,6 +471,12 @@ impl Lerc2Encoder {
     }
 
     /// Clears cached per-depth min/max bounds (`Lerc2::ClearMinMax`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+    ))]
     pub fn clear_min_max(&mut self) {
         self.z_min_vec.clear();
         self.z_max_vec.clear();
@@ -374,6 +485,12 @@ impl Lerc2Encoder {
 
     /// Computes exact encoded band size and caches compression decisions
     /// (`Lerc2::ComputeNumBytesNeededToWrite`, `Lerc2.cpp:180-381`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+    ))]
     pub fn compute_num_bytes_needed_to_write(
         &mut self,
         data_bytes: &[u8],
@@ -385,6 +502,12 @@ impl Lerc2Encoder {
     }
 
     /// Computes exact encoded band size and retains serialized tiled bytes for an immediate [`Self::encode`].
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+    ))]
     pub(crate) fn compute_num_bytes_needed_to_write_for_encode(
         &mut self,
         data_bytes: &[u8],
@@ -395,6 +518,12 @@ impl Lerc2Encoder {
         self.compute_num_bytes_needed_to_write_impl(data_bytes, dt, max_z_error, encode_mask, true)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+    ))]
     fn compute_num_bytes_needed_to_write_impl(
         &mut self,
         data_bytes: &[u8],
@@ -416,13 +545,14 @@ impl Lerc2Encoder {
         }
 
         let elem_size = dt.size_bytes();
-        let num_elems = check_dimensions(
+        let Ok(num_elems) = check_dimensions(
             self.header.n_depth,
             self.header.n_cols,
             self.header.n_rows,
             elem_size,
-        )
-        .map_err(|_| ErrCode::DimensionsTooLarge)?;
+        ) else {
+            return Err(ErrCode::DimensionsTooLarge);
+        };
         if data_bytes.len() != num_elems * elem_size {
             return Err(ErrCode::WrongParam);
         }
@@ -489,19 +619,26 @@ impl Lerc2Encoder {
 
     /// Encodes `data_bytes` into `out` using parameters computed by
     /// [`Lerc2Encoder::compute_num_bytes_needed_to_write`] (`Lerc2::Encode`, `Lerc2.cpp:397-480`).
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.inv(),
+        ensures
+            ret matches Ok(n) ==> final(out)@.len() == old(out)@.len() + n,
+    ))]
     pub fn encode(&self, data_bytes: &[u8], dt: DataType, out: &mut Vec<u8>) -> LercResult<usize> {
         check_little_endian()?;
         if dt != self.header.dt || self.header.blob_size <= 0 {
             return Err(ErrCode::Failed);
         }
         let elem_size = dt.size_bytes();
-        let num_elems = check_dimensions(
+        let Ok(num_elems) = check_dimensions(
             self.header.n_depth,
             self.header.n_cols,
             self.header.n_rows,
             elem_size,
-        )
-        .map_err(|_| ErrCode::Failed)?;
+        ) else {
+            return Err(ErrCode::Failed);
+        };
         if data_bytes.len() != num_elems * elem_size {
             return Err(ErrCode::Failed);
         }
@@ -518,6 +655,13 @@ impl Lerc2Encoder {
         }
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            old(self).inv(),
+        ensures
+            final(self).inv(),
+    ))]
     fn compute_num_bytes_typed<T: Lerc2EncScalar>(
         &mut self,
         data_bytes: &[u8],
@@ -769,13 +913,23 @@ impl Lerc2Encoder {
         Ok(total_blob_size)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.inv(),
+            self.header.blob_size > 0,
+            self.header.n_rows > 0 && self.header.n_cols > 0 && self.header.n_depth > 0,
+        ensures
+            ret matches Ok(n) ==> final(out)@.len() == old(out)@.len() + n,
+    ))]
     fn encode_typed<T: Lerc2EncScalar>(
         &self,
         data_bytes: &[u8],
         out: &mut Vec<u8>,
     ) -> LercResult<usize> {
         let blob_size = self.header.blob_size as usize;
-        out.try_reserve(blob_size).map_err(|_| ErrCode::Failed)?;
+        if out.try_reserve(blob_size).is_err() {
+            return Err(ErrCode::Failed);
+        }
         let start = out.len();
         let res = self.encode_typed_inner::<T>(data_bytes, out, start);
         if res.is_err() {
@@ -784,6 +938,15 @@ impl Lerc2Encoder {
         res
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.inv(),
+            self.header.blob_size > 0,
+            self.header.n_rows > 0 && self.header.n_cols > 0 && self.header.n_depth > 0,
+            start == old(out)@.len(),
+        ensures
+            ret matches Ok(n) ==> final(out)@.len() == start + n,
+    ))]
     fn encode_typed_inner<T: Lerc2EncScalar>(
         &self,
         data_bytes: &[u8],
@@ -848,6 +1011,17 @@ impl Lerc2Encoder {
         self.do_checks_on_encode(out, start)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.header.blob_size > 0,
+        ensures
+            final(out)@.len() == old(out)@.len(),
+            ret matches Ok(n) ==> (
+                n == self.header.blob_size as usize
+                && start <= old(out)@.len()
+                && old(out)@.len() == start + n
+            ),
+    ))]
     fn do_checks_on_encode(&self, out: &mut [u8], start: usize) -> LercResult<usize> {
         let blob_size = self.header.blob_size as usize;
         if out.len().checked_sub(start) != Some(blob_size) {
@@ -865,11 +1039,12 @@ impl Lerc2Encoder {
 
     fn write_mask(&self, out: &mut Vec<u8>) -> LercResult<()> {
         let num_valid = self.header.num_valid_pixel;
-        let num_total = self.header.n_cols * self.header.n_rows;
+        let num_total = self.header.n_cols.checked_mul(self.header.n_rows).ok_or(ErrCode::Failed)?;
         let need_mask = num_valid > 0 && num_valid < num_total;
         if need_mask && self.encode_mask {
-            let mask_len =
-                i32::try_from(self.cached_mask_rle.len()).map_err(|_| ErrCode::Failed)?;
+            let Ok(mask_len) = i32::try_from(self.cached_mask_rle.len()) else {
+                return Err(ErrCode::Failed);
+            };
             try_extend_from_slice(out, &mask_len.to_le_bytes())?;
             try_extend_from_slice(out, &self.cached_mask_rle)
         } else {
@@ -877,6 +1052,11 @@ impl Lerc2Encoder {
         }
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.inv(),
+            self.header.n_rows > 0 && self.header.n_cols > 0 && self.header.n_depth > 0,
+    ))]
     fn write_data_one_sweep<T: Lerc2EncScalar>(
         &self,
         data_bytes: &[u8],
@@ -885,18 +1065,25 @@ impl Lerc2Encoder {
         let n_rows = self.header.n_rows as usize;
         let n_cols = self.header.n_cols as usize;
         let n_depth = self.header.n_depth as usize;
-        let pixel_bytes = n_depth * size_of::<T>();
+        let n_pix = n_rows.checked_mul(n_cols).ok_or(ErrCode::Failed)?;
+        let pixel_bytes = n_depth.checked_mul(size_of::<T>()).ok_or(ErrCode::Failed)?;
 
-        for k in 0..(n_rows * n_cols) {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                self.inv(),
+        ))]
+        for k in 0..n_pix {
             if self.bit_mask.is_valid(k) {
-                let start = k * pixel_bytes;
-                let slice = data_bytes.get(start..start + pixel_bytes).ok_or(ErrCode::Failed)?;
+                let start = k.checked_mul(pixel_bytes).ok_or(ErrCode::Failed)?;
+                let end = start.checked_add(pixel_bytes).ok_or(ErrCode::Failed)?;
+                let slice = data_bytes.get(start..end).ok_or(ErrCode::Failed)?;
                 try_extend_from_slice(out, slice)?;
             }
         }
         Ok(())
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external))]
     fn compute_min_max_ranges<T: Lerc2EncScalar>(&mut self, data_bytes: &[u8]) -> LercResult<()> {
         if self.header.num_valid_pixel == 0 {
             return Err(ErrCode::Failed);
@@ -1079,6 +1266,7 @@ impl Lerc2Encoder {
         Ok(())
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external))]
     fn try_bit_plane_compression(&self, data_bytes: &[u8], eps: f64) -> LercResult<Option<f64>> {
         let dt = self.header.dt;
         let n_depth = self.header.n_depth as usize;
@@ -1172,6 +1360,7 @@ impl Lerc2Encoder {
         Ok(Some(new_err))
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external))]
     fn try_raise_max_z_error<T: Lerc2EncScalar>(
         &self,
         data_bytes: &[u8],
@@ -1313,6 +1502,7 @@ impl Lerc2Encoder {
         Ok(cands.get(..n_cand).and_then(|s| s.first()).map(|c| c.z_err))
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external))]
     fn compute_huffman_codes(
         &self,
         data_bytes: &[u8],
@@ -1424,6 +1614,11 @@ impl Lerc2Encoder {
         }
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        requires
+            self.inv(),
+            self.header.n_rows > 0 && self.header.n_cols > 0 && self.header.n_depth > 0,
+    ))]
     fn encode_huffman(&self, data_bytes: &[u8], out: &mut Vec<u8>) -> LercResult<()> {
         self.huffman.write_code_table(out, self.header.version)?;
         let codes = self.huffman.codes();
@@ -1432,19 +1627,34 @@ impl Lerc2Encoder {
         let height = self.header.n_rows as usize;
         let width = self.header.n_cols as usize;
         let n_depth = self.header.n_depth as usize;
-        let all_valid = self.header.num_valid_pixel == self.header.n_rows * self.header.n_cols;
+        let n_pix = width.checked_mul(height).ok_or(ErrCode::Failed)?;
+        let all_valid =
+            self.header.num_valid_pixel >= 0 && self.header.num_valid_pixel as usize == n_pix;
+        if !all_valid && (self.bit_mask.width() != width || self.bit_mask.height() != height) {
+            return Err(ErrCode::Failed);
+        }
         let mut writer = HuffmanBitWriter::new();
 
         match self.image_encode_mode {
             ImageEncodeMode::DeltaHuffman if all_valid => {
-                let row_stride = width * n_depth;
+                let row_stride = width.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        writer.spec_bit_pos() < 32,
+                ))]
                 for i_depth in 0..n_depth {
                     let mut prev_val = 0_u8;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        invariant
+                            writer.spec_bit_pos() < 32,
+                    ))]
                     for i in 0..height {
-                        let row_start = i * row_stride + i_depth;
+                        let row_base = i.checked_mul(row_stride).ok_or(ErrCode::Failed)?;
+                        let row_start = row_base.checked_add(i_depth).ok_or(ErrCode::Failed)?;
                         let first_val = *data_bytes.get(row_start).ok_or(ErrCode::Failed)?;
                         let first_ref = if i > 0 {
-                            *data_bytes.get(row_start - row_stride).ok_or(ErrCode::Failed)?
+                            let prev_pos = row_start.checked_sub(row_stride).ok_or(ErrCode::Failed)?;
+                            *data_bytes.get(prev_pos).ok_or(ErrCode::Failed)?
                         } else {
                             prev_val
                         };
@@ -1458,40 +1668,76 @@ impl Lerc2Encoder {
                         }
                         writer.push(out, hc0.code, u32::from(hc0.len))?;
 
-                        if width > 1 {
-                            let tail = data_bytes
-                                .get(row_start + n_depth..row_start + row_stride - n_depth + 1)
+                        #[cfg_attr(verus_keep_ghost, verus_spec(
+                            invariant
+                                writer.spec_bit_pos() < 32,
+                        ))]
+                        for j in 1..width {
+                            let j_off = j.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                            let pos = row_start.checked_add(j_off).ok_or(ErrCode::Failed)?;
+                            let val = *data_bytes.get(pos).ok_or(ErrCode::Failed)?;
+                            let delta = val.wrapping_sub(prev_val);
+                            prev_val = val;
+                            let hc = *codes
+                                .get(usize::from(delta ^ huff_xor))
                                 .ok_or(ErrCode::Failed)?;
-                            for &val in tail.iter().step_by(n_depth) {
-                                let delta = val.wrapping_sub(prev_val);
-                                prev_val = val;
-                                let hc = *codes
-                                    .get(usize::from(delta ^ huff_xor))
-                                    .ok_or(ErrCode::Failed)?;
-                                if hc.len == 0 {
-                                    return Err(ErrCode::Failed);
-                                }
-                                writer.push(out, hc.code, u32::from(hc.len))?;
+                            if hc.len == 0 {
+                                return Err(ErrCode::Failed);
                             }
+                            writer.push(out, hc.code, u32::from(hc.len))?;
                         }
                     }
                 }
             }
             ImageEncodeMode::DeltaHuffman => {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == width,
+                        self.bit_mask.spec_height() == height,
+                        writer.spec_bit_pos() < 32,
+                ))]
                 for i_depth in 0..n_depth {
                     let mut prev_val = 0_u8;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        invariant
+                            self.inv(),
+                            self.bit_mask.spec_width() == width,
+                            self.bit_mask.spec_height() == height,
+                            writer.spec_bit_pos() < 32,
+                    ))]
                     for i in 0..height {
+                        #[cfg_attr(verus_keep_ghost, verus_spec(
+                            invariant
+                                self.inv(),
+                                self.bit_mask.spec_width() == width,
+                                self.bit_mask.spec_height() == height,
+                                i < height,
+                                writer.spec_bit_pos() < 32,
+                        ))]
                         for j in 0..width {
+                            #[cfg(verus_keep_ghost)]
+                            proof! {
+                                assert(
+                                    (i as int) * (width as int) <= (i as int) * (width as int) + (j as int)
+                                    && (i as int) * (width as int) + (j as int) < (width as int) * (height as int)
+                                    && (i > 0 ==> (i as int) * (width as int) >= width as int)
+                                ) by (nonlinear_arith)
+                                    requires i < height, j < width;
+                            }
                             let k = i * width + j;
                             if !self.bit_mask.is_valid_in_bounds(k) {
                                 continue;
                             }
-                            let m = k * n_depth + i_depth;
+                            let m_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                            let m = m_base.checked_add(i_depth).ok_or(ErrCode::Failed)?;
                             let val = *data_bytes.get(m).ok_or(ErrCode::Failed)?;
                             let ref_val = if j > 0 && self.bit_mask.is_valid_in_bounds(k - 1) {
                                 prev_val
                             } else if i > 0 && self.bit_mask.is_valid_in_bounds(k - width) {
-                                *data_bytes.get(m - width * n_depth).ok_or(ErrCode::Failed)?
+                                let stride = width.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                                let up = m.checked_sub(stride).ok_or(ErrCode::Failed)?;
+                                *data_bytes.get(up).ok_or(ErrCode::Failed)?
                             } else {
                                 prev_val
                             };
@@ -1509,8 +1755,13 @@ impl Lerc2Encoder {
                 }
             }
             ImageEncodeMode::Huffman if all_valid => {
-                let total = width * height * n_depth;
+                let total = n_pix.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
                 let slice = data_bytes.get(..total).ok_or(ErrCode::Failed)?;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    it =>
+                    invariant
+                        writer.spec_bit_pos() < 32,
+                ))]
                 for &val in slice {
                     let hc = *codes.get(usize::from(val ^ huff_xor)).ok_or(ErrCode::Failed)?;
                     if hc.len == 0 {
@@ -1520,12 +1771,26 @@ impl Lerc2Encoder {
                 }
             }
             ImageEncodeMode::Huffman => {
-                for k in 0..(width * height) {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == width,
+                        self.bit_mask.spec_height() == height,
+                        n_pix == (width as int) * (height as int),
+                        writer.spec_bit_pos() < 32,
+                ))]
+                for k in 0..n_pix {
                     if !self.bit_mask.is_valid_in_bounds(k) {
                         continue;
                     }
-                    let slice =
-                        data_bytes.get(k * n_depth..(k + 1) * n_depth).ok_or(ErrCode::Failed)?;
+                    let start = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                    let end = start.checked_add(n_depth).ok_or(ErrCode::Failed)?;
+                    let slice = data_bytes.get(start..end).ok_or(ErrCode::Failed)?;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        it =>
+                        invariant
+                            writer.spec_bit_pos() < 32,
+                    ))]
                     for &val in slice {
                         let bin = usize::from(val ^ huff_xor);
                         let hc = *codes.get(bin).ok_or(ErrCode::Failed)?;
@@ -1543,6 +1808,7 @@ impl Lerc2Encoder {
         writer.finish(out)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn write_tiles<T: Lerc2EncScalar>(
         &self,
         data_bytes: &[u8],
@@ -1752,6 +2018,7 @@ impl Lerc2Encoder {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(verus_keep_ghost, verus_verify(external))]
     fn get_valid_data_and_stats<T: Lerc2EncScalar>(
         &self,
         data_bytes: &[u8],
@@ -2036,6 +2303,7 @@ impl Lerc2Encoder {
         !(max_val > f64::from(self.max_val_to_quantize) || ((max_val + 0.5) as u32) == 0)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external))]
     fn quantize_slice<T: Lerc2EncScalar>(
         &self,
         data_buf: &[T],
@@ -2090,7 +2358,8 @@ impl Lerc2Encoder {
         }
 
         let max_z_error = self.header.max_z_error;
-        let n_bytes_raw = 1 + num_valid_pixel * dt_z.size_bytes();
+        let raw_payload = num_valid_pixel.checked_mul(dt_z.size_bytes()).ok_or(ErrCode::Failed)?;
+        let n_bytes_raw = raw_payload.checked_add(1).ok_or(ErrCode::Failed)?;
         let mut max_val = 0.0;
 
         if (max_z_error == 0.0 && z_max > z_min)
@@ -2108,14 +2377,17 @@ impl Lerc2Encoder {
         let mut effective_lut = try_lut;
 
         if max_elem > 0 {
+            let Ok(num_elem_u32) = u32::try_from(num_valid_pixel) else {
+                return Err(ErrCode::Failed);
+            };
             let stuffed_bytes = if !effective_lut {
-                bitstuffer2::compute_num_bytes_needed_simple(num_valid_pixel as u32, max_elem)?
+                bitstuffer2::compute_num_bytes_needed_simple(num_elem_u32, max_elem)?
             } else {
                 let (nb, do_lut) = bitstuffer2::compute_num_bytes_needed_lut(sorted_quant_vec)?;
                 effective_lut = do_lut;
                 nb
             };
-            n_bytes += stuffed_bytes;
+            n_bytes = n_bytes.checked_add(stuffed_bytes).ok_or(ErrCode::Failed)?;
         }
 
         if n_bytes < n_bytes_raw {
@@ -2131,6 +2403,10 @@ impl Lerc2Encoder {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            ret matches Ok(n) ==> final(out)@.len() == old(out)@.len() + n,
+    ))]
     fn write_tile<T: Lerc2EncScalar>(
         &self,
         data_buf: &[T],
@@ -2160,11 +2436,16 @@ impl Lerc2Encoder {
             if b_diff_enc {
                 return Err(ErrCode::Failed);
             }
-            let raw_bytes = 1 + core::mem::size_of_val(data_buf);
-            if out.capacity().saturating_sub(out.len()) < raw_bytes {
-                out.try_reserve(raw_bytes).map_err(|_| ErrCode::Failed)?;
+            let payload_bytes = num.checked_mul(size_of::<T>()).ok_or(ErrCode::Failed)?;
+            let raw_bytes = payload_bytes.checked_add(1).ok_or(ErrCode::Failed)?;
+            if out.try_reserve(raw_bytes).is_err() {
+                return Err(ErrCode::Failed);
             }
             out.push(compr_flag);
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    out@.len() >= start,
+            ))]
             for &val in data_buf {
                 val.append_le(out);
             }
@@ -2198,33 +2479,50 @@ impl Lerc2Encoder {
             }
         }
 
-        Ok(out.len() - start)
+        out.len().checked_sub(start).ok_or(ErrCode::Failed)
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret is Ok ==> final(vec)@.len() == len,
+))]
 fn resize_vec_reuse<T: Copy>(vec: &mut Vec<T>, len: usize, fill: T) -> LercResult<()> {
     if vec.len() >= len {
         vec.truncate(len);
         return Ok(());
     }
-    if size_of::<T>() > 0 && len.checked_mul(size_of::<T>()).is_none_or(|b| b > isize::MAX as usize)
-    {
-        return Err(ErrCode::Failed);
+    if size_of::<T>() > 0 {
+        let Some(bytes) = len.checked_mul(size_of::<T>()) else {
+            return Err(ErrCode::Failed);
+        };
+        if bytes > isize::MAX as usize {
+            return Err(ErrCode::Failed);
+        }
     }
     let extra = len - vec.len();
-    vec.try_reserve(extra).map_err(|_| ErrCode::Failed)?;
+    if vec.try_reserve(extra).is_err() {
+        return Err(ErrCode::Failed);
+    }
     vec.resize(len, fill);
     Ok(())
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(counts)@.len() == old(counts)@.len(),
+        ret is Ok <==> old(counts)@.len() > 0,
+))]
 fn add_bits_to_counts(counts: &mut [u64], mut val: u32) -> LercResult<()> {
     let Some((first, rest)) = counts.split_first_mut() else {
         return Err(ErrCode::Failed);
     };
-    *first += u64::from(val & 1);
-    for slot in rest {
+    *first = first.wrapping_add(u64::from(val & 1));
+    for slot in rest.iter_mut() {
         val >>= 1;
-        *slot += u64::from(val & 1);
+        *slot = slot.wrapping_add(u64::from(val & 1));
     }
     Ok(())
 }
@@ -2239,6 +2537,7 @@ fn sort_quant_array(quant_vec: &[u32], sorted_out: &mut Vec<(u32, u32)>) -> Lerc
     Ok(())
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn compute_diff_slice_int<T: Lerc2EncScalar>(
     data_buf: &[T],
     prev_data: &[T],
@@ -2251,8 +2550,11 @@ fn compute_diff_slice_int<T: Lerc2EncScalar>(
     }
     resize_vec_reuse(diff_data_vec, n, 0)?;
 
-    let first = (data_buf.first().ok_or(ErrCode::Failed)?.to_f64() as i64)
-        - (prev_data.first().ok_or(ErrCode::Failed)?.to_f64() as i64);
+    let first_a = data_buf.first().ok_or(ErrCode::Failed)?.to_f64() as i64;
+    let first_b = prev_data.first().ok_or(ErrCode::Failed)?.to_f64() as i64;
+    let Some(first) = first_a.checked_sub(first_b) else {
+        return Ok(None);
+    };
     let Ok(mut z_min) = i32::try_from(first) else {
         return Ok(None);
     };
@@ -2260,9 +2562,17 @@ fn compute_diff_slice_int<T: Lerc2EncScalar>(
     let mut prev_val = 0_i32;
     let mut cnt_same_val = 0usize;
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        it =>
+        invariant
+            cnt_same_val <= it.index(),
+    ))]
     for ((&cur, &prev), dst) in data_buf.iter().zip(prev_data.iter()).zip(diff_data_vec.iter_mut())
     {
-        let Ok(val) = i32::try_from((cur.to_f64() as i64) - (prev.to_f64() as i64)) else {
+        let Some(diff) = (cur.to_f64() as i64).checked_sub(prev.to_f64() as i64) else {
+            return Ok(None);
+        };
+        let Ok(val) = i32::try_from(diff) else {
             return Ok(None);
         };
         *dst = val;
@@ -2279,10 +2589,180 @@ fn compute_diff_slice_int<T: Lerc2EncScalar>(
 
     let try_lut = n > 4
         && (f64::from(z_max) > f64::from(z_min) + 3.0 * max_z_error)
-        && (2 * cnt_same_val > n);
+        && (cnt_same_val.saturating_mul(2) > n);
     Ok(Some((z_min, z_max, try_lut)))
 }
 
 #[cfg(test)]
 #[path = "encode_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+mod kani_encode {
+    use super::*;
+    use crate::limits::abs_f64;
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_quantize_dequantize_error_bound_float() {
+        let z0: f32 = kani::any();
+        kani::assume(z0.is_finite());
+        let z_min_f32: f32 = -10.5;
+        kani::assume(z0 >= z_min_f32 && z0 <= 1000.0);
+        let z_min = f64::from(z_min_f32);
+        let max_z_err = 0.25_f64;
+
+        let mut enc = Lerc2Encoder::new();
+        enc.header.max_z_error = max_z_err;
+        enc.header.dt = DataType::Float;
+
+        let buf = [z0];
+        let mut quant = Vec::with_capacity(2);
+        enc.quantize_slice(&buf, z_min, false, &mut quant).unwrap();
+        assert_eq!(quant.len(), 1);
+
+        let dec0 = (z_min + f64::from(quant[0]) * (2.0 * max_z_err)) as f32;
+        assert!(abs_f64(f64::from(dec0) - f64::from(z0)) <= max_z_err + 1e-4);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_quantize_dequantize_error_bound_int_shift() {
+        let a: i32 = kani::any();
+        let z_min_i: i32 = kani::any();
+        kani::assume((-10_000..=10_000).contains(&z_min_i));
+        kani::assume((z_min_i..=10_000).contains(&a));
+        let z_min = f64::from(z_min_i);
+        let z_max = f64::from(a);
+        let max_z_err = 2.0_f64;
+
+        let mut enc = Lerc2Encoder::new();
+        enc.header.max_z_error = max_z_err;
+        enc.header.dt = DataType::Int;
+
+        let buf = [a];
+        let mut quant = Vec::with_capacity(2);
+        enc.quantize_slice(&buf, z_min, false, &mut quant).unwrap();
+        assert_eq!(quant.len(), 1);
+
+        let d0 = (z_min + f64::from(quant[0]) * (2.0 * max_z_err)).min(z_max) as i32;
+        assert!(abs_f64(f64::from(d0) - f64::from(a)) <= max_z_err);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_quantize_dequantize_error_bound_int_floatpath() {
+        let a: i32 = kani::any();
+        let z_min_i: i32 = kani::any();
+        kani::assume((-1000..=1000).contains(&z_min_i));
+        kani::assume((z_min_i..=1000).contains(&a));
+        let z_min = f64::from(z_min_i);
+        let z_max = f64::from(a);
+        let max_z_err = 0.25_f64;
+
+        let mut enc = Lerc2Encoder::new();
+        enc.header.max_z_error = max_z_err;
+        enc.header.dt = DataType::Int;
+
+        let buf = [a];
+        let mut quant = Vec::with_capacity(2);
+        enc.quantize_slice(&buf, z_min, false, &mut quant).unwrap();
+        assert_eq!(quant.len(), 1);
+
+        let d0 = (z_min + f64::from(quant[0]) * (2.0 * max_z_err)).min(z_max) as i32;
+        assert!(abs_f64(f64::from(d0) - f64::from(a)) <= max_z_err);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn kani_encoder_helpers_u8_tile_and_stats() {
+        let p0: u8 = kani::any();
+        let p1: u8 = kani::any();
+        let p2: u8 = kani::any();
+        let p3: u8 = kani::any();
+        let data = [p0, p1, p2, p3];
+
+        let mut enc = Lerc2Encoder::new();
+        enc.set(1, 2, 2, None).unwrap();
+        enc.header.dt = DataType::UChar;
+        enc.compute_min_max_ranges::<u8>(&data).unwrap();
+        assert_eq!(enc.z_min_vec.len(), 1);
+        assert!(enc.z_min_vec[0] <= enc.z_max_vec[0]);
+
+        let mut tile_buf = [0u8; 4];
+        let (z_min, z_max, cnt, _) =
+            enc.get_valid_data_and_stats::<u8>(&data, 0, 2, 0, 2, 0, &mut tile_buf).unwrap();
+        assert_eq!(cnt, 4);
+        assert!(z_min <= z_max);
+
+        let mut quant = Vec::with_capacity(4);
+        enc.header.max_z_error = 0.5;
+        enc.quantize_slice(&tile_buf, f64::from(z_min), false, &mut quant).unwrap();
+        assert_eq!(quant.len(), 4);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(18)]
+    fn kani_sort_quant_array_sorted() {
+        let q0: u32 = kani::any();
+        let q1: u32 = kani::any();
+        let q2: u32 = kani::any();
+        let q3: u32 = kani::any();
+        let quant = [q0, q1, q2, q3];
+        let mut sorted = Vec::with_capacity(4);
+        sort_quant_array(&quant, &mut sorted).unwrap();
+        assert_eq!(sorted.len(), 4);
+        for w in sorted.windows(2) {
+            assert!(w[0].0 <= w[1].0);
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn kani_encoder_try_raise_max_z_error_f32() {
+        let f0: f32 = kani::any();
+        let f1: f32 = kani::any();
+        kani::assume(f0.is_finite() && f1.is_finite());
+        kani::assume(f0 >= -100.0 && f0 <= 100.0);
+        kani::assume(f1 >= -100.0 && f1 <= 100.0);
+        let mut fbytes = [0u8; 8];
+        fbytes[0..4].copy_from_slice(&f0.to_le_bytes());
+        fbytes[4..8].copy_from_slice(&f1.to_le_bytes());
+
+        let mut enc = Lerc2Encoder::new();
+        enc.set(1, 2, 1, None).unwrap();
+        enc.header.dt = DataType::Float;
+        let _ = enc.try_raise_max_z_error::<f32>(&fbytes, 0.01).unwrap();
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_encoder_bitplane_guard_u8() {
+        let ibytes: [u8; 4] = kani::any();
+        let mut ienc = Lerc2Encoder::new();
+        ienc.set(1, 2, 2, None).unwrap();
+        ienc.header.dt = DataType::UChar;
+        // Exercise bit-plane guard path (returns Ok(None) cleanly below BIT_PLANE_MIN_CNT).
+        assert_eq!(ienc.try_bit_plane_compression(&ibytes, 0.01).unwrap(), None);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn kani_encoder_num_bytes_tile_simple() {
+        let mut enc = Lerc2Encoder::new();
+        let max_z_err = if kani::any() { 0.0_f64 } else { 0.5_f64 };
+        enc.header.max_z_error = max_z_err;
+        enc.header.dt = DataType::UChar;
+        let z_min_u8: u8 = kani::any();
+        let z_max_u8: u8 = kani::any();
+        kani::assume(z_min_u8 <= z_max_u8);
+        let z_min = f64::from(z_min_u8);
+        let z_max = f64::from(z_max_u8);
+        let (nb, mode) = enc.num_bytes_tile(4, z_min, z_max, DataType::UChar, false, &[]).unwrap();
+        assert!(nb >= 1);
+        if z_min == 0.0 && z_max == 0.0 {
+            assert_eq!(nb, 1);
+            assert_eq!(mode, BlockEncodeMode::RawBinary);
+        }
+    }
+}
