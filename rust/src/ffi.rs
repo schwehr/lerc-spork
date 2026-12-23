@@ -197,8 +197,10 @@ fn ensure_disjoint(
 }
 
 /// Safe zero-UB wrapper around uninitialized caller byte buffers (`&'a mut [MaybeUninit<u8>]`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(crate) struct OutBytes<'a>(&'a mut [MaybeUninit<u8>]);
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl<'a> OutBytes<'a> {
     #[inline]
     pub(crate) fn new(buf: &'a mut [MaybeUninit<u8>]) -> Self {
@@ -206,6 +208,7 @@ impl<'a> OutBytes<'a> {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl ByteSink for OutBytes<'_> {
     type Byte = MaybeUninit<u8>;
 
@@ -219,6 +222,7 @@ impl ByteSink for OutBytes<'_> {
         self.0
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn with_zeroed_range<R>(
         &mut self,
         range: core::ops::Range<usize>,
@@ -234,6 +238,7 @@ impl ByteSink for OutBytes<'_> {
         f(bytes)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn with_prefix_and_zeroed_tail<R>(
         &mut self,
         tail_offset: usize,
@@ -253,6 +258,7 @@ impl ByteSink for OutBytes<'_> {
     }
 
     #[inline]
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn copy_from_slice_at(&mut self, offset: usize, src: &[u8]) -> LercResult<()> {
         let end = offset.checked_add(src.len()).ok_or(ErrCode::BufferTooSmall)?;
         let dst = self.0.get_mut(offset..end).ok_or(ErrCode::BufferTooSmall)?;

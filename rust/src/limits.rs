@@ -580,6 +580,7 @@ impl<T> WriteSlot<T> for MaybeUninit<T> {
 /// Safe mutable byte-buffer abstraction supporting both initialized `[u8]` slices and
 /// uninitialized FFI destination slices (`MaybeUninit<u8>` via `OutBytes`) without `unsafe` in
 /// core modules.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub trait ByteSink {
     /// Concrete slot type exposed for write-only operations (`u8` or `MaybeUninit<u8>`).
     type Byte: WriteByte;
@@ -596,6 +597,7 @@ pub trait ByteSink {
     fn as_write_bytes_mut(&mut self) -> &mut [Self::Byte];
 
     /// Zero-initializes `self[range]` and passes it to `f` as a mutable `&mut [u8]` slice.
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn with_zeroed_range<R>(
         &mut self,
         range: core::ops::Range<usize>,
@@ -605,6 +607,7 @@ pub trait ByteSink {
     /// Splits `self` at `tail_offset`, exposes `..tail_offset` as write-only `Self::Byte` slots,
     /// zero-initializes `tail_offset..tail_offset + tail_len` (leaving trailing bytes untouched),
     /// and passes both slices to `f`.
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn with_prefix_and_zeroed_tail<R>(
         &mut self,
         tail_offset: usize,
@@ -619,6 +622,7 @@ pub trait ByteSink {
     fn zero_range(&mut self, range: core::ops::Range<usize>) -> LercResult<()>;
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl ByteSink for [u8] {
     type Byte = u8;
 
@@ -632,6 +636,7 @@ impl ByteSink for [u8] {
         self
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn with_zeroed_range<R>(
         &mut self,
         range: core::ops::Range<usize>,
@@ -642,6 +647,7 @@ impl ByteSink for [u8] {
         f(sub)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
     fn with_prefix_and_zeroed_tail<R>(
         &mut self,
         tail_offset: usize,

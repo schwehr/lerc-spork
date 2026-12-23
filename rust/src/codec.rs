@@ -32,9 +32,18 @@ use crate::lerc2::encode::Lerc2Encoder;
 use crate::lerc2::header::{peek_header_info, LERC2_CURRENT_VERSION};
 use crate::lerc2::ranges::c_max_f64;
 use crate::limits::{
-    check_dimensions, floor_f64, try_resize_zeroed, ByteReader, ByteSink, WriteByte, WriteSlot,
-    MAX_BLOB_BYTES,
+    check_dimensions, floor_f64, try_extend_from_slice, try_resize_zeroed, ByteReader, ByteSink,
+    WriteByte, WriteSlot, MAX_BLOB_BYTES,
 };
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+const F64_MAX: f64 = 1.7976931348623157e308;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+const F64_MIN: f64 = -1.7976931348623157e308;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+const F32_MAX_F64: f64 = 3.4028234663852886e38;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+const F32_MIN_F64: f64 = -3.4028234663852886e38;
 
 /// Normalized blob metadata across LERC2 (`v0..=v6`) and LERC1 (`CntZImage`).
 #[cfg_attr(verus_keep_ghost, verus_verify)]
@@ -264,17 +273,57 @@ fn validate_common_params(
     Ok((n_pix, band_bytes, n_bands as usize))
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        !ret || exists|i: int| 0 <= i < s@.len() && s@[i] != 0u8,
+))]
+fn any_nonzero(s: &[u8]) -> bool {
+    let mut i = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            i <= s@.len(),
+        decreases s@.len() - i,
+    ))]
+    while i < s.len() {
+        if *s.get(i).unwrap_or(&0) != 0 {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+fn any_zero(s: &[u8]) -> bool {
+    let mut i = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            i <= s@.len(),
+        decreases s@.len() - i,
+    ))]
+    while i < s.len() {
+        if *s.get(i).unwrap_or(&1) == 0 {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
 /// Computes exact encoded LERC2 byte size across all bands (`lerc_computeCompressedSize*`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub fn compute_compressed_size(
     data: &[u8],
     params: EncodeParams,
     valid_bytes: Option<&[u8]>,
     no_data: NoDataIn<'_>,
 ) -> LercResult<u32> {
-    encode_or_size::<[u8]>(data, params, valid_bytes, no_data, None)
+    encode_or_size::<[u8]>(data, params, valid_bytes, no_data, None, 0)
 }
 
 /// Compresses raster data into LERC2 `out` (`lerc_encode*`), zero-filling unused tail bytes.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub fn encode<O: ByteSink + ?Sized>(
     data: &[u8],
     params: EncodeParams,
@@ -286,15 +335,17 @@ pub fn encode<O: ByteSink + ?Sized>(
         return Err(ErrCode::WrongParam);
     }
     let out_len = out.len();
-    encode_or_size(data, params, valid_bytes, no_data, Some((out, out_len)))
+    encode_or_size(data, params, valid_bytes, no_data, Some(out), out_len)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn encode_or_size<O: ByteSink + ?Sized>(
     data: &[u8],
     params: EncodeParams,
     valid_bytes: Option<&[u8]>,
     no_data: NoDataIn<'_>,
-    out: Option<(&mut O, usize)>,
+    mut out: Option<&mut O>,
+    out_len: usize,
 ) -> LercResult<u32> {
     if !params.max_z_err.is_finite() || params.max_z_err < 0.0 {
         return Err(ErrCode::WrongParam);
@@ -316,13 +367,15 @@ fn encode_or_size<O: ByteSink + ?Sized>(
     if params.n_masks > 0 {
         let need_mask_bytes =
             n_pix.checked_mul(params.n_masks as usize).ok_or(ErrCode::WrongParam)?;
-        if valid_bytes.is_none_or(|m| m.len() < need_mask_bytes) {
-            return Err(ErrCode::WrongParam);
+        match valid_bytes {
+            None => return Err(ErrCode::WrongParam),
+            Some(m) if m.len() < need_mask_bytes => return Err(ErrCode::WrongParam),
+            _ => {}
         }
     }
 
     match out {
-        Some((sink, out_len)) => {
+        Some(ref mut sink) => {
             let written = dispatch_encode_version(
                 data,
                 params,
@@ -330,7 +383,8 @@ fn encode_or_size<O: ByteSink + ?Sized>(
                 no_data,
                 n_pix,
                 band_bytes,
-                Some((sink, out_len)),
+                Some(*sink),
+                out_len,
             )?;
             let tail_start = written as usize;
             if tail_start < out_len {
@@ -346,10 +400,21 @@ fn encode_or_size<O: ByteSink + ?Sized>(
             n_pix,
             band_bytes,
             None,
+            0,
         ),
     }
 }
 
+#[allow(clippy::too_many_arguments, clippy::manual_range_contains)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    requires
+        params.n_depth > 0 && params.n_cols > 0 && params.n_rows > 0 && params.n_bands > 0,
+        params.n_masks == 0 || params.n_masks == 1 || params.n_masks == params.n_bands,
+        n_pix as int == (params.n_cols as int) * (params.n_rows as int),
+        band_bytes as int == (params.n_depth as int) * (params.n_rows as int) * (params.n_cols as int) * (params.dt.spec_size_bytes() as int),
+        band_bytes <= crate::limits::MAX_BAND_BYTES as usize,
+))]
 fn dispatch_encode_version<O: ByteSink + ?Sized>(
     data: &[u8],
     params: EncodeParams,
@@ -357,29 +422,41 @@ fn dispatch_encode_version<O: ByteSink + ?Sized>(
     no_data: NoDataIn<'_>,
     n_pix: usize,
     band_bytes: usize,
-    out: Option<(&mut O, usize)>,
+    out: Option<&mut O>,
+    out_cap: usize,
 ) -> LercResult<u32> {
     let n_bands = params.n_bands as usize;
-    if (0..=5).contains(&params.version) {
+    if params.version >= 0 && params.version <= 5 {
         if let Some(uses) = no_data.uses_no_data {
             let band_uses = uses.get(..n_bands).ok_or(ErrCode::WrongParam)?;
-            if band_uses.iter().any(|&v| v != 0) {
+            if any_nonzero(band_uses) {
                 return Err(ErrCode::WrongParam);
             }
         }
-        encode_internal_v5(data, params, valid_bytes, n_pix, band_bytes, out)
+        encode_internal_v5(data, params, valid_bytes, n_pix, band_bytes, out, out_cap)
     } else {
-        encode_internal_v6(data, params, valid_bytes, no_data, n_pix, band_bytes, out)
+        encode_internal_v6(data, params, valid_bytes, no_data, n_pix, band_bytes, out, out_cap)
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    requires
+        params.n_depth > 0 && params.n_cols > 0 && params.n_rows > 0 && params.n_bands > 0,
+        params.n_masks == 0 || params.n_masks == 1 || params.n_masks == params.n_bands,
+        n_pix as int == (params.n_cols as int) * (params.n_rows as int),
+        band_bytes as int == (params.n_depth as int) * (params.n_rows as int) * (params.n_cols as int) * (params.dt.spec_size_bytes() as int),
+        band_bytes <= crate::limits::MAX_BAND_BYTES as usize,
+))]
 fn encode_internal_v5<O: ByteSink + ?Sized>(
     data: &[u8],
     params: EncodeParams,
     valid_bytes: Option<&[u8]>,
     n_pix: usize,
     band_bytes: usize,
-    mut out: Option<(&mut O, usize)>,
+    mut out: Option<&mut O>,
+    out_cap: usize,
 ) -> LercResult<u32> {
     let mut lerc2 = Lerc2Encoder::new();
     if params.version >= 0 {
@@ -397,10 +474,24 @@ fn encode_internal_v5<O: ByteSink + ?Sized>(
     let mut band_out: Vec<u8> = Vec::new();
     let mut prev_mask = PrevMaskRef::None;
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            lerc2.inv(),
+            n_bands == params.n_bands as usize,
+            n_depth == params.n_depth as usize,
+            params.n_depth > 0 && params.n_cols > 0 && params.n_rows > 0 && params.n_bands > 0,
+            params.n_masks == 0 || params.n_masks == 1 || params.n_masks == params.n_bands,
+            n_pix as int == (params.n_cols as int) * (params.n_rows as int),
+            band_bytes as int == (params.n_depth as int) * (params.n_rows as int) * (params.n_cols as int) * (params.dt.spec_size_bytes() as int),
+            num_bytes_needed <= MAX_BLOB_BYTES,
+            written <= num_bytes_needed,
+            written <= out_cap,
+    ))]
     for i_band in 0..n_bands {
         let mut b_enc_msk = i_band == 0;
-        let band_start = i_band * band_bytes;
-        let arr = data.get(band_start..band_start + band_bytes).ok_or(ErrCode::Failed)?;
+        let band_start = i_band.checked_mul(band_bytes).ok_or(ErrCode::Failed)?;
+        let band_end = band_start.checked_add(band_bytes).ok_or(ErrCode::Failed)?;
+        let arr = data.get(band_start..band_end).ok_or(ErrCode::Failed)?;
         let caller_mask = band_mask_slice(valid_bytes, params.n_masks, n_pix, i_band);
 
         let has_nan = check_for_nan(arr, params.dt, n_depth, n_pix, caller_mask)?;
@@ -409,7 +500,12 @@ fn encode_internal_v5<O: ByteSink + ?Sized>(
             data_buf.copy_from_slice(arr);
             try_resize_zeroed(&mut mask_buf, n_pix)?;
             match caller_mask {
-                Some(m) => mask_buf.copy_from_slice(m),
+                Some(m) => {
+                    if m.len() != n_pix {
+                        return Err(ErrCode::Failed);
+                    }
+                    mask_buf.copy_from_slice(m);
+                }
                 None => mask_buf.fill(1),
             }
             replace_nan_values(&mut data_buf, &mut mask_buf, params.dt, n_depth, n_pix)?;
@@ -417,7 +513,7 @@ fn encode_internal_v5<O: ByteSink + ?Sized>(
             if i_band > 0 && masks_differ(Some(mask_buf.as_slice()), prev_slice) {
                 b_enc_msk = true;
             }
-            (&data_buf[..], true)
+            (data_buf.as_slice(), true)
         } else {
             let prev_slice = prev_mask.resolve(valid_bytes, &prev_mask_buf);
             if i_band > 0 && masks_differ(caller_mask, prev_slice) {
@@ -453,20 +549,23 @@ fn encode_internal_v5<O: ByteSink + ?Sized>(
                 b_enc_msk,
             )?
         };
-        num_bytes_needed += n_bytes as u64;
-        if num_bytes_needed > MAX_BLOB_BYTES {
+        let next_needed = num_bytes_needed.checked_add(n_bytes as u64).ok_or(ErrCode::DimensionsTooLarge)?;
+        if next_needed > MAX_BLOB_BYTES {
             return Err(ErrCode::DimensionsTooLarge);
         }
+        num_bytes_needed = next_needed;
 
-        if let Some((ref mut sink, out_cap)) = out {
+        if let Some(ref mut sink) = out {
             let end = written.checked_add(n_bytes).ok_or(ErrCode::BufferTooSmall)?;
             if end > out_cap {
                 return Err(ErrCode::BufferTooSmall);
             }
             band_out.clear();
             let encoded = lerc2.encode(arr_ref, params.dt, &mut band_out)?;
-            let src_bytes =
-                band_out.get(..encoded).filter(|s| s.len() == n_bytes).ok_or(ErrCode::Failed)?;
+            let src_bytes = match band_out.get(..encoded) {
+                Some(s) if s.len() == n_bytes => s,
+                _ => return Err(ErrCode::Failed),
+            };
             sink.copy_from_slice_at(written, src_bytes)?;
             written = end;
         }
@@ -484,6 +583,16 @@ fn encode_internal_v5<O: ByteSink + ?Sized>(
     Ok(if out.is_some() { written as u32 } else { num_bytes_needed as u32 })
 }
 
+#[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    requires
+        params.n_depth > 0 && params.n_cols > 0 && params.n_rows > 0 && params.n_bands > 0,
+        params.n_masks == 0 || params.n_masks == 1 || params.n_masks == params.n_bands,
+        n_pix as int == (params.n_cols as int) * (params.n_rows as int),
+        band_bytes as int == (params.n_depth as int) * (params.n_rows as int) * (params.n_cols as int) * (params.dt.spec_size_bytes() as int),
+        band_bytes <= crate::limits::MAX_BAND_BYTES as usize,
+))]
 fn encode_internal_v6<O: ByteSink + ?Sized>(
     data: &[u8],
     params: EncodeParams,
@@ -491,7 +600,8 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
     no_data: NoDataIn<'_>,
     n_pix: usize,
     band_bytes: usize,
-    mut out: Option<(&mut O, usize)>,
+    mut out: Option<&mut O>,
+    out_cap: usize,
 ) -> LercResult<u32> {
     let mut lerc2 = Lerc2Encoder::new();
     if params.version >= 0 && params.version != LERC2_CURRENT_VERSION {
@@ -502,10 +612,10 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
     if let Some(uses) = no_data.uses_no_data {
         let band_uses = uses.get(..n_bands).ok_or(ErrCode::WrongParam)?;
         if let Some(vals) = no_data.no_data_values {
-            if vals.len() < n_bands && band_uses.iter().any(|&v| v != 0) {
+            if vals.len() < n_bands && any_nonzero(band_uses) {
                 return Err(ErrCode::WrongParam);
             }
-        } else if band_uses.iter().any(|&v| v != 0) {
+        } else if any_nonzero(band_uses) {
             return Err(ErrCode::WrongParam);
         }
     }
@@ -521,17 +631,33 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
     let mut num_bytes_needed: u64 = 0;
     let mut written: usize = 0;
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            lerc2.inv(),
+            n_bands == params.n_bands as usize,
+            params.n_depth > 0 && params.n_cols > 0 && params.n_rows > 0 && params.n_bands > 0,
+            params.n_masks == 0 || params.n_masks == 1 || params.n_masks == params.n_bands,
+            n_pix as int == (params.n_cols as int) * (params.n_rows as int),
+            band_bytes as int == (params.n_depth as int) * (params.n_rows as int) * (params.n_cols as int) * (params.dt.spec_size_bytes() as int),
+            num_bytes_needed <= MAX_BLOB_BYTES,
+            written <= num_bytes_needed,
+            written <= out_cap,
+    ))]
     for i_band in 0..n_bands {
         let mut b_enc_msk = i_band == 0;
-        let band_start = i_band * band_bytes;
-        let arr_orig = data.get(band_start..band_start + band_bytes).ok_or(ErrCode::Failed)?;
+        let band_start = i_band.checked_mul(band_bytes).ok_or(ErrCode::Failed)?;
+        let band_end = band_start.checked_add(band_bytes).ok_or(ErrCode::Failed)?;
+        let arr_orig = data.get(band_start..band_end).ok_or(ErrCode::Failed)?;
         let caller_mask = band_mask_slice(valid_bytes, params.n_masks, n_pix, i_band);
 
         let mut max_z_err_l = params.max_z_err;
-        let b_pass_no_data =
-            no_data.uses_no_data.and_then(|s| s.get(i_band)).is_some_and(|&v| v > 0);
+        let b_pass_no_data = match no_data.uses_no_data {
+            Some(s) => matches!(s.get(i_band), Some(&v) if v > 0),
+            None => false,
+        };
         let no_data_orig = if b_pass_no_data {
-            *no_data.no_data_values.and_then(|s| s.get(i_band)).ok_or(ErrCode::WrongParam)?
+            let vals = no_data.no_data_values.ok_or(ErrCode::WrongParam)?;
+            *vals.get(i_band).ok_or(ErrCode::WrongParam)?
         } else {
             0.0
         };
@@ -558,13 +684,16 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
                 (arr_orig, false)
             } else {
                 data_buf.clear();
-                data_buf.try_reserve(band_bytes).map_err(|_| ErrCode::Failed)?;
-                data_buf.extend_from_slice(arr_orig);
-                mask_buf.clear();
-                mask_buf.try_reserve(n_pix).map_err(|_| ErrCode::Failed)?;
+                try_extend_from_slice(&mut data_buf, arr_orig)?;
+                try_resize_zeroed(&mut mask_buf, n_pix)?;
                 match caller_mask {
-                    Some(m) => mask_buf.extend_from_slice(m),
-                    None => mask_buf.resize(n_pix, 1),
+                    Some(m) => {
+                        if m.len() != n_pix {
+                            return Err(ErrCode::Failed);
+                        }
+                        mask_buf.copy_from_slice(m);
+                    }
+                    None => mask_buf.fill(1),
                 }
                 let res = filter_no_data_and_nan(
                     &mut data_buf,
@@ -582,17 +711,20 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
                 b_is_flt_dbl_all_int = res.is_all_int;
                 min_val = res.min_val;
                 max_val = res.max_val;
-                (&data_buf[..], true)
+                (data_buf.as_slice(), true)
             }
         } else if is_flt_or_dbl || b_pass_no_data {
             data_buf.clear();
-            data_buf.try_reserve(band_bytes).map_err(|_| ErrCode::Failed)?;
-            data_buf.extend_from_slice(arr_orig);
-            mask_buf.clear();
-            mask_buf.try_reserve(n_pix).map_err(|_| ErrCode::Failed)?;
+            try_extend_from_slice(&mut data_buf, arr_orig)?;
+            try_resize_zeroed(&mut mask_buf, n_pix)?;
             match caller_mask {
-                Some(m) => mask_buf.extend_from_slice(m),
-                None => mask_buf.resize(n_pix, 1),
+                Some(m) => {
+                    if m.len() != n_pix {
+                        return Err(ErrCode::Failed);
+                    }
+                    mask_buf.copy_from_slice(m);
+                }
+                None => mask_buf.fill(1),
             }
             if is_flt_or_dbl {
                 let res = filter_no_data_and_nan(
@@ -625,7 +757,7 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
                 min_val = res.min_val;
                 max_val = res.max_val;
             }
-            (&data_buf[..], true)
+            (data_buf.as_slice(), true)
         } else {
             (arr_orig, false)
         };
@@ -645,12 +777,21 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
         }
 
         if b_enc_msk {
-            if let Some(m) = cur_mask
-                && m.contains(&0)
-            {
-                let bit_mask =
-                    BitMask::from_valid_bytes(m, params.n_cols as usize, params.n_rows as usize)?;
-                lerc2.set(params.n_depth, params.n_cols, params.n_rows, Some(&bit_mask))?;
+            let use_mask = match cur_mask {
+                Some(m) => any_zero(m),
+                None => false,
+            };
+            if use_mask {
+                if let Some(m) = cur_mask {
+                    let bit_mask = BitMask::from_valid_bytes(
+                        m,
+                        params.n_cols as usize,
+                        params.n_rows as usize,
+                    )?;
+                    lerc2.set(params.n_depth, params.n_cols, params.n_rows, Some(&bit_mask))?;
+                } else {
+                    lerc2.set(params.n_depth, params.n_cols, params.n_rows, None)?;
+                }
             } else {
                 lerc2.set(params.n_depth, params.n_cols, params.n_rows, None)?;
             }
@@ -674,20 +815,23 @@ fn encode_internal_v6<O: ByteSink + ?Sized>(
         } else {
             lerc2.compute_num_bytes_needed_to_write(arr_ref, params.dt, max_z_err_l, b_enc_msk)?
         };
-        num_bytes_needed += n_bytes as u64;
-        if num_bytes_needed > MAX_BLOB_BYTES {
+        let next_needed = num_bytes_needed.checked_add(n_bytes as u64).ok_or(ErrCode::DimensionsTooLarge)?;
+        if next_needed > MAX_BLOB_BYTES {
             return Err(ErrCode::DimensionsTooLarge);
         }
+        num_bytes_needed = next_needed;
 
-        if let Some((ref mut sink, out_cap)) = out {
+        if let Some(ref mut sink) = out {
             let end = written.checked_add(n_bytes).ok_or(ErrCode::BufferTooSmall)?;
             if end > out_cap {
                 return Err(ErrCode::BufferTooSmall);
             }
             band_out.clear();
             let encoded = lerc2.encode(arr_ref, params.dt, &mut band_out)?;
-            let src_bytes =
-                band_out.get(..encoded).filter(|s| s.len() == n_bytes).ok_or(ErrCode::Failed)?;
+            let src_bytes = match band_out.get(..encoded) {
+                Some(s) if s.len() == n_bytes => s,
+                _ => return Err(ErrCode::Failed),
+            };
             sink.copy_from_slice_at(written, src_bytes)?;
             written = end;
         }
@@ -728,16 +872,22 @@ impl PrevMaskRef {
 }
 
 #[cfg_attr(verus_keep_ghost, verus_verify)]
-#[cfg_attr(verus_keep_ghost, verus_spec(
-    requires
-        n_masks <= 1 || (i_band as int) * (n_pix as int) + (n_pix as int) <= usize::MAX as int,
-))]
 fn caller_mask_ref(n_masks: i32, n_pix: usize, i_band: usize) -> PrevMaskRef {
     if n_masks <= 0 {
         PrevMaskRef::None
     } else {
-        let start = if n_masks > 1 { i_band * n_pix } else { 0 };
-        PrevMaskRef::CallerRange(start, start + n_pix)
+        let start = if n_masks > 1 {
+            let Some(s) = i_band.checked_mul(n_pix) else {
+                return PrevMaskRef::None;
+            };
+            s
+        } else {
+            0
+        };
+        let Some(end) = start.checked_add(n_pix) else {
+            return PrevMaskRef::None;
+        };
+        PrevMaskRef::CallerRange(start, end)
     }
 }
 
@@ -757,6 +907,7 @@ fn band_mask_slice(
     masks.get(start..end)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn check_for_nan(
     arr: &[u8],
     dt: DataType,
@@ -765,36 +916,74 @@ fn check_for_nan(
     mask: Option<&[u8]>,
 ) -> LercResult<bool> {
     match dt {
-        DataType::Float => {
-            check_for_nan_chunks::<4>(arr, n_depth, n_pix, mask, |c| f32::from_le_bytes(c).is_nan())
-        }
-        DataType::Double => {
-            check_for_nan_chunks::<8>(arr, n_depth, n_pix, mask, |c| f64::from_le_bytes(c).is_nan())
-        }
+        DataType::Float => check_for_nan_typed::<f32, 4>(arr, n_depth, n_pix, mask),
+        DataType::Double => check_for_nan_typed::<f64, 8>(arr, n_depth, n_pix, mask),
         _ => Ok(false),
     }
 }
 
-fn check_for_nan_chunks<const N: usize>(
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+fn check_for_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
     arr: &[u8],
     n_depth: usize,
     n_pix: usize,
     mask: Option<&[u8]>,
-    is_nan: impl Fn([u8; N]) -> bool,
 ) -> LercResult<bool> {
-    let (chunks, _) = arr.as_chunks::<N>();
-    if chunks.len() != n_depth * n_pix {
+    let total_elems = n_depth.checked_mul(n_pix).ok_or(ErrCode::Failed)?;
+    let expected_bytes = total_elems.checked_mul(N).ok_or(ErrCode::Failed)?;
+    if N == 0 || arr.len() != expected_bytes {
         return Err(ErrCode::Failed);
     }
     match mask {
-        None => Ok(chunks.iter().any(|&c| is_nan(c))),
+        None => {
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    expected_bytes == total_elems * N,
+                    arr@.len() == expected_bytes,
+                    N > 0,
+            ))]
+            for idx in 0..total_elems {
+                let off = idx.checked_mul(N).ok_or(ErrCode::Failed)?;
+                let c = arr.get(off..).and_then(|s| s.first_chunk::<N>()).ok_or(ErrCode::Failed)?;
+                if T::read_chunk(c).is_nan_scalar() {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
         Some(m) => {
             if m.len() != n_pix {
                 return Err(ErrCode::Failed);
             }
-            for (px, &valid) in chunks.chunks_exact(n_depth).zip(m.iter()) {
-                if valid != 0 && px.iter().any(|&c| is_nan(c)) {
-                    return Ok(true);
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    m@.len() == n_pix,
+                    total_elems == (n_depth as int) * (n_pix as int),
+                    expected_bytes == (total_elems as int) * (N as int),
+                    arr@.len() == expected_bytes,
+                    N > 0,
+            ))]
+            for k in 0..n_pix {
+                let valid = *m.get(k).ok_or(ErrCode::Failed)?;
+                if valid == 0 {
+                    continue;
+                }
+                let px_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        arr@.len() == expected_bytes,
+                        N > 0,
+                ))]
+                for d in 0..n_depth {
+                    let elem_idx = px_base.checked_add(d).ok_or(ErrCode::Failed)?;
+                    let off = elem_idx.checked_mul(N).ok_or(ErrCode::Failed)?;
+                    let c = arr
+                        .get(off..)
+                        .and_then(|s| s.first_chunk::<N>())
+                        .ok_or(ErrCode::Failed)?;
+                    if T::read_chunk(c).is_nan_scalar() {
+                        return Ok(true);
+                    }
                 }
             }
             Ok(false)
@@ -802,6 +991,12 @@ fn check_for_nan_chunks<const N: usize>(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(arr)@.len() == old(arr)@.len(),
+        final(mask)@.len() == old(mask)@.len(),
+))]
 fn replace_nan_values(
     arr: &mut [u8],
     mask: &mut [u8],
@@ -810,55 +1005,74 @@ fn replace_nan_values(
     n_pix: usize,
 ) -> LercResult<()> {
     match dt {
-        DataType::Float => replace_nan_chunks::<4>(
-            arr,
-            mask,
-            n_depth,
-            n_pix,
-            |c| f32::from_le_bytes(c).is_nan(),
-            (-f32::MAX).to_le_bytes(),
-        ),
-        DataType::Double => replace_nan_chunks::<8>(
-            arr,
-            mask,
-            n_depth,
-            n_pix,
-            |c| f64::from_le_bytes(c).is_nan(),
-            (-f64::MAX).to_le_bytes(),
-        ),
+        DataType::Float => replace_nan_typed::<f32, 4>(arr, mask, n_depth, n_pix, f32::MIN.to_le_bytes()),
+        DataType::Double => {
+            replace_nan_typed::<f64, 8>(arr, mask, n_depth, n_pix, F64_MIN.to_le_bytes())
+        }
         _ => Err(ErrCode::Failed),
     }
 }
 
-fn replace_nan_chunks<const N: usize>(
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(arr)@.len() == old(arr)@.len(),
+        final(mask)@.len() == old(mask)@.len(),
+))]
+fn replace_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
     arr: &mut [u8],
     mask: &mut [u8],
     n_depth: usize,
     n_pix: usize,
-    is_nan: impl Fn([u8; N]) -> bool,
     fill_bytes: [u8; N],
 ) -> LercResult<()> {
-    let (chunks, _) = arr.as_chunks_mut::<N>();
-    if chunks.len() != n_depth * n_pix || mask.len() != n_pix {
+    let total_elems = n_depth.checked_mul(n_pix).ok_or(ErrCode::Failed)?;
+    let expected_bytes = total_elems.checked_mul(N).ok_or(ErrCode::Failed)?;
+    if N == 0 || arr.len() != expected_bytes || mask.len() != n_pix {
         return Err(ErrCode::Failed);
     }
-    for (px, valid) in chunks.chunks_exact_mut(n_depth).zip(mask.iter_mut()) {
-        if *valid != 0 {
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            arr@.len() == old(arr)@.len(),
+            mask@.len() == old(mask)@.len(),
+            mask@.len() == n_pix,
+            arr@.len() == expected_bytes,
+            N > 0,
+    ))]
+    for k in 0..n_pix {
+        let valid = *mask.get(k).ok_or(ErrCode::Failed)?;
+        if valid != 0 {
             let mut cnt_nan = 0usize;
-            for slot in px.iter_mut() {
-                if is_nan(*slot) {
-                    cnt_nan += 1;
+            let px_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    arr@.len() == old(arr)@.len(),
+                    mask@.len() == old(mask)@.len(),
+                    arr@.len() == expected_bytes,
+                    cnt_nan <= d,
+                    N > 0,
+            ))]
+            for d in 0..n_depth {
+                let elem_idx = px_base.checked_add(d).ok_or(ErrCode::Failed)?;
+                let off = elem_idx.checked_mul(N).ok_or(ErrCode::Failed)?;
+                let slot = arr
+                    .get_mut(off..)
+                    .and_then(|s| s.first_chunk_mut::<N>())
+                    .ok_or(ErrCode::Failed)?;
+                if T::read_chunk(slot).is_nan_scalar() {
+                    cnt_nan = cnt_nan.checked_add(1).ok_or(ErrCode::Failed)?;
                     *slot = fill_bytes;
                 }
             }
             if cnt_nan == n_depth {
-                *valid = 0;
+                *mask.get_mut(k).ok_or(ErrCode::Failed)? = 0;
             }
         }
     }
     Ok(())
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 struct FilterResult {
     modified_mask: bool,
     need_no_data: bool,
@@ -867,10 +1081,15 @@ struct FilterResult {
     max_val: f64,
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 trait IntFilterScalar: Copy + PartialEq + PartialOrd + 'static {
     const MIN_F64: f64;
     const MAX_F64: f64;
     fn read_slice_elem(bytes: &[u8]) -> LercResult<Self>;
+    #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+        ensures
+            final(bytes)@.len() == old(bytes)@.len(),
+    ))]
     fn write_slice_elem(self, bytes: &mut [u8]) -> LercResult<()>;
     fn to_f64(self) -> f64;
     fn from_f64_trunc(v: f64) -> Self;
@@ -878,6 +1097,7 @@ trait IntFilterScalar: Copy + PartialEq + PartialOrd + 'static {
 
 macro_rules! impl_int_filter {
     ($ty:ty, $n:expr, $min:expr, $max:expr) => {
+        #[cfg_attr(verus_keep_ghost, verus_verify)]
         impl IntFilterScalar for $ty {
             const MIN_F64: f64 = $min;
             const MAX_F64: f64 = $max;
@@ -909,11 +1129,17 @@ macro_rules! impl_int_filter {
 // Signed `i8` fixes the C++ `-funsigned-char` (`0..=255`) bug on `DT_Char` (`spec/lerc_format_spec.md` §1.2).
 impl_int_filter!(i8, 1, -128.0, 127.0);
 impl_int_filter!(u8, 1, 0.0, 255.0);
-impl_int_filter!(i16, 2, i16::MIN as f64, i16::MAX as f64);
-impl_int_filter!(u16, 2, 0.0, u16::MAX as f64);
-impl_int_filter!(i32, 4, i32::MIN as f64, i32::MAX as f64);
-impl_int_filter!(u32, 4, 0.0, u32::MAX as f64);
+impl_int_filter!(i16, 2, -32_768.0, 32_767.0);
+impl_int_filter!(u16, 2, 0.0, 65_535.0);
+impl_int_filter!(i32, 4, -2_147_483_648.0, 2_147_483_647.0);
+impl_int_filter!(u32, 4, 0.0, 4_294_967_295.0);
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(data_buf)@.len() == old(data_buf)@.len(),
+        final(mask_buf)@.len() == old(mask_buf)@.len(),
+))]
 fn filter_no_data_int(
     data_buf: &mut [u8],
     mask_buf: &mut [u8],
@@ -945,6 +1171,12 @@ fn filter_no_data_int(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(data_buf)@.len() == old(data_buf)@.len(),
+        final(mask_buf)@.len() == old(mask_buf)@.len(),
+))]
 fn filter_no_data_int_typed<T: IntFilterScalar>(
     data_buf: &mut [u8],
     mask_buf: &mut [u8],
@@ -959,21 +1191,36 @@ fn filter_no_data_int_typed<T: IntFilterScalar>(
     let orig_no_data = T::from_f64_trunc(*no_data_value);
     let orig_nd_f64 = orig_no_data.to_f64();
 
-    let mut min_val = f64::MAX;
-    let mut max_val = -f64::MAX;
+    let mut min_val = F64_MAX;
+    let mut max_val = F64_MIN;
     let mut modified_mask = false;
     let mut need_no_data = false;
 
-    for k in 0..mask_buf.len() {
-        if mask_buf.get(k).copied().unwrap_or(0) == 0 {
+    let n_pix = mask_buf.len();
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            mask_buf@.len() == old(mask_buf)@.len(),
+            mask_buf@.len() == n_pix,
+            data_buf@.len() == old(data_buf)@.len(),
+    ))]
+    for k in 0..n_pix {
+        if *mask_buf.get(k).unwrap_or(&0) == 0 {
             continue;
         }
         let mut cnt_invalid = 0usize;
+        let px_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                data_buf@.len() == old(data_buf)@.len(),
+                mask_buf@.len() == old(mask_buf)@.len(),
+                cnt_invalid <= m,
+        ))]
         for m in 0..n_depth {
-            let idx = (k * n_depth + m) * elem_sz;
+            let elem_idx = px_base.checked_add(m).ok_or(ErrCode::Failed)?;
+            let idx = elem_idx.checked_mul(elem_sz).ok_or(ErrCode::Failed)?;
             let z = T::read_slice_elem(data_buf.get(idx..).ok_or(ErrCode::Failed)?)?;
             if z == orig_no_data {
-                cnt_invalid += 1;
+                cnt_invalid = cnt_invalid.checked_add(1).ok_or(ErrCode::Failed)?;
             } else {
                 let zf = z.to_f64();
                 if zf < min_val {
@@ -992,7 +1239,7 @@ fn filter_no_data_int_typed<T: IntFilterScalar>(
         }
     }
 
-    if min_val == f64::MAX && max_val == -f64::MAX {
+    if min_val == F64_MAX && max_val == F64_MIN {
         *max_z_error = 0.5;
         return Ok(FilterResult {
             modified_mask,
@@ -1037,10 +1284,24 @@ fn filter_no_data_int_typed<T: IntFilterScalar>(
         }
 
         if new_no_data != orig_no_data {
-            for (k, &mask_b) in mask_buf.iter().enumerate() {
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    mask_buf@.len() == old(mask_buf)@.len(),
+                    mask_buf@.len() == n_pix,
+                    data_buf@.len() == old(data_buf)@.len(),
+            ))]
+            for k in 0..n_pix {
+                let mask_b = *mask_buf.get(k).ok_or(ErrCode::Failed)?;
                 if mask_b != 0 {
+                    let px_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                    #[cfg_attr(verus_keep_ghost, verus_spec(
+                        invariant
+                            data_buf@.len() == old(data_buf)@.len(),
+                            mask_buf@.len() == old(mask_buf)@.len(),
+                    ))]
                     for m in 0..n_depth {
-                        let idx = (k * n_depth + m) * elem_sz;
+                        let elem_idx = px_base.checked_add(m).ok_or(ErrCode::Failed)?;
+                        let idx = elem_idx.checked_mul(elem_sz).ok_or(ErrCode::Failed)?;
                         let slice = data_buf.get_mut(idx..).ok_or(ErrCode::Failed)?;
                         if T::read_slice_elem(slice)? == orig_no_data {
                             new_no_data.write_slice_elem(slice)?;
@@ -1059,8 +1320,10 @@ fn filter_no_data_int_typed<T: IntFilterScalar>(
     Ok(FilterResult { modified_mask, need_no_data, is_all_int: false, min_val, max_val })
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 trait FloatFilterScalar<const N: usize>: Copy + PartialEq + PartialOrd + 'static {
     const CHECK_ND_BOUNDS: bool;
+    const MIN_ABS_F64: f64;
     const MAX_ABS_F64: f64;
     const LOW_INT_LIMIT: f64;
     const HIGH_INT_LIMIT: f64;
@@ -1072,11 +1335,13 @@ trait FloatFilterScalar<const N: usize>: Copy + PartialEq + PartialOrd + 'static
     fn is_nan_scalar(self) -> bool;
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl FloatFilterScalar<4> for f32 {
     const CHECK_ND_BOUNDS: bool = true;
-    const MAX_ABS_F64: f64 = f32::MAX as f64;
-    const LOW_INT_LIMIT: f64 = -((1_i64 << 23) as f64);
-    const HIGH_INT_LIMIT: f64 = (1_i64 << 23) as f64;
+    const MIN_ABS_F64: f64 = F32_MIN_F64;
+    const MAX_ABS_F64: f64 = F32_MAX_F64;
+    const LOW_INT_LIMIT: f64 = -8_388_608.0;
+    const HIGH_INT_LIMIT: f64 = 8_388_608.0;
 
     #[inline]
     fn read_chunk(bytes: &[u8; 4]) -> Self {
@@ -1109,11 +1374,13 @@ impl FloatFilterScalar<4> for f32 {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl FloatFilterScalar<8> for f64 {
     const CHECK_ND_BOUNDS: bool = false;
-    const MAX_ABS_F64: f64 = f64::MAX;
-    const LOW_INT_LIMIT: f64 = -((1_i64 << 53) as f64);
-    const HIGH_INT_LIMIT: f64 = (1_i64 << 53) as f64;
+    const MIN_ABS_F64: f64 = F64_MIN;
+    const MAX_ABS_F64: f64 = F64_MAX;
+    const LOW_INT_LIMIT: f64 = -9_007_199_254_740_992.0;
+    const HIGH_INT_LIMIT: f64 = 9_007_199_254_740_992.0;
 
     #[inline]
     fn read_chunk(bytes: &[u8; 8]) -> Self {
@@ -1147,6 +1414,7 @@ impl FloatFilterScalar<8> for f64 {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn scan_float_no_nan(
     arr: &[u8],
     mask: Option<&[u8]>,
@@ -1166,6 +1434,7 @@ fn scan_float_no_nan(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn scan_float_no_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
     arr: &[u8],
     mask: Option<&[u8]>,
@@ -1173,17 +1442,25 @@ fn scan_float_no_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
     n_pix: usize,
     max_z_error: &mut f64,
 ) -> LercResult<Option<FilterResult>> {
-    let (chunks, rem) = arr.as_chunks::<N>();
-    if !rem.is_empty() || chunks.len() != n_depth * n_pix {
+    let total_elems = n_depth.checked_mul(n_pix).ok_or(ErrCode::Failed)?;
+    let expected_bytes = total_elems.checked_mul(N).ok_or(ErrCode::Failed)?;
+    if N == 0 || arr.len() != expected_bytes {
         return Err(ErrCode::Failed);
     }
     let mut b_all_int = true;
-    let mut min_val = f64::MAX;
-    let mut max_val = -f64::MAX;
+    let mut min_val = F64_MAX;
+    let mut max_val = F64_MIN;
 
     match mask {
         None => {
-            for c in chunks {
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    arr@.len() == expected_bytes,
+                    N > 0,
+            ))]
+            for idx in 0..total_elems {
+                let off = idx.checked_mul(N).ok_or(ErrCode::Failed)?;
+                let c = arr.get(off..).and_then(|s| s.first_chunk::<N>()).ok_or(ErrCode::Failed)?;
                 let z_val = T::read_chunk(c);
                 let zf = z_val.to_f64();
                 if zf.is_nan() {
@@ -1204,11 +1481,29 @@ fn scan_float_no_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
             if m.len() != n_pix {
                 return Err(ErrCode::Failed);
             }
-            for (px, &valid) in chunks.chunks_exact(n_depth).zip(m.iter()) {
-                if valid == 0 {
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    m@.len() == n_pix,
+                    arr@.len() == expected_bytes,
+                    N > 0,
+            ))]
+            for k in 0..n_pix {
+                if *m.get(k).ok_or(ErrCode::Failed)? == 0 {
                     continue;
                 }
-                for c in px {
+                let px_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        arr@.len() == expected_bytes,
+                        N > 0,
+                ))]
+                for d in 0..n_depth {
+                    let elem_idx = px_base.checked_add(d).ok_or(ErrCode::Failed)?;
+                    let off = elem_idx.checked_mul(N).ok_or(ErrCode::Failed)?;
+                    let c = arr
+                        .get(off..)
+                        .and_then(|s| s.first_chunk::<N>())
+                        .ok_or(ErrCode::Failed)?;
                     let z_val = T::read_chunk(c);
                     let zf = z_val.to_f64();
                     if zf.is_nan() {
@@ -1228,7 +1523,7 @@ fn scan_float_no_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
         }
     }
 
-    if min_val == f64::MAX && max_val == -f64::MAX {
+    if min_val == F64_MAX && max_val == F64_MIN {
         *max_z_error = 0.0;
         return Ok(Some(FilterResult {
             modified_mask: false,
@@ -1259,6 +1554,12 @@ fn scan_float_no_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(data_buf)@.len() == old(data_buf)@.len(),
+        final(mask_buf)@.len() == old(mask_buf)@.len(),
+))]
 fn filter_no_data_and_nan(
     data_buf: &mut [u8],
     mask_buf: &mut [u8],
@@ -1291,6 +1592,7 @@ fn filter_no_data_and_nan(
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 struct FilterPassState {
     modified_mask: bool,
     b_has_no_data_values_left: bool,
@@ -1301,30 +1603,46 @@ struct FilterPassState {
 }
 
 #[inline(always)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        N > 0,
+    ensures
+        final(px)@.len() == old(px)@.len(),
+))]
 fn filter_one_pixel<T: FloatFilterScalar<N>, const N: usize>(
-    px: &mut [[u8; N]],
+    px: &mut [u8],
     mask_slot: &mut u8,
     n_depth: usize,
     b_pass_no_data: bool,
     orig_no_data: T,
     state: &mut FilterPassState,
-) {
+) -> LercResult<()> {
     if *mask_slot == 0 {
-        return;
+        return Ok(());
     }
     let mut cnt_invalid = 0usize;
-    for chunk in px.iter_mut() {
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            px@.len() == old(px)@.len(),
+            cnt_invalid <= d,
+            N > 0,
+    ))]
+    for d in 0..n_depth {
+        let off = d.checked_mul(N).ok_or(ErrCode::Failed)?;
+        let chunk =
+            px.get_mut(off..).and_then(|s| s.first_chunk_mut::<N>()).ok_or(ErrCode::Failed)?;
         let z_val = T::read_chunk(chunk);
         if z_val.is_nan_scalar() {
             state.b_has_nan = true;
-            cnt_invalid += 1;
+            cnt_invalid = cnt_invalid.checked_add(1).ok_or(ErrCode::Failed)?;
             if b_pass_no_data && n_depth > 1 {
                 orig_no_data.write_chunk(chunk);
             } else if n_depth == 1 {
                 T::from_f64(0.0).write_chunk(chunk);
             }
         } else if b_pass_no_data && z_val == orig_no_data {
-            cnt_invalid += 1;
+            cnt_invalid = cnt_invalid.checked_add(1).ok_or(ErrCode::Failed)?;
         } else {
             let zf = z_val.to_f64();
             if zf < state.min_val {
@@ -1344,8 +1662,15 @@ fn filter_one_pixel<T: FloatFilterScalar<N>, const N: usize>(
     } else if cnt_invalid > 0 {
         state.b_has_no_data_values_left = true;
     }
+    Ok(())
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(data_buf)@.len() == old(data_buf)@.len(),
+        final(mask_buf)@.len() == old(mask_buf)@.len(),
+))]
 fn filter_no_data_and_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
     data_buf: &mut [u8],
     mask_buf: &mut [u8],
@@ -1357,16 +1682,18 @@ fn filter_no_data_and_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
     if b_pass_no_data
         && (no_data_value.is_nan()
             || (T::CHECK_ND_BOUNDS
-                && (*no_data_value < -T::MAX_ABS_F64 || *no_data_value > T::MAX_ABS_F64)))
+                && (*no_data_value < T::MIN_ABS_F64 || *no_data_value > T::MAX_ABS_F64)))
     {
         return Err(ErrCode::WrongParam);
     }
     let orig_no_data =
-        if b_pass_no_data { T::from_f64(*no_data_value) } else { T::from_f64(-T::MAX_ABS_F64) };
+        if b_pass_no_data { T::from_f64(*no_data_value) } else { T::from_f64(T::MIN_ABS_F64) };
     let orig_nd_f64 = orig_no_data.to_f64();
 
-    let (chunks, rem) = data_buf.as_chunks_mut::<N>();
-    if !rem.is_empty() || chunks.len() != mask_buf.len().saturating_mul(n_depth) {
+    let n_pix = mask_buf.len();
+    let px_bytes = n_depth.checked_mul(N).ok_or(ErrCode::Failed)?;
+    let expected_bytes = n_pix.checked_mul(px_bytes).ok_or(ErrCode::Failed)?;
+    if N == 0 || data_buf.len() != expected_bytes {
         return Err(ErrCode::Failed);
     }
 
@@ -1375,37 +1702,31 @@ fn filter_no_data_and_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
         b_has_no_data_values_left: false,
         b_all_int: true,
         b_has_nan: false,
-        min_val: f64::MAX,
-        max_val: -f64::MAX,
+        min_val: F64_MAX,
+        max_val: F64_MIN,
     };
 
-    if n_depth == 1 {
-        for (chunk, mask_slot) in chunks.iter_mut().zip(mask_buf.iter_mut()) {
-            filter_one_pixel::<T, N>(
-                core::slice::from_mut(chunk),
-                mask_slot,
-                1,
-                b_pass_no_data,
-                orig_no_data,
-                &mut state,
-            );
-        }
-    } else if n_depth == 4 {
-        let (pix4, _) = chunks.as_chunks_mut::<4>();
-        for (px, mask_slot) in pix4.iter_mut().zip(mask_buf.iter_mut()) {
-            filter_one_pixel::<T, N>(px, mask_slot, 4, b_pass_no_data, orig_no_data, &mut state);
-        }
-    } else {
-        for (px, mask_slot) in chunks.chunks_exact_mut(n_depth).zip(mask_buf.iter_mut()) {
-            filter_one_pixel::<T, N>(
-                px,
-                mask_slot,
-                n_depth,
-                b_pass_no_data,
-                orig_no_data,
-                &mut state,
-            );
-        }
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            data_buf@.len() == old(data_buf)@.len(),
+            mask_buf@.len() == old(mask_buf)@.len(),
+            mask_buf@.len() == n_pix,
+            data_buf@.len() == expected_bytes,
+            N > 0,
+    ))]
+    for k in 0..n_pix {
+        let px_start = k.checked_mul(px_bytes).ok_or(ErrCode::Failed)?;
+        let px_end = px_start.checked_add(px_bytes).ok_or(ErrCode::Failed)?;
+        let px = data_buf.get_mut(px_start..px_end).ok_or(ErrCode::Failed)?;
+        let mask_slot = mask_buf.get_mut(k).ok_or(ErrCode::Failed)?;
+        filter_one_pixel::<T, N>(
+            px,
+            mask_slot,
+            n_depth,
+            b_pass_no_data,
+            orig_no_data,
+            &mut state,
+        )?;
     }
 
     let modified_mask = state.modified_mask;
@@ -1415,7 +1736,7 @@ fn filter_no_data_and_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
     let min_val = state.min_val;
     let max_val = state.max_val;
 
-    if min_val == f64::MAX && max_val == -f64::MAX {
+    if min_val == F64_MAX && max_val == F64_MIN {
         *max_z_error = 0.0;
         return Ok(FilterResult {
             modified_mask,
@@ -1475,10 +1796,32 @@ fn filter_no_data_and_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
             find_new_no_data_below_valid_min::<T, N>(min_val, max_z_err_l, b_all_int)
         {
             if remap_val != orig_no_data {
-                let (chunks, _) = data_buf.as_chunks_mut::<N>();
-                for (px, &mask_b) in chunks.chunks_exact_mut(n_depth).zip(mask_buf.iter()) {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        data_buf@.len() == old(data_buf)@.len(),
+                        mask_buf@.len() == old(mask_buf)@.len(),
+                        mask_buf@.len() == n_pix,
+                        data_buf@.len() == expected_bytes,
+                        N > 0,
+                ))]
+                for k in 0..n_pix {
+                    let mask_b = *mask_buf.get(k).ok_or(ErrCode::Failed)?;
                     if mask_b != 0 {
-                        for chunk in px.iter_mut() {
+                        let px_base = k.checked_mul(n_depth).ok_or(ErrCode::Failed)?;
+                        #[cfg_attr(verus_keep_ghost, verus_spec(
+                            invariant
+                                data_buf@.len() == old(data_buf)@.len(),
+                                mask_buf@.len() == old(mask_buf)@.len(),
+                                data_buf@.len() == expected_bytes,
+                                N > 0,
+                        ))]
+                        for d in 0..n_depth {
+                            let elem_idx = px_base.checked_add(d).ok_or(ErrCode::Failed)?;
+                            let off = elem_idx.checked_mul(N).ok_or(ErrCode::Failed)?;
+                            let chunk = data_buf
+                                .get_mut(off..)
+                                .and_then(|s| s.first_chunk_mut::<N>())
+                                .ok_or(ErrCode::Failed)?;
                             if T::read_chunk(chunk) == orig_no_data {
                                 remap_val.write_chunk(chunk);
                             }
@@ -1505,59 +1848,122 @@ fn filter_no_data_and_nan_typed<T: FloatFilterScalar<N>, const N: usize>(
     })
 }
 
+#[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+fn f64_total_gt(a: f64, b: f64) -> bool {
+    let mut ai = a.to_bits() as i64;
+    let mut bi = b.to_bits() as i64;
+    ai ^= ((ai >> 63i64) as u64 >> 1u64) as i64;
+    bi ^= ((bi >> 63i64) as u64 >> 1u64) as i64;
+    ai > bi
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 fn find_new_no_data_below_valid_min<T: FloatFilterScalar<N>, const N: usize>(
     min_val: f64,
     max_z_err: f64,
     b_all_int: bool,
 ) -> Option<T> {
     let cutoff = T::from_f64(min_val - 2.0 * max_z_err);
-    let mut cands: [T; 11] = [T::from_f64(0.0); 11];
-    let n_cands = if b_all_int {
+    let zero = T::from_f64(0.0);
+    let (mut cands, n_cands) = if b_all_int {
         let large = if min_val > 0.0 { floor_f64(min_val / 2.0) } else { min_val * 2.0 };
-        let raw = [
-            min_val - 4.0 * max_z_err,
-            min_val - 1.0,
-            min_val - 10.0,
-            min_val - 100.0,
-            min_val - 1000.0,
-            min_val - 10000.0,
-            large,
-        ];
-        for (slot, val) in cands.iter_mut().zip(raw) {
-            *slot = T::from_f64(val);
-        }
-        7
+        (
+            [
+                T::from_f64(min_val - 4.0 * max_z_err),
+                T::from_f64(min_val - 1.0),
+                T::from_f64(min_val - 10.0),
+                T::from_f64(min_val - 100.0),
+                T::from_f64(min_val - 1000.0),
+                T::from_f64(min_val - 10000.0),
+                T::from_f64(large),
+                zero,
+                zero,
+                zero,
+                zero,
+            ],
+            7usize,
+        )
     } else {
         let large = if min_val > 0.0 { min_val / 2.0 } else { min_val * 2.0 };
-        let raw = [
-            min_val - 4.0 * max_z_err,
-            min_val - 0.0001,
-            min_val - 0.001,
-            min_val - 0.01,
-            min_val - 0.1,
-            min_val - 1.0,
-            min_val - 10.0,
-            min_val - 100.0,
-            min_val - 1000.0,
-            min_val - 10000.0,
-            large,
-        ];
-        for (slot, val) in cands.iter_mut().zip(raw) {
-            *slot = T::from_f64(val);
-        }
-        11
+        (
+            [
+                T::from_f64(min_val - 4.0 * max_z_err),
+                T::from_f64(min_val - 0.0001),
+                T::from_f64(min_val - 0.001),
+                T::from_f64(min_val - 0.01),
+                T::from_f64(min_val - 0.1),
+                T::from_f64(min_val - 1.0),
+                T::from_f64(min_val - 10.0),
+                T::from_f64(min_val - 100.0),
+                T::from_f64(min_val - 1000.0),
+                T::from_f64(min_val - 10000.0),
+                T::from_f64(large),
+            ],
+            11usize,
+        )
     };
 
-    let active = cands.get_mut(..n_cands)?;
-    active.sort_by(|a, b| b.to_f64().total_cmp(&a.to_f64()));
+    // Sort `cands[..n_cands]` descending by `total_cmp` order.
+    let mut i = 1usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            1 <= i && i <= n_cands,
+            n_cands <= 11,
+            cands@.len() == 11,
+        decreases n_cands - i,
+    ))]
+    while i < n_cands {
+        let key = *cands.get(i)?;
+        let key_f = key.to_f64();
+        let mut j = i;
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                j <= i && i < n_cands && n_cands <= 11,
+                cands@.len() == 11,
+            decreases j,
+        ))]
+        while j > 0 {
+            let prev = *cands.get(j - 1)?;
+            if f64_total_gt(key_f, prev.to_f64()) {
+                *cands.get_mut(j)? = prev;
+                j -= 1;
+            } else {
+                break;
+            }
+        }
+        *cands.get_mut(j)? = key;
+        i += 1;
+    }
 
     if b_all_int {
         let low = T::from_f64(T::LOW_INT_LIMIT);
-        active.iter().copied().find(|&c| c > low && c < cutoff && c.is_int())
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                n_cands <= 11,
+                cands@.len() == 11,
+        ))]
+        for idx in 0..n_cands {
+            let c = *cands.get(idx)?;
+            if c > low && c < cutoff && c.is_int() {
+                return Some(c);
+            }
+        }
     } else {
-        let low = T::from_f64(-T::MAX_ABS_F64);
-        active.iter().copied().find(|&c| c > low && c < cutoff)
+        let low = T::from_f64(T::MIN_ABS_F64);
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                n_cands <= 11,
+                cands@.len() == 11,
+        ))]
+        for idx in 0..n_cands {
+            let c = *cands.get(idx)?;
+            if c > low && c < cutoff {
+                return Some(c);
+            }
+        }
     }
+    None
 }
 
 /// Decodes a LERC2 or LERC1 blob into `dst` and optional `valid_bytes` / 4D `no_data` outputs
@@ -1915,6 +2321,14 @@ fn check_next_lerc2_band_header(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        old(decoder).inv(),
+    ensures
+        final(decoder).inv(),
+        final(band_dst)@.len() == old(band_dst)@.len(),
+))]
 fn decode_one_lerc2_band<M: ByteSink + ?Sized, U: WriteSlot<u8>, F: WriteSlot<f64>>(
     reader: &mut ByteReader<'_>,
     decoder: &mut Lerc2Decoder,
@@ -1927,25 +2341,33 @@ fn decode_one_lerc2_band<M: ByteSink + ?Sized, U: WriteSlot<u8>, F: WriteSlot<f6
     has_4d_nodata: bool,
     no_data: &mut NoDataOut<'_, U, F>,
 ) -> LercResult<()> {
-    let hdr = if let Some(mask_sink) = valid_bytes.filter(|_| i_band < n_masks) {
-        let mask_start = i_band * n_pix;
-        let mask_dst = mask_sink
-            .as_write_bytes_mut()
-            .get_mut(mask_start..mask_start + n_pix)
-            .ok_or(ErrCode::Failed)?;
-        decoder.decode_band_bytes_prezeroed(reader, dt, band_dst, Some(mask_dst))?
+    let hdr = if i_band < n_masks {
+        match valid_bytes {
+            Some(mask_sink) => {
+                let mask_start = i_band.checked_mul(n_pix).ok_or(ErrCode::Failed)?;
+                let mask_end = mask_start.checked_add(n_pix).ok_or(ErrCode::Failed)?;
+                let mask_dst = mask_sink
+                    .as_write_bytes_mut()
+                    .get_mut(mask_start..mask_end)
+                    .ok_or(ErrCode::Failed)?;
+                decoder.decode_band_bytes_prezeroed(reader, dt, band_dst, Some(mask_dst))?
+            }
+            None => decoder.decode_band_bytes_prezeroed::<u8>(reader, dt, band_dst, None)?,
+        }
     } else {
         decoder.decode_band_bytes_prezeroed::<u8>(reader, dt, band_dst, None)?
     };
     if has_4d_nodata && hdr.pass_no_data_values != 0 {
         remap_no_data_bytes(band_dst, decoder.bit_mask(), &hdr)?;
     }
-    if has_4d_nodata
-        && let (Some(uses), Some(vals)) =
-            (no_data.uses_no_data.as_deref_mut(), no_data.no_data_values.as_deref_mut())
-        && let (Some(u_slot), Some(v_slot)) = (uses.get_mut(i_band), vals.get_mut(i_band))
-    {
-        u_slot.write_slot(u8::from(hdr.pass_no_data_values != 0));
+    if !has_4d_nodata {
+        return Ok(());
+    }
+    let (Some(uses), Some(vals)) = (&mut no_data.uses_no_data, &mut no_data.no_data_values) else {
+        return Ok(());
+    };
+    if let (Some(u_slot), Some(v_slot)) = (uses.get_mut(i_band), vals.get_mut(i_band)) {
+        u_slot.write_slot(if hdr.pass_no_data_values != 0 { 1 } else { 0 });
         v_slot.write_slot(hdr.no_data_val_orig);
     }
     Ok(())
