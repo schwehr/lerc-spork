@@ -47,8 +47,6 @@ trait Lerc2Scalar: Copy + PartialEq + 'static {
             final(dst)@.len() == old(dst)@.len(),
     ))]
     fn write_first(self, dst: &mut [u8]) -> LercResult<()>;
-    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
-    fn write_exact(self, dst: &mut [u8]);
     fn to_f64(self) -> f64;
     fn from_f64_sat(v: f64) -> Self;
     fn from_i64_clamped(v: i64) -> Self;
@@ -82,12 +80,6 @@ macro_rules! impl_lerc2_scalar_int {
             fn write_first(self, dst: &mut [u8]) -> LercResult<()> {
                 *dst.first_chunk_mut::<$n>().ok_or(ErrCode::Failed)? = self.to_le_bytes();
                 Ok(())
-            }
-
-            #[inline]
-            #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
-            fn write_exact(self, dst: &mut [u8]) {
-                dst.copy_from_slice(&self.to_le_bytes());
             }
 
             #[inline]
@@ -141,12 +133,6 @@ macro_rules! impl_lerc2_scalar_float {
             fn write_first(self, dst: &mut [u8]) -> LercResult<()> {
                 *dst.first_chunk_mut::<$n>().ok_or(ErrCode::Failed)? = self.to_le_bytes();
                 Ok(())
-            }
-
-            #[inline]
-            #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
-            fn write_exact(self, dst: &mut [u8]) {
-                dst.copy_from_slice(&self.to_le_bytes());
             }
 
             #[inline]
@@ -841,6 +827,8 @@ impl Lerc2Decoder {
         requires
             old(self).inv(),
             spec_valid_header(*header),
+            old(self).bit_mask.spec_width() == header.n_cols as usize,
+            old(self).bit_mask.spec_height() == header.n_rows as usize,
         ensures
             final(self).inv(),
             final(dst_bytes)@.len() == old(dst_bytes)@.len(),
@@ -863,9 +851,12 @@ impl Lerc2Decoder {
             invariant
                 self.inv(),
                 spec_valid_header(*header),
+                self.bit_mask.spec_width() == n_cols,
+                self.bit_mask.spec_height() == n_rows,
                 dst_bytes@.len() == old(dst_bytes)@.len(),
                 1 <= mb_size && mb_size <= 32,
                 n_rows == header.n_rows as usize && n_cols == header.n_cols as usize,
+                n_depth == header.n_depth as usize,
                 num_tiles_vert as int == (n_rows as int) / (mb_size as int)
                     + (if (n_rows as int) % (mb_size as int) > 0 { 1int } else { 0int }),
                 num_tiles_hori as int == (n_cols as int) / (mb_size as int)
@@ -887,9 +878,12 @@ impl Lerc2Decoder {
                 invariant
                     self.inv(),
                     spec_valid_header(*header),
+                    self.bit_mask.spec_width() == n_cols,
+                    self.bit_mask.spec_height() == n_rows,
                     dst_bytes@.len() == old(dst_bytes)@.len(),
                     1 <= mb_size && mb_size <= 32,
                     n_rows == header.n_rows as usize && n_cols == header.n_cols as usize,
+                    n_depth == header.n_depth as usize,
                     num_tiles_hori as int == (n_cols as int) / (mb_size as int)
                         + (if (n_cols as int) % (mb_size as int) > 0 { 1int } else { 0int }),
                     i0 <= i1 && i1 <= n_rows,
@@ -910,8 +904,11 @@ impl Lerc2Decoder {
                     invariant
                         self.inv(),
                         spec_valid_header(*header),
+                        self.bit_mask.spec_width() == n_cols,
+                        self.bit_mask.spec_height() == n_rows,
                         dst_bytes@.len() == old(dst_bytes)@.len(),
                         n_rows == header.n_rows as usize && n_cols == header.n_cols as usize,
+                        n_depth == header.n_depth as usize,
                         i0 <= i1 && i1 <= n_rows,
                         j0 <= j1 && j1 <= n_cols,
                 ))]
@@ -924,16 +921,20 @@ impl Lerc2Decoder {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
-    #[cfg_attr(verus_keep_ghost, verus_verify(external_body))]
+    #[allow(clippy::too_many_arguments, clippy::manual_range_contains)]
     #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
         requires
             old(self).inv(),
             spec_valid_header(*header),
+            old(self).bit_mask.spec_width() == header.n_cols as usize,
+            old(self).bit_mask.spec_height() == header.n_rows as usize,
             i0 <= i1 && i1 <= header.n_rows as usize,
             j0 <= j1 && j1 <= header.n_cols as usize,
+            i_depth < header.n_depth as usize,
         ensures
             final(self).inv(),
+            final(self).bit_mask.spec_width() == old(self).bit_mask.spec_width(),
+            final(self).bit_mask.spec_height() == old(self).bit_mask.spec_height(),
             final(dst_bytes)@.len() == old(dst_bytes)@.len(),
     ))]
     fn read_tile<T: Lerc2Scalar>(
@@ -958,19 +959,47 @@ impl Lerc2Decoder {
             return Err(ErrCode::Failed);
         }
 
+        let _n_rows = header.n_rows as usize;
         let n_cols = header.n_cols as usize;
         let n_depth = header.n_depth as usize;
         let bits67 = compr_flag >> 6;
         let mode = compr_flag & 3;
 
         if mode == 2 {
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    self.inv(),
+                    self.bit_mask.spec_width() == n_cols,
+                    self.bit_mask.spec_height() == _n_rows,
+                    dst_bytes@.len() == old(dst_bytes)@.len(),
+                    i1 <= _n_rows && j0 <= j1 && j1 <= n_cols,
+                    n_depth == header.n_depth as usize,
+                    i_depth < n_depth,
+            ))]
             for i in i0..i1 {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == n_cols,
+                        self.bit_mask.spec_height() == _n_rows,
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                        i < _n_rows && j1 <= n_cols,
+                        n_depth == header.n_depth as usize,
+                        i_depth < n_depth,
+                ))]
                 for j in j0..j1 {
-                    let k = i * n_cols + j;
+                    let k = i.checked_mul(n_cols).and_then(|v| v.checked_add(j)).ok_or(ErrCode::Failed)?;
                     if self.bit_mask.is_valid(k) {
-                        let m = k * n_depth + i_depth;
-                        let val =
-                            if b_diff_enc { read_elem::<T>(dst_bytes, m - 1)? } else { T::ZERO };
+                        let m = k
+                            .checked_mul(n_depth)
+                            .and_then(|v| v.checked_add(i_depth))
+                            .ok_or(ErrCode::Failed)?;
+                        let val = if b_diff_enc {
+                            let prev_m = m.checked_sub(1).ok_or(ErrCode::Failed)?;
+                            read_elem::<T>(dst_bytes, prev_m)?
+                        } else {
+                            T::ZERO
+                        };
                         write_elem(dst_bytes, m, val)?;
                     }
                 }
@@ -982,12 +1011,36 @@ impl Lerc2Decoder {
             if b_diff_enc {
                 return Err(ErrCode::Failed);
             }
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    self.inv(),
+                    self.bit_mask.spec_width() == n_cols,
+                    self.bit_mask.spec_height() == _n_rows,
+                    dst_bytes@.len() == old(dst_bytes)@.len(),
+                    i1 <= _n_rows && j0 <= j1 && j1 <= n_cols,
+                    n_depth == header.n_depth as usize,
+                    i_depth < n_depth,
+            ))]
             for i in i0..i1 {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == n_cols,
+                        self.bit_mask.spec_height() == _n_rows,
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                        i < _n_rows && j1 <= n_cols,
+                        n_depth == header.n_depth as usize,
+                        i_depth < n_depth,
+                ))]
                 for j in j0..j1 {
-                    let k = i * n_cols + j;
+                    let k = i.checked_mul(n_cols).and_then(|v| v.checked_add(j)).ok_or(ErrCode::Failed)?;
                     if self.bit_mask.is_valid(k) {
                         let val = T::read_first(reader.read_bytes(size_of::<T>())?)?;
-                        write_elem(dst_bytes, k * n_depth + i_depth, val)?;
+                        let m = k
+                            .checked_mul(n_depth)
+                            .and_then(|v| v.checked_add(i_depth))
+                            .ok_or(ErrCode::Failed)?;
+                        write_elem(dst_bytes, m, val)?;
                     }
                 }
             }
@@ -1005,13 +1058,37 @@ impl Lerc2Decoder {
 
         if mode == 3 {
             let const_val = T::from_f64_sat(offset);
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    self.inv(),
+                    self.bit_mask.spec_width() == n_cols,
+                    self.bit_mask.spec_height() == _n_rows,
+                    dst_bytes@.len() == old(dst_bytes)@.len(),
+                    i1 <= _n_rows && j0 <= j1 && j1 <= n_cols,
+                    n_depth == header.n_depth as usize,
+                    i_depth < n_depth,
+            ))]
             for i in i0..i1 {
+                #[cfg_attr(verus_keep_ghost, verus_spec(
+                    invariant
+                        self.inv(),
+                        self.bit_mask.spec_width() == n_cols,
+                        self.bit_mask.spec_height() == _n_rows,
+                        dst_bytes@.len() == old(dst_bytes)@.len(),
+                        i < _n_rows && j1 <= n_cols,
+                        n_depth == header.n_depth as usize,
+                        i_depth < n_depth,
+                ))]
                 for j in j0..j1 {
-                    let k = i * n_cols + j;
+                    let k = i.checked_mul(n_cols).and_then(|v| v.checked_add(j)).ok_or(ErrCode::Failed)?;
                     if self.bit_mask.is_valid(k) {
-                        let m = k * n_depth + i_depth;
+                        let m = k
+                            .checked_mul(n_depth)
+                            .and_then(|v| v.checked_add(i_depth))
+                            .ok_or(ErrCode::Failed)?;
                         let val = if b_diff_enc {
-                            let prev = read_elem::<T>(dst_bytes, m - 1)?.to_f64();
+                            let prev_m = m.checked_sub(1).ok_or(ErrCode::Failed)?;
+                            let prev = read_elem::<T>(dst_bytes, prev_m)?.to_f64();
                             T::from_f64_sat(c_min_f64(offset + prev, z_max))
                         } else {
                             const_val
@@ -1023,7 +1100,9 @@ impl Lerc2Decoder {
             return Ok(());
         }
 
-        let max_element_count = (i1 - i0) * (j1 - j0);
+        let tile_h = i1 - i0;
+        let tile_w = j1 - j0;
+        let max_element_count = tile_h.checked_mul(tile_w).ok_or(ErrCode::Failed)?;
         let max_possible_code = bitstuffer2::decode_into(
             reader,
             &mut self.tile_buf,
@@ -1033,273 +1112,124 @@ impl Lerc2Decoder {
 
         let inv_scale = 2.0 * header.max_z_error;
         let all_valid_tile = self.tile_buf.len() == max_element_count;
-        let tile_w = j1 - j0;
         let elem_bytes = size_of::<T>();
+        if elem_bytes == 0 {
+            return Err(ErrCode::Failed);
+        }
 
         let can_int_fast = T::IS_INT
             && !b_diff_enc
             && inv_scale.is_finite()
-            && (1.0..=1_048_576.0).contains(&inv_scale)
+            && inv_scale >= 1.0
+            && inv_scale <= 1_048_576.0
             && floor_f64(inv_scale) == inv_scale
             && offset.is_finite()
             && floor_f64(offset) == offset
-            && (-4_294_967_296.0..=4_294_967_296.0).contains(&offset)
+            && offset >= -4_294_967_296.0
+            && offset <= 4_294_967_296.0
             && z_max.is_finite()
             && floor_f64(z_max) == z_max
-            && (((i64::MIN / 2) as f64)..=((i64::MAX / 2) as f64)).contains(&z_max);
+            && z_max >= ((i64::MIN / 2) as f64)
+            && z_max <= ((i64::MAX / 2) as f64);
+
+        let offset_i64 = offset as i64;
+        let scale_i64 = inv_scale as i64;
+        let z_max_i64 = z_max as i64;
+        let in_type_bounds =
+            offset_i64 >= T::MIN_I64 && z_max_i64 >= T::MIN_I64 && z_max_i64 <= T::MAX_I64;
+        let no_z_max_clamp = i64::from(max_possible_code)
+            .checked_mul(scale_i64)
+            .and_then(|prod| offset_i64.checked_add(prod))
+            .is_some_and(|hi| hi <= z_max_i64);
+        let no_float_clamp = offset.is_finite()
+            && inv_scale.is_finite()
+            && inv_scale >= 0.0
+            && z_max.is_finite()
+            && (offset + f64::from(max_possible_code) * inv_scale) <= z_max;
+
+        let p = TileDecodeParams {
+            can_int_fast,
+            in_type_bounds,
+            no_z_max_clamp,
+            no_float_clamp,
+            offset_i64,
+            scale_i64,
+            z_max_i64,
+            offset,
+            inv_scale,
+            z_max,
+        };
 
         if all_valid_tile && !b_diff_enc {
-            let codes_slice = self.tile_buf.get(..max_element_count).ok_or(ErrCode::Failed)?;
-            let mut codes_rows = codes_slice.chunks_exact(tile_w);
-
+            let codes = self.tile_buf.get(..max_element_count).ok_or(ErrCode::Failed)?;
             if n_depth == 1 {
-                let row_bytes = tile_w * elem_bytes;
-                if can_int_fast {
-                    let offset_i64 = offset as i64;
-                    let scale_i64 = inv_scale as i64;
-                    let z_max_i64 = z_max as i64;
-                    let in_type_bounds = offset_i64 >= T::MIN_I64
-                        && z_max_i64 >= T::MIN_I64
-                        && z_max_i64 <= T::MAX_I64;
-                    let no_z_max_clamp = offset_i64
-                        .checked_add(i64::from(max_possible_code).saturating_mul(scale_i64))
-                        .is_some_and(|hi| hi <= z_max_i64);
-
-                    if in_type_bounds && no_z_max_clamp && scale_i64 == 1 {
-                        for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                            let r_start = (i * n_cols + j0) * elem_bytes;
-                            let dst_row = dst_bytes
-                                .get_mut(r_start..r_start + row_bytes)
-                                .ok_or(ErrCode::Failed)?;
-                            for (dst_slot, &code) in
-                                dst_row.chunks_exact_mut(elem_bytes).zip(codes_row)
-                            {
-                                T::from_i64_trunc(offset_i64.wrapping_add(i64::from(code)))
-                                    .write_exact(dst_slot);
-                            }
-                        }
-                    } else if in_type_bounds && no_z_max_clamp {
-                        for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                            let r_start = (i * n_cols + j0) * elem_bytes;
-                            let dst_row = dst_bytes
-                                .get_mut(r_start..r_start + row_bytes)
-                                .ok_or(ErrCode::Failed)?;
-                            for (dst_slot, &code) in
-                                dst_row.chunks_exact_mut(elem_bytes).zip(codes_row)
-                            {
-                                T::from_i64_trunc(
-                                    offset_i64
-                                        .wrapping_add(i64::from(code).wrapping_mul(scale_i64)),
-                                )
-                                .write_exact(dst_slot);
-                            }
-                        }
-                    } else if in_type_bounds {
-                        for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                            let r_start = (i * n_cols + j0) * elem_bytes;
-                            let dst_row = dst_bytes
-                                .get_mut(r_start..r_start + row_bytes)
-                                .ok_or(ErrCode::Failed)?;
-                            for (dst_slot, &code) in
-                                dst_row.chunks_exact_mut(elem_bytes).zip(codes_row)
-                            {
-                                let z = offset_i64
-                                    .wrapping_add(i64::from(code).wrapping_mul(scale_i64));
-                                T::from_i64_trunc(z.min(z_max_i64)).write_exact(dst_slot);
-                            }
-                        }
-                    } else {
-                        for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                            let r_start = (i * n_cols + j0) * elem_bytes;
-                            let dst_row = dst_bytes
-                                .get_mut(r_start..r_start + row_bytes)
-                                .ok_or(ErrCode::Failed)?;
-                            for (dst_slot, &code) in
-                                dst_row.chunks_exact_mut(elem_bytes).zip(codes_row)
-                            {
-                                let z = offset_i64
-                                    .wrapping_add(i64::from(code).wrapping_mul(scale_i64));
-                                T::from_i64_clamped(z.min(z_max_i64)).write_exact(dst_slot);
-                            }
-                        }
-                    }
-                    return Ok(());
-                }
-
-                let no_float_clamp = offset.is_finite()
-                    && inv_scale.is_finite()
-                    && inv_scale >= 0.0
-                    && z_max.is_finite()
-                    && (offset + f64::from(max_possible_code) * inv_scale) <= z_max;
-                if no_float_clamp {
-                    for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                        let r_start = (i * n_cols + j0) * elem_bytes;
-                        let dst_row = dst_bytes
-                            .get_mut(r_start..r_start + row_bytes)
-                            .ok_or(ErrCode::Failed)?;
-                        for (dst_slot, &code) in dst_row.chunks_exact_mut(elem_bytes).zip(codes_row)
-                        {
-                            // Non-FMA oracle: keep multiplication and addition separate.
-                            T::from_f64_sat(offset + f64::from(code) * inv_scale)
-                                .write_exact(dst_slot);
-                        }
-                    }
-                } else {
-                    for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                        let r_start = (i * n_cols + j0) * elem_bytes;
-                        let dst_row = dst_bytes
-                            .get_mut(r_start..r_start + row_bytes)
-                            .ok_or(ErrCode::Failed)?;
-                        for (dst_slot, &code) in dst_row.chunks_exact_mut(elem_bytes).zip(codes_row)
-                        {
-                            // Non-FMA oracle: keep multiplication and addition separate.
-                            let z = offset + f64::from(code) * inv_scale;
-                            T::from_f64_sat(c_min_f64(z, z_max)).write_exact(dst_slot);
-                        }
-                    }
-                }
-                return Ok(());
+                return write_tile_all_valid_depth1::<T>(
+                    dst_bytes, codes, i0, i1, j0, j1, n_cols, &p,
+                );
             }
-
-            let pix_bytes = n_depth * elem_bytes;
-            let row_bytes = tile_w * pix_bytes;
-            if n_depth == 3 && can_int_fast && elem_bytes == 1 {
-                let offset_i64 = offset as i64;
-                let scale_i64 = inv_scale as i64;
-                let z_max_i64 = z_max as i64;
-                let no_z_max_clamp = offset_i64 >= T::MIN_I64
-                    && z_max_i64 <= T::MAX_I64
-                    && offset_i64
-                        .checked_add(i64::from(max_possible_code).saturating_mul(scale_i64))
-                        .is_some_and(|hi| hi <= z_max_i64);
-                match i_depth {
-                    0 => {
-                        for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                            let r_start = (i * n_cols + j0) * 3;
-                            let dst_row = dst_bytes
-                                .get_mut(r_start..r_start + row_bytes)
-                                .ok_or(ErrCode::Failed)?;
-                            let (pix_chunks, _) = dst_row.as_chunks_mut::<3>();
-                            for ([s0, _, _], &code) in pix_chunks.iter_mut().zip(codes_row) {
-                                let z = offset_i64
-                                    .wrapping_add(i64::from(code).wrapping_mul(scale_i64));
-                                let v = if no_z_max_clamp {
-                                    T::from_i64_trunc(z)
-                                } else {
-                                    T::from_i64_clamped(z.min(z_max_i64))
-                                };
-                                v.write_exact(core::slice::from_mut(s0));
-                            }
-                        }
-                    }
-                    1 => {
-                        for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                            let r_start = (i * n_cols + j0) * 3;
-                            let dst_row = dst_bytes
-                                .get_mut(r_start..r_start + row_bytes)
-                                .ok_or(ErrCode::Failed)?;
-                            let (pix_chunks, _) = dst_row.as_chunks_mut::<3>();
-                            for ([_, s1, _], &code) in pix_chunks.iter_mut().zip(codes_row) {
-                                let z = offset_i64
-                                    .wrapping_add(i64::from(code).wrapping_mul(scale_i64));
-                                let v = if no_z_max_clamp {
-                                    T::from_i64_trunc(z)
-                                } else {
-                                    T::from_i64_clamped(z.min(z_max_i64))
-                                };
-                                v.write_exact(core::slice::from_mut(s1));
-                            }
-                        }
-                    }
-                    _ => {
-                        for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                            let r_start = (i * n_cols + j0) * 3;
-                            let dst_row = dst_bytes
-                                .get_mut(r_start..r_start + row_bytes)
-                                .ok_or(ErrCode::Failed)?;
-                            let (pix_chunks, _) = dst_row.as_chunks_mut::<3>();
-                            for ([_, _, s2], &code) in pix_chunks.iter_mut().zip(codes_row) {
-                                let z = offset_i64
-                                    .wrapping_add(i64::from(code).wrapping_mul(scale_i64));
-                                let v = if no_z_max_clamp {
-                                    T::from_i64_trunc(z)
-                                } else {
-                                    T::from_i64_clamped(z.min(z_max_i64))
-                                };
-                                v.write_exact(core::slice::from_mut(s2));
-                            }
-                        }
-                    }
-                }
-                return Ok(());
-            }
-            let depth_off = i_depth * elem_bytes;
-            for (i, codes_row) in (i0..i1).zip(codes_rows.by_ref()) {
-                let r_start = (i * n_cols + j0) * pix_bytes;
-                let dst_row =
-                    dst_bytes.get_mut(r_start..r_start + row_bytes).ok_or(ErrCode::Failed)?;
-                for (pix_slot, &code) in dst_row.chunks_exact_mut(pix_bytes).zip(codes_row) {
-                    if let Some(dst_slot) = pix_slot.get_mut(depth_off..depth_off + elem_bytes) {
-                        // Non-FMA oracle: keep multiplication and addition separate.
-                        let z = offset + f64::from(code) * inv_scale;
-                        T::from_f64_sat(c_min_f64(z, z_max)).write_exact(dst_slot);
-                    }
-                }
-            }
-            return Ok(());
+            return write_tile_all_valid_multidepth::<T>(
+                dst_bytes, codes, i0, i1, j0, j1, n_cols, n_depth, i_depth, &p,
+            );
         }
 
         if !b_diff_enc && n_depth == 1 {
-            let row_bytes = tile_w * elem_bytes;
-            let mut src_iter = self.tile_buf.iter().copied();
-            if can_int_fast {
-                let offset_i64 = offset as i64;
-                let scale_i64 = inv_scale as i64;
-                let z_max_i64 = z_max as i64;
-                for i in i0..i1 {
-                    let r_start = (i * n_cols + j0) * elem_bytes;
-                    let dst_row =
-                        dst_bytes.get_mut(r_start..r_start + row_bytes).ok_or(ErrCode::Failed)?;
-                    let k_base = i * n_cols + j0;
-                    for (j_off, dst_slot) in dst_row.chunks_exact_mut(elem_bytes).enumerate() {
-                        if self.bit_mask.is_valid_in_bounds(k_base + j_off) {
-                            let code = src_iter.next().ok_or(ErrCode::Failed)?;
-                            let z =
-                                offset_i64.wrapping_add(i64::from(code).wrapping_mul(scale_i64));
-                            T::from_i64_clamped(z.min(z_max_i64)).write_exact(dst_slot);
-                        }
-                    }
-                }
-            } else {
-                for i in i0..i1 {
-                    let r_start = (i * n_cols + j0) * elem_bytes;
-                    let dst_row =
-                        dst_bytes.get_mut(r_start..r_start + row_bytes).ok_or(ErrCode::Failed)?;
-                    let k_base = i * n_cols + j0;
-                    for (j_off, dst_slot) in dst_row.chunks_exact_mut(elem_bytes).enumerate() {
-                        if self.bit_mask.is_valid_in_bounds(k_base + j_off) {
-                            let code = src_iter.next().ok_or(ErrCode::Failed)?;
-                            // Non-FMA oracle: keep multiplication and addition separate.
-                            let z = offset + f64::from(code) * inv_scale;
-                            T::from_f64_sat(c_min_f64(z, z_max)).write_exact(dst_slot);
-                        }
-                    }
-                }
-            }
-            return Ok(());
+            return write_tile_masked_depth1::<T>(
+                &self.bit_mask,
+                &self.tile_buf,
+                dst_bytes,
+                i0,
+                i1,
+                j0,
+                j1,
+                n_cols,
+                &p,
+            );
         }
 
-        let mut src_iter = self.tile_buf.iter().copied();
+        let mut code_idx = 0usize;
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                self.inv(),
+                self.bit_mask.spec_width() == n_cols,
+                self.bit_mask.spec_height() == _n_rows,
+                dst_bytes@.len() == old(dst_bytes)@.len(),
+                i1 <= _n_rows && j0 <= j1 && j1 <= n_cols,
+                n_depth == header.n_depth as usize,
+                i_depth < n_depth,
+        ))]
         for i in i0..i1 {
+            #[cfg_attr(verus_keep_ghost, verus_spec(
+                invariant
+                    self.inv(),
+                    self.bit_mask.spec_width() == n_cols,
+                    self.bit_mask.spec_height() == _n_rows,
+                    dst_bytes@.len() == old(dst_bytes)@.len(),
+                    i < _n_rows && j1 <= n_cols,
+                    n_depth == header.n_depth as usize,
+                    i_depth < n_depth,
+            ))]
             for j in j0..j1 {
+                #[cfg(verus_keep_ghost)]
+                proof! {
+                    assert(
+                        (i as int) * (n_cols as int) <= (i as int) * (n_cols as int) + (j as int)
+                        && (i as int) * (n_cols as int) + (j as int) < (n_cols as int) * (_n_rows as int)
+                    ) by (nonlinear_arith)
+                        requires i < _n_rows, j < n_cols;
+                }
                 let k = i * n_cols + j;
                 if all_valid_tile || self.bit_mask.is_valid_in_bounds(k) {
-                    let code = src_iter.next().ok_or(ErrCode::Failed)?;
-                    let m = k * n_depth + i_depth;
+                    let code = *self.tile_buf.get(code_idx).ok_or(ErrCode::Failed)?;
+                    code_idx = code_idx.checked_add(1).ok_or(ErrCode::Failed)?;
+                    let m = k
+                        .checked_mul(n_depth)
+                        .and_then(|v| v.checked_add(i_depth))
+                        .ok_or(ErrCode::Failed)?;
                     // Non-FMA oracle: keep multiplication and addition separate.
                     let base = offset + f64::from(code) * inv_scale;
                     let z = if b_diff_enc {
-                        base + read_elem::<T>(dst_bytes, m - 1)?.to_f64()
+                        let prev_m = m.checked_sub(1).ok_or(ErrCode::Failed)?;
+                        base + read_elem::<T>(dst_bytes, prev_m)?.to_f64()
                     } else {
                         base
                     };
@@ -1310,6 +1240,327 @@ impl Lerc2Decoder {
 
         Ok(())
     }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+struct TileDecodeParams {
+    can_int_fast: bool,
+    in_type_bounds: bool,
+    no_z_max_clamp: bool,
+    no_float_clamp: bool,
+    offset_i64: i64,
+    scale_i64: i64,
+    z_max_i64: i64,
+    offset: f64,
+    inv_scale: f64,
+    z_max: f64,
+}
+
+#[inline]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+fn decode_code_depth1<T: Lerc2Scalar>(code: u32, p: &TileDecodeParams) -> T {
+    if p.can_int_fast {
+        if p.in_type_bounds && p.no_z_max_clamp && p.scale_i64 == 1 {
+            return T::from_i64_trunc(p.offset_i64.wrapping_add(i64::from(code)));
+        }
+        let z = p.offset_i64.wrapping_add(i64::from(code).wrapping_mul(p.scale_i64));
+        if p.in_type_bounds && p.no_z_max_clamp {
+            return T::from_i64_trunc(z);
+        }
+        if p.in_type_bounds {
+            return T::from_i64_trunc(z.min(p.z_max_i64));
+        }
+        return T::from_i64_clamped(z.min(p.z_max_i64));
+    }
+    // Non-FMA oracle: keep multiplication and addition separate.
+    let z = p.offset + f64::from(code) * p.inv_scale;
+    if p.no_float_clamp {
+        T::from_f64_sat(z)
+    } else {
+        T::from_f64_sat(c_min_f64(z, p.z_max))
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        final(dst_row)@.len() == old(dst_row)@.len(),
+))]
+fn write_tile_all_valid_depth1_row<T: Lerc2Scalar>(
+    dst_row: &mut [u8],
+    codes_row: &[u32],
+    p: &TileDecodeParams,
+) -> LercResult<()> {
+    let elem_bytes = size_of::<T>();
+    let tile_w = codes_row.len();
+    let expected_len = tile_w.checked_mul(elem_bytes).ok_or(ErrCode::Failed)?;
+    if elem_bytes == 0 || dst_row.len() != expected_len {
+        return Err(ErrCode::Failed);
+    }
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            dst_row@.len() == old(dst_row)@.len(),
+            expected_len == (tile_w as int) * (elem_bytes as int),
+            dst_row@.len() == expected_len as int,
+            elem_bytes > 0,
+            tile_w == codes_row@.len(),
+    ))]
+    for col in 0..tile_w {
+        let code = *codes_row.get(col).ok_or(ErrCode::Failed)?;
+        let val = decode_code_depth1::<T>(code, p);
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert(0 <= (col as int) * (elem_bytes as int)
+                && (col as int) * (elem_bytes as int) < expected_len as int)
+                by (nonlinear_arith)
+                requires
+                    col < tile_w,
+                    elem_bytes > 0,
+                    expected_len == (tile_w as int) * (elem_bytes as int);
+        }
+        let off = col * elem_bytes;
+        let slot = dst_row.get_mut(off..).ok_or(ErrCode::Failed)?;
+        val.write_first(slot)?;
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        i0 <= i1,
+        j0 <= j1,
+    ensures
+        final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+))]
+fn write_tile_all_valid_depth1<T: Lerc2Scalar>(
+    dst_bytes: &mut [u8],
+    codes: &[u32],
+    i0: usize,
+    i1: usize,
+    j0: usize,
+    j1: usize,
+    n_cols: usize,
+    p: &TileDecodeParams,
+) -> LercResult<()> {
+    let elem_bytes = size_of::<T>();
+    if elem_bytes == 0 {
+        return Err(ErrCode::Failed);
+    }
+    let tile_w = j1 - j0;
+    let row_bytes = tile_w.checked_mul(elem_bytes).ok_or(ErrCode::Failed)?;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            dst_bytes@.len() == old(dst_bytes)@.len(),
+            elem_bytes > 0,
+            tile_w == j1 - j0,
+            row_bytes == (tile_w as int) * (elem_bytes as int),
+    ))]
+    for i in i0..i1 {
+        let code_start = (i - i0).checked_mul(tile_w).ok_or(ErrCode::Failed)?;
+        let code_end = code_start.checked_add(tile_w).ok_or(ErrCode::Failed)?;
+        let codes_row = codes.get(code_start..code_end).ok_or(ErrCode::Failed)?;
+        let row_pix = i.checked_mul(n_cols).and_then(|v| v.checked_add(j0)).ok_or(ErrCode::Failed)?;
+        let r_start = row_pix.checked_mul(elem_bytes).ok_or(ErrCode::Failed)?;
+        let r_end = r_start.checked_add(row_bytes).ok_or(ErrCode::Failed)?;
+        let dst_row = dst_bytes.get_mut(r_start..r_end).ok_or(ErrCode::Failed)?;
+        write_tile_all_valid_depth1_row::<T>(dst_row, codes_row, p)?;
+    }
+    Ok(())
+}
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        i_depth < n_depth,
+    ensures
+        final(dst_row)@.len() == old(dst_row)@.len(),
+))]
+fn write_tile_all_valid_multidepth_row<T: Lerc2Scalar>(
+    dst_row: &mut [u8],
+    codes_row: &[u32],
+    n_depth: usize,
+    i_depth: usize,
+    p: &TileDecodeParams,
+) -> LercResult<()> {
+    let elem_bytes = size_of::<T>();
+    if elem_bytes == 0 {
+        return Err(ErrCode::Failed);
+    }
+    let pix_bytes = n_depth.checked_mul(elem_bytes).ok_or(ErrCode::Failed)?;
+    let depth_off = i_depth.checked_mul(elem_bytes).ok_or(ErrCode::Failed)?;
+    let tile_w = codes_row.len();
+    let expected_len = tile_w.checked_mul(pix_bytes).ok_or(ErrCode::Failed)?;
+    if dst_row.len() != expected_len {
+        return Err(ErrCode::Failed);
+    }
+    let fast_d3 = n_depth == 3 && p.can_int_fast && elem_bytes == 1;
+    let no_clamp_d3 = p.in_type_bounds && p.no_z_max_clamp;
+
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            dst_row@.len() == old(dst_row)@.len(),
+            elem_bytes > 0,
+            i_depth < n_depth,
+            pix_bytes == (n_depth as int) * (elem_bytes as int),
+            depth_off == (i_depth as int) * (elem_bytes as int),
+            tile_w == codes_row@.len(),
+            expected_len == (tile_w as int) * (pix_bytes as int),
+            dst_row@.len() == expected_len as int,
+    ))]
+    for col in 0..tile_w {
+        let code = *codes_row.get(col).ok_or(ErrCode::Failed)?;
+        let val = if fast_d3 {
+            let z = p.offset_i64.wrapping_add(i64::from(code).wrapping_mul(p.scale_i64));
+            if no_clamp_d3 {
+                T::from_i64_trunc(z)
+            } else {
+                T::from_i64_clamped(z.min(p.z_max_i64))
+            }
+        } else {
+            // Non-FMA oracle: keep multiplication and addition separate.
+            let z = p.offset + f64::from(code) * p.inv_scale;
+            T::from_f64_sat(c_min_f64(z, p.z_max))
+        };
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert(0 <= (col as int) * (pix_bytes as int)
+                && (col as int) * (pix_bytes as int) + (depth_off as int) < expected_len as int)
+                by (nonlinear_arith)
+                requires
+                    col < tile_w,
+                    i_depth < n_depth,
+                    elem_bytes > 0,
+                    pix_bytes == (n_depth as int) * (elem_bytes as int),
+                    depth_off == (i_depth as int) * (elem_bytes as int),
+                    expected_len == (tile_w as int) * (pix_bytes as int);
+        }
+        let off = col * pix_bytes + depth_off;
+        let slot = dst_row.get_mut(off..).ok_or(ErrCode::Failed)?;
+        val.write_first(slot)?;
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        i0 <= i1,
+        j0 <= j1,
+        i_depth < n_depth,
+    ensures
+        final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+))]
+fn write_tile_all_valid_multidepth<T: Lerc2Scalar>(
+    dst_bytes: &mut [u8],
+    codes: &[u32],
+    i0: usize,
+    i1: usize,
+    j0: usize,
+    j1: usize,
+    n_cols: usize,
+    n_depth: usize,
+    i_depth: usize,
+    p: &TileDecodeParams,
+) -> LercResult<()> {
+    let elem_bytes = size_of::<T>();
+    if elem_bytes == 0 {
+        return Err(ErrCode::Failed);
+    }
+    let tile_w = j1 - j0;
+    let pix_bytes = n_depth.checked_mul(elem_bytes).ok_or(ErrCode::Failed)?;
+    let row_bytes = tile_w.checked_mul(pix_bytes).ok_or(ErrCode::Failed)?;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            dst_bytes@.len() == old(dst_bytes)@.len(),
+            elem_bytes > 0,
+            i_depth < n_depth,
+            tile_w == j1 - j0,
+            pix_bytes == (n_depth as int) * (elem_bytes as int),
+            row_bytes == (tile_w as int) * (pix_bytes as int),
+    ))]
+    for i in i0..i1 {
+        let code_start = (i - i0).checked_mul(tile_w).ok_or(ErrCode::Failed)?;
+        let code_end = code_start.checked_add(tile_w).ok_or(ErrCode::Failed)?;
+        let codes_row = codes.get(code_start..code_end).ok_or(ErrCode::Failed)?;
+        let row_pix = i.checked_mul(n_cols).and_then(|v| v.checked_add(j0)).ok_or(ErrCode::Failed)?;
+        let r_start = row_pix.checked_mul(pix_bytes).ok_or(ErrCode::Failed)?;
+        let r_end = r_start.checked_add(row_bytes).ok_or(ErrCode::Failed)?;
+        let dst_row = dst_bytes.get_mut(r_start..r_end).ok_or(ErrCode::Failed)?;
+        write_tile_all_valid_multidepth_row::<T>(dst_row, codes_row, n_depth, i_depth, p)?;
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires
+        bit_mask.inv(),
+        bit_mask.spec_width() == n_cols,
+        i0 <= i1 && i1 <= bit_mask.spec_height(),
+        j0 <= j1 && j1 <= n_cols,
+    ensures
+        final(dst_bytes)@.len() == old(dst_bytes)@.len(),
+))]
+fn write_tile_masked_depth1<T: Lerc2Scalar>(
+    bit_mask: &BitMask,
+    tile_buf: &[u32],
+    dst_bytes: &mut [u8],
+    i0: usize,
+    i1: usize,
+    j0: usize,
+    j1: usize,
+    n_cols: usize,
+    p: &TileDecodeParams,
+) -> LercResult<()> {
+    let _n_rows = bit_mask.height();
+    let mut code_idx = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            bit_mask.inv(),
+            bit_mask.spec_width() == n_cols,
+            bit_mask.spec_height() == _n_rows,
+            i1 <= _n_rows && j0 <= j1 && j1 <= n_cols,
+            dst_bytes@.len() == old(dst_bytes)@.len(),
+    ))]
+    for i in i0..i1 {
+        #[cfg_attr(verus_keep_ghost, verus_spec(
+            invariant
+                bit_mask.inv(),
+                bit_mask.spec_width() == n_cols,
+                bit_mask.spec_height() == _n_rows,
+                i < _n_rows && j1 <= n_cols,
+                dst_bytes@.len() == old(dst_bytes)@.len(),
+        ))]
+        for j in j0..j1 {
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                assert(
+                    (i as int) * (n_cols as int) <= (i as int) * (n_cols as int) + (j as int)
+                    && (i as int) * (n_cols as int) + (j as int) < (n_cols as int) * (_n_rows as int)
+                ) by (nonlinear_arith)
+                    requires i < _n_rows, j < n_cols;
+            }
+            let k = i * n_cols + j;
+            if bit_mask.is_valid_in_bounds(k) {
+                let code = *tile_buf.get(code_idx).ok_or(ErrCode::Failed)?;
+                code_idx = code_idx.checked_add(1).ok_or(ErrCode::Failed)?;
+                let val = if p.can_int_fast {
+                    let z = p.offset_i64.wrapping_add(i64::from(code).wrapping_mul(p.scale_i64));
+                    T::from_i64_clamped(z.min(p.z_max_i64))
+                } else {
+                    // Non-FMA oracle: keep multiplication and addition separate.
+                    let z = p.offset + f64::from(code) * p.inv_scale;
+                    T::from_f64_sat(c_min_f64(z, p.z_max))
+                };
+                write_elem(dst_bytes, k, val)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Remaps temporary 4D `noDataVal` pixels back to `noDataValOrig` (`Lerc::RemapNoData`, `Lerc.cpp:1050-1079`).
