@@ -1,0 +1,37 @@
+project:
+  type: default
+
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    default-image-extension: pdf
+    number-sections: true
+    toc: false
+    colorlinks: true
+    linkcolor: NavyBlue
+    citecolor: NavyBlue
+    urlcolor: NavyBlue
+    geometry:
+      - margin=0.8in
+    fontsize: 10pt
+    fig-pos: "tbp"
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{longtable}
+        \usepackage{array}
+        \usepackage{float}
+        \usepackage{microtype}
+        \sloppy
+  html:
+    theme: cosmo
+    default-image-extension: svg
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    number-sections: true
+
+bibliography: references.bib
+execute:
+  echo: false
