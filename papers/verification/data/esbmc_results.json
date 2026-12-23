@@ -1,0 +1,72 @@
+{
+  "esbmc_version": "ESBMC version 8.9.0 64-bit x86_64 linux",
+  "rust_frontend_probe_ok": false,
+  "rust_frontend_probe_message": "ESBMC version 8.9.0 64-bit x86_64 linux\n\nTarget: 64-bit little-endian x86_64-unknown-linux with esbmclibc\nParsing /tmp/tmpht4h9t51.rs\nERROR: frontend for Rust was not built on this version of ESBMC",
+  "total_checks": 7,
+  "matched_expectations": 7,
+  "results": [
+    {
+      "name": "fletcher32_bug001_expected_fail",
+      "file": "rust/verify/esbmc/fletcher32_bug001.c",
+      "expected": "FAILED",
+      "status": "FAILED",
+      "matched_expectation": true,
+      "wall_time_s": 0.688,
+      "tail": "  NOT CHECKED  [main.array-bounds-violated.1]                  line 55  array bounds violated: array `witness' lower bound\n  NOT CHECKED  [main.array-bounds-violated.2]                  line 55  array bounds violated: array `witness' upper bound\n  PASSED       [main.assertion.1]                              line 60  assertion csum == 0x01010000u\n\n** 1 of 10 properties failed, 7 passed, 2 not checked\n   (this mode stops at the first violation; use --multi-property for a verdict on every property)\n\nVERIFICATION FAILED"
+    },
+    {
+      "name": "fletcher32_double_fold_fix",
+      "file": "rust/verify/esbmc/fletcher32_bug001.c",
+      "expected": "SUCCESSFUL",
+      "status": "SUCCESSFUL",
+      "matched_expectation": true,
+      "wall_time_s": 0.583,
+      "tail": "\n** Results:\n/usr/local/google/home/schwehr/src/lerc-spork/rust/verify/esbmc/fletcher32_bug001.c, function lerc2_fletcher32_post_chunk\n  PASSED       [lerc2_fletcher32_post_chunk.assertion.1]  line 47  assertion s1 <= 0xffffu\n\n** 0 of 1 properties failed, 1 passed\n\nVERIFICATION SUCCESSFUL"
+    },
+    {
+      "name": "fletcher32_bounded_safety_9b",
+      "file": "rust/verify/esbmc/fletcher32_bug001.c",
+      "expected": "SUCCESSFUL",
+      "status": "SUCCESSFUL",
+      "matched_expectation": true,
+      "wall_time_s": 1.327,
+      "tail": "  PASSED       [lerc2_fletcher32_cpp.array-bounds-violated.3]  line 25  dereference failure: array bounds violated\n/usr/local/google/home/schwehr/src/lerc-spork/rust/verify/esbmc/fletcher32_bug001.c, function main\n  PASSED       [main.array-bounds-violated.1]                  line 75  array bounds violated: array `buf' lower bound\n  PASSED       [main.array-bounds-violated.2]                  line 75  array bounds violated: array `buf' upper bound\n\n** 0 of 10 properties failed, 10 passed\n\nVERIFICATION SUCCESSFUL"
+    },
+    {
+      "name": "dimensions_check",
+      "file": "rust/verify/esbmc/dimensions_check.c",
+      "expected": "SUCCESSFUL",
+      "status": "SUCCESSFUL",
+      "matched_expectation": true,
+      "wall_time_s": 0.66,
+      "tail": "/usr/local/google/home/schwehr/src/lerc-spork/rust/verify/esbmc/dimensions_check.c, function main\n  PASSED       [main.assertion.1]                               line 41  assertion d > 0 && c > 0 && r > 0\n  PASSED       [main.assertion.2]                               line 42  assertion (uint64_t)n * (uint64_t)e <= MAX_BAND_BYTES\n  PASSED       [main.assertion.3]                               line 43  assertion (uint64_t)n <= (uint64_t)INTPTR_MAX\n\n** 0 of 10 properties failed, 10 passed\n\nVERIFICATION SUCCESSFUL"
+    },
+    {
+      "name": "float_abs_f64",
+      "file": "rust/verify/esbmc/float_math.c",
+      "expected": "SUCCESSFUL",
+      "status": "SUCCESSFUL",
+      "matched_expectation": true,
+      "wall_time_s": 0.684,
+      "tail": "  PASSED       [main.assertion.3]                   line  68  assertion a >= 0.0\n/esbmc-vfs/libc/library/string.c, function memcpy\n  PASSED       [memcpy.null-pointer-dereference.1]  line 389  dereference failure: NULL pointer on DST\n  PASSED       [memcpy.null-pointer-dereference.2]  line 389  dereference failure: NULL pointer on SRC\n\n** 0 of 5 properties failed, 5 passed\n\nVERIFICATION SUCCESSFUL"
+    },
+    {
+      "name": "float_floor_f64",
+      "file": "rust/verify/esbmc/float_math.c",
+      "expected": "SUCCESSFUL",
+      "status": "SUCCESSFUL",
+      "matched_expectation": true,
+      "wall_time_s": 6.268,
+      "tail": "  PASSED       [main.assertion.5]                   line  82  assertion f64_to_bits(f) == f64_to_bits(x)\n/esbmc-vfs/libc/library/string.c, function memcpy\n  PASSED       [memcpy.null-pointer-dereference.1]  line 389  dereference failure: NULL pointer on DST\n  PASSED       [memcpy.null-pointer-dereference.2]  line 389  dereference failure: NULL pointer on SRC\n\n** 0 of 7 properties failed, 7 passed\n\nVERIFICATION SUCCESSFUL"
+    },
+    {
+      "name": "float_round_f64",
+      "file": "rust/verify/esbmc/float_math.c",
+      "expected": "SUCCESSFUL",
+      "status": "SUCCESSFUL",
+      "matched_expectation": true,
+      "wall_time_s": 36.2,
+      "tail": "  PASSED       [main.assertion.3]                   line  94  assertion (f64_to_bits(r) >> 63) == (f64_to_bits(x) >> 63)\n/esbmc-vfs/libc/library/string.c, function memcpy\n  PASSED       [memcpy.null-pointer-dereference.1]  line 389  dereference failure: NULL pointer on DST\n  PASSED       [memcpy.null-pointer-dereference.2]  line 389  dereference failure: NULL pointer on SRC\n\n** 0 of 5 properties failed, 5 passed\n\nVERIFICATION SUCCESSFUL"
+    }
+  ]
+}
