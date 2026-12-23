@@ -1,0 +1,83 @@
+{
+  "miri_version": "miri 0.1.0 (7e1da703d5 2026-12-22)",
+  "nightly_rustc": "rustc 1.103.0-nightly (7e1da703d 2026-12-22)",
+  "total_passed_executions": 148,
+  "total_failed": 0,
+  "total_wall_s": 759.306,
+  "skipped_integration_suites": [
+    "c_api_integration_test (>30s batch C ABI & 98-fixture loop; FFI already covered by 5 ffi::tests::* in --lib)",
+    "concurrency_test (>20s multi-thread stress loop)"
+  ],
+  "runs": [
+    {
+      "name": "stacked_borrows_lib",
+      "flags": "-Zmiri-disable-isolation -Zmiri-strict-provenance",
+      "target": "--lib",
+      "status": "ok",
+      "passed": 74,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 25,
+      "wall_s": 134.326,
+      "skipped_slow_filters": [
+        "throughput_sanity_check",
+        "simple_round_trip_all_bit_widths_v2_and_v6",
+        "esri_huffman_modes_roundtrip_and_reject_corrupt_streams",
+        "fpl_edge_and_error_paths_cover_packbits_unit_types_and_small_slices",
+        "fpl_rejects_oom_amplification_symbol_overflow_and_handles_reordered_special_planes",
+        "fpl_roundtrips_multilevel_float_and_multiband_double_and_rejects_bad_inputs",
+        "compute_num_bytes_rle_matches_compress_across_all_transitions",
+        "lerc1_valid_golden_fixtures_match_cpp_manifest",
+        "lerc2_decode_char_depth2_delta_huffman_and_float_scalar_helpers",
+        "lerc2_golden_fpl_and_4d_nodata_decode",
+        "lerc2_all_34_invalid_fixtures_match_rust_status",
+        "lerc2_all_42_valid_fixtures_match_manifest_sha256",
+        "lerc2_encoder_matches_cpp_fixtures_byte_for_byte",
+        "lerc2_encoder_matches_fpl_cpp_fixtures",
+        "lerc2_encoder_matches_cpp_heuristic_goldens",
+        "lerc2_fpl_heuristic_and_boundary_goldens_match_cpp_oracle",
+        "lerc2_encoder_write_tile_const_zero_empty_wide_and_doubling",
+        "lerc2_encoder_round_trips_lossy_and_custom_microblock_fixtures",
+        "lerc2_cached_tiles_parity_swap_sparse_bypass_and_setter_invalidation",
+        "lerc2_encoder_bit_plane_compression_and_raise_max_z_error",
+        "lerc2_encoder_bitplane_and_huffman_edge_variants",
+        "valid_fixtures_match_manifest_blob_info_and_band_ranges"
+      ]
+    },
+    {
+      "name": "tree_borrows_lib",
+      "flags": "-Zmiri-disable-isolation -Zmiri-strict-provenance -Zmiri-tree-borrows",
+      "target": "--lib",
+      "status": "ok",
+      "passed": 74,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 25,
+      "wall_s": 624.98,
+      "skipped_slow_filters": [
+        "throughput_sanity_check",
+        "simple_round_trip_all_bit_widths_v2_and_v6",
+        "esri_huffman_modes_roundtrip_and_reject_corrupt_streams",
+        "fpl_edge_and_error_paths_cover_packbits_unit_types_and_small_slices",
+        "fpl_rejects_oom_amplification_symbol_overflow_and_handles_reordered_special_planes",
+        "fpl_roundtrips_multilevel_float_and_multiband_double_and_rejects_bad_inputs",
+        "compute_num_bytes_rle_matches_compress_across_all_transitions",
+        "lerc1_valid_golden_fixtures_match_cpp_manifest",
+        "lerc2_decode_char_depth2_delta_huffman_and_float_scalar_helpers",
+        "lerc2_golden_fpl_and_4d_nodata_decode",
+        "lerc2_all_34_invalid_fixtures_match_rust_status",
+        "lerc2_all_42_valid_fixtures_match_manifest_sha256",
+        "lerc2_encoder_matches_cpp_fixtures_byte_for_byte",
+        "lerc2_encoder_matches_fpl_cpp_fixtures",
+        "lerc2_encoder_matches_cpp_heuristic_goldens",
+        "lerc2_fpl_heuristic_and_boundary_goldens_match_cpp_oracle",
+        "lerc2_encoder_write_tile_const_zero_empty_wide_and_doubling",
+        "lerc2_encoder_round_trips_lossy_and_custom_microblock_fixtures",
+        "lerc2_cached_tiles_parity_swap_sparse_bypass_and_setter_invalidation",
+        "lerc2_encoder_bit_plane_compression_and_raise_max_z_error",
+        "lerc2_encoder_bitplane_and_huffman_edge_variants",
+        "valid_fixtures_match_manifest_blob_info_and_band_ranges"
+      ]
+    }
+  ]
+}

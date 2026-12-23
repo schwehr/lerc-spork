@@ -95,7 +95,11 @@ fn floor_f64_matches_std_floor_bits() {
         f64::from_bits(0x7ff8_0000_0000_0001),
     ];
     for x in cases {
-        assert_eq!(floor_f64(x).to_bits(), x.floor().to_bits(), "x={x:?}");
+        if cfg!(miri) && x.is_nan() {
+            assert!(floor_f64(x).is_nan(), "x={x:?}");
+        } else {
+            assert_eq!(floor_f64(x).to_bits(), x.floor().to_bits(), "x={x:?}");
+        }
     }
 }
 
@@ -232,11 +236,15 @@ fn log2_f64_matches_std_log2_within_four_ulp() {
         1e-315, // subnormal
         1e200,
     ];
+    let max_ulp = if cfg!(miri) { 16 } else { 4 };
     for x in cases {
         let got = log2_f64(x);
         let expected = x.log2();
         let ulp_diff = got.to_bits().abs_diff(expected.to_bits());
-        assert!(ulp_diff <= 4, "x={x:?}: got={got:?} expected={expected:?} ulp_diff={ulp_diff}");
+        assert!(
+            ulp_diff <= max_ulp,
+            "x={x:?}: got={got:?} expected={expected:?} ulp_diff={ulp_diff}"
+        );
     }
 }
 

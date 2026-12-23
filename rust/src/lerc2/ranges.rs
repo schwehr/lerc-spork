@@ -293,6 +293,7 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
     }
 
     let mut n_bands: i32 = 1;
+    let mut num_valid_pixel_max = hdr0.num_valid_pixel;
     let mut z_min_all = hdr0.z_min;
     let mut z_max_all = hdr0.z_max;
     let mut max_z_error_all = hdr0.max_z_error;
@@ -306,6 +307,7 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
             band_depth == hdr0.n_depth as usize,
             total_blob_size <= blob@.len(),
             n_bands >= 1,
+            num_valid_pixel_max >= hdr0.num_valid_pixel,
         decreases blob@.len() - total_blob_size,
     ))]
     while try_next {
@@ -326,7 +328,7 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
         if hd.pass_no_data_values != 0 {
             has_no_data = true;
         }
-        if b_has_mask || hd.num_valid_pixel != hdr0.num_valid_pixel {
+        if b_has_mask || hd.num_valid_pixel != num_valid_pixel_max {
             n_masks = 2;
         }
 
@@ -353,6 +355,9 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
 
         total_blob_size = next_size as usize;
         n_bands = n_bands.checked_add(1).ok_or(ErrCode::Failed)?;
+        if hd.num_valid_pixel > num_valid_pixel_max {
+            num_valid_pixel_max = hd.num_valid_pixel;
+        }
     }
 
     let final_masks = if n_masks > 1 { n_bands } else { n_masks };
@@ -365,7 +370,7 @@ pub fn get_blob_info_with_ranges<S: WriteSlot<f64>>(
         n_cols: hdr0.n_cols,
         n_rows: hdr0.n_rows,
         n_bands,
-        num_valid_pixel: hdr0.num_valid_pixel,
+        num_valid_pixel: num_valid_pixel_max,
         blob_size: total_blob_size,
         n_masks: final_masks,
         n_uses_no_data_value: final_nodata,

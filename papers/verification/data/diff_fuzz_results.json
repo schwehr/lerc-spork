@@ -1,0 +1,60 @@
+{
+  "cpp_sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "rust_cfg": [
+    "prefixed"
+  ],
+  "structured_differential": {
+    "seed": 5495889369590155590,
+    "wall_s": 14.225,
+    "total_cases": 100000,
+    "campaign_a_valid_roundtrip": {
+      "cases": 50000,
+      "encode_both_ok": 48558,
+      "encode_both_err": 1442,
+      "encode_status_mismatch": 0,
+      "info_mismatch": 0,
+      "data_range_mismatch": 0,
+      "cross_decode_mismatches": 0,
+      "tolerance_violations": 0,
+      "decode_to_double_checked": 3558,
+      "decode_to_double_mismatches": 0,
+      "float_neg_zero_diffs": 0
+    },
+    "campaign_b_corrupt_blobs": {
+      "cases": 40000,
+      "both_ok": 22278,
+      "both_err": 17722,
+      "cpp_ok_rs_err": 0,
+      "rs_ok_cpp_err": 0,
+      "status_exact_match": 40000,
+      "decoded_mismatch_when_both_ok": 0
+    },
+    "campaign_c_c_abi_edges": {
+      "cases": 10000,
+      "unaligned_ok": 2000,
+      "unaligned_fail": 0,
+      "bad_param_both_err": 2000,
+      "bad_param_mismatch": 0,
+      "small_buf_both_err": 2000,
+      "small_buf_mismatch": 0,
+      "overlap_rs_rejected": 2000,
+      "overlap_rs_accepted": 0,
+      "overflow_both_err": 2000,
+      "overflow_mismatch": 0
+    }
+  },
+  "libfuzzer_differential": {
+    "ran": true,
+    "duration_limit_s": 60,
+    "total_execs": 141468,
+    "exec_per_s": 2319,
+    "peak_rss_mb": 312,
+    "cov_edges": 54,
+    "features": 187,
+    "corpus_units": 66,
+    "crashes": 0
+  }
+}
